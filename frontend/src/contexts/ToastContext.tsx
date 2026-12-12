@@ -14,14 +14,17 @@ interface ToastContextType {
   clearToasts: () => void;
 }
 
-const ToastContext = createContext<ToastContextType | undefined>(undefined);
+const DEFAULT_TOAST_CONTEXT: ToastContextType = {
+  toasts: [],
+  showToast: () => {},
+  removeToast: () => {},
+  clearToasts: () => {},
+};
+
+const ToastContext = createContext<ToastContextType>(DEFAULT_TOAST_CONTEXT);
 
 export const useToast = () => {
-  const context = useContext(ToastContext);
-  if (!context) {
-    throw new Error('useToast must be used within a ToastProvider');
-  }
-  return context;
+  return useContext(ToastContext) || DEFAULT_TOAST_CONTEXT;
 };
 
 export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -60,7 +63,7 @@ const ToastContainer: React.FC<{ toasts: Toast[]; onRemove: (id: string) => void
   if (toasts.length === 0) return null;
 
   return (
-    <div className="fixed top-4 right-4 z-[100] flex flex-col gap-2 pointer-events-none">
+    <div className="fixed top-20 right-4 z-[120] flex flex-col gap-2 pointer-events-none max-w-[calc(100vw-2rem)] sm:max-w-md">
       {toasts.map(toast => (
         <ToastItem key={toast.id} toast={toast} onRemove={onRemove} />
       ))}
@@ -72,15 +75,15 @@ const ToastItem: React.FC<{ toast: Toast; onRemove: (id: string) => void }> = ({
   const getToastStyles = (type: Toast['type']) => {
     switch (type) {
       case 'success':
-        return 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300';
+        return 'bg-[#0a1329]/95 border-emerald-500/50 text-emerald-100';
       case 'error':
-        return 'bg-red-50 dark:bg-red-950/50 border-red-200 dark:border-red-800 text-red-800 dark:text-red-300';
+        return 'bg-[#0a1329]/95 border-rose-500/50 text-rose-100';
       case 'warning':
-        return 'bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300';
+        return 'bg-[#0a1329]/95 border-amber-500/50 text-amber-100';
       case 'info':
-        return 'bg-blue-50 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-300';
+        return 'bg-[#0a1329]/95 border-cyan-500/50 text-cyan-100';
       default:
-        return 'bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-300';
+        return 'bg-[#0a1329]/95 border-navy-700 text-slate-100';
     }
   };
 

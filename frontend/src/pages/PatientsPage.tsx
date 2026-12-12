@@ -10,7 +10,7 @@ import type { PatientCardData } from '../components/PatientIDCard';
 import WristbandScannerModal from '../components/WristbandScannerModal';
 import { DashboardHeader } from '../components/common/PremiumUI';
 import { useFormValidation, validationPatterns } from '../hooks/useFormValidation';
-import { FormInput, FormSelect, FormTextarea } from '../components/forms';
+import { FormInput } from '../components/forms';
 import { useToast } from '../contexts/ToastContext';
 
 

@@ -16,7 +16,7 @@ import QueueTokenTicket, { QueueTicketData } from '../components/queue/QueueToke
 import PatientWristbandModal from '../components/PatientWristbandModal';
 import WristbandScannerModal from '../components/WristbandScannerModal';
 import PatientJourneyHandoff from '../components/workflow/PatientJourneyHandoff';
-import { DashboardHeader, WorkflowTabs, StatusToast } from '../components/common/PremiumUI';
+import { DashboardHeader, WorkflowTabs } from '../components/common/PremiumUI';
 import { useToast } from '../contexts/ToastContext';
 
 interface Patient {
@@ -97,7 +97,6 @@ const ReceptionistWorkflow: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [activeTab, setActiveTab] = useState<'search' | 'encounters' | 'billing'>('search');
-  const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
   const [printTicket, setPrintTicket] = useState<QueueTicketData | null>(null);
   const [wristbandPatient, setWristbandPatient] = useState<any | null>(null);
   const [showScannerModal, setShowScannerModal] = useState(false);
@@ -206,11 +205,6 @@ const ReceptionistWorkflow: React.FC = () => {
     fetchEncounters();
     fetchInvoices();
   }, []);
-
-  const showToast = (type: 'success' | 'error', msg: string) => {
-    setToast({ type, msg });
-    setTimeout(() => setToast(null), 4000);
-  };
 
   const fetchEncounters = async () => {
     try {
@@ -423,15 +417,6 @@ const ReceptionistWorkflow: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Toast */}
-      {toast && (
-        <StatusToast
-          type={toast.type}
-          message={toast.msg}
-          onClose={() => setToast(null)}
-        />
-      )}
-
       {/* Premium Dashboard Header */}
       <DashboardHeader
         title="Reception & Patient Intake Desk"

@@ -13,7 +13,17 @@ interface ThemeContextType {
 const DEFAULT_HUE = 221.2;
 const DEFAULT_SATURATION = 83.2;
 
-const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
+const DEFAULT_THEME_CONTEXT: ThemeContextType = {
+  hue: DEFAULT_HUE,
+  saturation: DEFAULT_SATURATION,
+  isDark: true,
+  setHue: () => {},
+  setSaturation: () => {},
+  setIsDark: () => {},
+  resetTheme: () => {},
+};
+
+const ThemeContext = createContext<ThemeContextType>(DEFAULT_THEME_CONTEXT);
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [hue, setHueState] = useState<number>(() => {
@@ -82,9 +92,5 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 };
 
 export const useTheme = () => {
-  const context = useContext(ThemeContext);
-  if (!context) {
-    throw new Error('useTheme must be used within a ThemeProvider');
-  }
-  return context;
+  return useContext(ThemeContext) || DEFAULT_THEME_CONTEXT;
 };

@@ -18,9 +18,71 @@ const translations: Record<Language, Record<string, string>> = {
   am,
 };
 
-const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
-
 const STORAGE_KEY = 'hms_language_preference';
+
+const buildTranslate = (lang: Language) => (key: string, defaultText?: string): string => {
+  const currentDict = translations[lang] || translations.en;
+  if (currentDict[key]) return currentDict[key];
+  if (translations.en[key]) return translations.en[key];
+  return defaultText || key;
+};
+
+const buildFormatCurrency = (lang: Language) => (amount: number | string): string => {
+  const num = typeof amount === 'string' ? parseFloat(amount) || 0 : amount;
+  const formatted = num.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+  return lang === 'am' ? `${formatted} ብር` : `ETB ${formatted}`;
+};
+
+const buildFormatTriagePriority = (lang: Language) => (priority: string) => {
+  const clean = String(priority || '').toLowerCase();
+  switch (clean) {
+    case 'emergency':
+      return {
+        label: lang === 'am' ? 'ድንገተኛ' : 'Emergency',
+        amharic: 'ድንገተኛ',
+        full: 'Emergency (ድንገተኛ)'
+      };
+    case 'urgent':
+      return {
+        label: lang === 'am' ? 'አስቸኳይ' : 'Urgent',
+        amharic: 'አስቸኳይ',
+        full: 'Urgent (አስቸኳይ)'
+      };
+    case 'routine':
+    case 'normal':
+    default:
+      return {
+        label: lang === 'am' ? 'መደበኛ' : 'Routine',
+        amharic: 'መደበኛ',
+        full: 'Routine (መደበኛ)'
+      };
+  }
+};
+
+const buildFormatDate = (lang: Language) => (date: string | Date): string => {
+  if (!date) return '';
+  const d = new Date(date);
+  if (isNaN(d.getTime())) return String(date);
+  return d.toLocaleDateString(lang === 'am' ? 'am-ET' : 'en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric'
+  });
+};
+
+const DEFAULT_LANGUAGE_CONTEXT: LanguageContextType = {
+  language: 'en',
+  setLanguage: () => {},
+  t: buildTranslate('en'),
+  formatCurrency: buildFormatCurrency('en'),
+  formatTriagePriority: buildFormatTriagePriority('en'),
+  formatDate: buildFormatDate('en'),
+};
+
+const LanguageContext = createContext<LanguageContextType>(DEFAULT_LANGUAGE_CONTEXT);
 
 export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [language, setLanguageState] = useState<Language>('en');
@@ -41,59 +103,10 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setLanguageState(lang);
   };
 
-  const t = (key: string, defaultText?: string): string => {
-    const currentDict = translations[language] || translations.en;
-    if (currentDict[key]) return currentDict[key];
-    // Fallback to English if missing in Amharic
-    if (translations.en[key]) return translations.en[key];
-    return defaultText || key;
-  };
-
-  const formatCurrency = (amount: number | string): string => {
-    const num = typeof amount === 'string' ? parseFloat(amount) || 0 : amount;
-    const formatted = num.toLocaleString('en-US', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    });
-    return language === 'am' ? `${formatted} ብር` : `ETB ${formatted}`;
-  };
-
-  const formatTriagePriority = (priority: string) => {
-    const clean = String(priority || '').toLowerCase();
-    switch (clean) {
-      case 'emergency':
-        return {
-          label: language === 'am' ? 'ድንገተኛ' : 'Emergency',
-          amharic: 'ድንገተኛ',
-          full: 'Emergency (ድንገተኛ)'
-        };
-      case 'urgent':
-        return {
-          label: language === 'am' ? 'አስቸኳይ' : 'Urgent',
-          amharic: 'አስቸኳይ',
-          full: 'Urgent (አስቸኳይ)'
-        };
-      case 'routine':
-      case 'normal':
-      default:
-        return {
-          label: language === 'am' ? 'መደበኛ' : 'Routine',
-          amharic: 'መደበኛ',
-          full: 'Routine (መደበኛ)'
-        };
-    }
-  };
-
-  const formatDate = (date: string | Date): string => {
-    if (!date) return '';
-    const d = new Date(date);
-    if (isNaN(d.getTime())) return String(date);
-    return d.toLocaleDateString(language === 'am' ? 'am-ET' : 'en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric'
-    });
-  };
+  const t = buildTranslate(language);
+  const formatCurrency = buildFormatCurrency(language);
+  const formatTriagePriority = buildFormatTriagePriority(language);
+  const formatDate = buildFormatDate(language);
 
   return (
     <LanguageContext.Provider
@@ -112,9 +125,5 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 };
 
 export const useLanguage = () => {
-  const context = useContext(LanguageContext);
-  if (!context) {
-    throw new Error('useLanguage must be used within a LanguageProvider');
-  }
-  return context;
+  return useContext(LanguageContext) || DEFAULT_LANGUAGE_CONTEXT;
 };
