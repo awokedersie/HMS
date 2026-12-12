@@ -48,13 +48,23 @@ api.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
     const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
+    const reqUrl = originalRequest?.url || '';
+    const isAuthEndpoint =
+      reqUrl.includes('/auth/login') ||
+      reqUrl.includes('/auth/register') ||
+      reqUrl.includes('/auth/refresh');
+
+    // Never hijack auth endpoint 401s (invalid credentials, etc.)
+    if (isAuthEndpoint) {
+      return Promise.reject(error);
+    }
 
     // Handle 401 — try to refresh token once
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    if (error.response?.status === 401 && originalRequest && !originalRequest._retry) {
       const refreshToken = localStorage.getItem('refreshToken');
 
-      if (!refreshToken) {
-        // No refresh token — log out
+      if (!refreshToken || refreshToken === 'demo-refresh-token') {
+        // No valid refresh token — log out cleanly
         localStorage.removeItem('token');
         localStorage.removeItem('refreshToken');
         localStorage.removeItem('user');

@@ -5,7 +5,7 @@ let socket: Socket | null = null;
 export function getHospitalSocket(user?: { id: number; role: string } | null): Socket {
   if (!socket) {
     const envUrl = (import.meta.env.VITE_API_URL as string | undefined)?.trim();
-    const socketUrl = envUrl
+    const socketUrl = envUrl && envUrl !== '/api'
       ? envUrl.replace(/\/api\/?$/, '')
       : ((window as any).REACT_APP_API_URL || window.location.origin)
           .replace(':3000', ':5000')
