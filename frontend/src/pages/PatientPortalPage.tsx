@@ -1,11 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import api from '../services/api';
-import { useAuth } from '../contexts/AuthContext';
-import ProfileAvatar from '../components/ProfileAvatar';
 import {
   CalendarDays, FileText, FlaskConical, Pill, Receipt, RefreshCw, Bell,
   AlertTriangle, Printer, Activity
 } from 'lucide-react';
+import { DashboardHeader, StatisticCard, ErrorBanner } from '../components/common/PremiumUI';
 
 interface PortalData {
   patient?: {
@@ -79,7 +78,6 @@ type TabKey = 'overview' | 'appointments' | 'labs' | 'prescriptions' | 'billing'
 const card = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900';
 
 const PatientPortalPage: React.FC = () => {
-  const { user } = useAuth();
   const [data, setData] = useState<PortalData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -111,69 +109,46 @@ const PatientPortalPage: React.FC = () => {
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
-      {/* ── Top Header & Patient Identity Card ── */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-teal-700 via-teal-800 to-slate-900 rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 text-white shadow-xl">
-        <div className="flex items-center gap-3 sm:gap-4">
-          <ProfileAvatar
-            userId={user?.id || 0}
-            hasPhoto={!!user?.profilePhotoUpdatedAt}
-            photoVersion={user?.profilePhotoUpdatedAt}
-            initials={`${patient?.first_name?.[0] || 'P'}${patient?.last_name?.[0] || ''}`}
-            className="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center text-teal-300 shadow-inner text-base sm:text-xl font-bold shrink-0"
-          />
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[10px] sm:text-[11px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-teal-400/20 text-teal-200 border border-teal-300/30">
-                Patient Health Portal
-              </span>
-              {patient?.blood_type && (
-                <span className="text-[10px] sm:text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-200 border border-rose-400/30">
-                  🩸 Blood: {patient.blood_type}
-                </span>
-              )}
-            </div>
-            <h1 className="text-xl sm:text-2xl md:text-3xl font-black mt-1 truncate">
-              Welcome, {fullName}
-            </h1>
-            <p className="text-xs text-teal-100/80 mt-0.5 truncate">
-              MRN / ID: <span className="font-mono font-bold text-white">#ETH-PT-{patient?.id || '0000'}</span> ·
-              {patient?.insurance_number ? (
-                <span className="ml-2 font-medium">Policy: {patient.insurance_number}</span>
-              ) : ' General Patient'}
-            </p>
+      <DashboardHeader
+        title={`Welcome, ${fullName}`}
+        amharicTitle="የታካሚ የጤና መረጃ ማዕከል"
+        subtitle={`MRN #ETH-PT-${patient?.id || '0000'}${patient?.insurance_number ? ` · Policy: ${patient.insurance_number}` : ' · General Patient'}`}
+        badge={patient?.blood_type ? `Blood: ${patient.blood_type}` : 'Patient Portal'}
+        icon={Activity}
+        actions={
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              onClick={printHealthSummary}
+              className="h-9 px-3.5 rounded-xl bg-navy-800 hover:bg-navy-700 border border-navy-700 text-slate-200 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+            >
+              <Printer className="h-4 w-4 text-cyan-400" /> Print
+            </button>
+            <button
+              onClick={loadPortal}
+              disabled={loading}
+              className="h-9 px-3.5 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white text-xs font-bold transition shadow-xs disabled:opacity-60 flex items-center gap-1.5 cursor-pointer"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
+            </button>
           </div>
-        </div>
-
-        <div className="flex items-center gap-2 self-start md:self-auto flex-wrap">
-          <button
-            onClick={printHealthSummary}
-            className="inline-flex items-center gap-1.5 sm:gap-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 px-3 sm:px-3.5 py-2 text-xs font-bold text-white transition shadow-sm"
-          >
-            <Printer className="h-4 w-4" /> Print
-          </button>
-          <button
-            onClick={loadPortal}
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 sm:gap-2 rounded-xl bg-teal-500 hover:bg-teal-400 px-3.5 sm:px-4 py-2 text-xs font-bold text-slate-950 transition shadow-md disabled:opacity-60"
-          >
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
-          </button>
-        </div>
-      </div>
+        }
+      />
 
       {error && (
-        <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-xs font-bold text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300 flex items-center gap-2">
-          <AlertTriangle className="h-4 w-4 shrink-0" />
-          {error}
-        </div>
+        <ErrorBanner
+          title="Portal Records Notice"
+          message={error}
+          onRetry={loadPortal}
+          onDismiss={() => setError('')}
+        />
       )}
 
       {/* Allergies Warning Strip (If any) */}
       {patient?.allergies && (
-        <div className="rounded-2xl border border-amber-300/80 bg-amber-50 dark:bg-amber-950/30 p-4 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-3 shadow-xs">
-          <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+        <div className="rounded-2xl border border-amber-500/40 bg-amber-950/40 p-4 text-xs text-amber-200 flex items-start gap-3 shadow-xs">
+          <AlertTriangle className="h-5 w-5 text-amber-400 shrink-0 mt-0.5" />
           <div>
-            <p className="font-bold uppercase tracking-wider text-[11px] text-amber-800 dark:text-amber-300">
+            <p className="font-bold uppercase tracking-wider text-[11px] text-amber-300">
               Clinical Allergy Advisory:
             </p>
             <p className="font-medium mt-0.5">{patient.allergies}</p>
@@ -182,34 +157,43 @@ const PatientPortalPage: React.FC = () => {
       )}
 
       {/* ── Summary Stat Pills ── */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-        {[
-          { label: 'Appointments', count: data?.appointments.length || 0, icon: CalendarDays, color: 'text-blue-500 bg-blue-50 dark:bg-blue-950/40' },
-          { label: 'Lab Reports', count: data?.labTests.length || 0, icon: FlaskConical, color: 'text-cyan-500 bg-cyan-50 dark:bg-cyan-950/40' },
-          { label: 'Prescriptions', count: data?.prescriptions.length || 0, icon: Pill, color: 'text-violet-500 bg-violet-50 dark:bg-violet-950/40' },
-          { label: 'Billing Invoices', count: data?.invoices.length || 0, icon: Receipt, color: 'text-amber-500 bg-amber-50 dark:bg-amber-950/40' },
-        ].map(stat => {
-          const Icon = stat.icon;
-          return (
-            <div key={stat.label} className={card}>
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{stat.label}</p>
-                  <p className="mt-1 text-2xl font-black text-slate-900 dark:text-white">
-                    {loading ? '—' : stat.count}
-                  </p>
-                </div>
-                <div className={`p-3 rounded-2xl ${stat.color}`}>
-                  <Icon className="h-6 w-6" />
-                </div>
-              </div>
-            </div>
-          );
-        })}
+      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+        <StatisticCard
+          title="Appointments"
+          value={loading ? '—' : (data?.appointments.length || 0)}
+          subtitle="Scheduled & past"
+          icon={CalendarDays}
+          variant="blue"
+          onClick={() => setActiveTab('appointments')}
+        />
+        <StatisticCard
+          title="Lab Reports"
+          value={loading ? '—' : (data?.labTests.length || 0)}
+          subtitle="Diagnostic orders"
+          icon={FlaskConical}
+          variant="cyan"
+          onClick={() => setActiveTab('labs')}
+        />
+        <StatisticCard
+          title="Prescriptions"
+          value={loading ? '—' : (data?.prescriptions.length || 0)}
+          subtitle="Medication orders"
+          icon={Pill}
+          variant="purple"
+          onClick={() => setActiveTab('prescriptions')}
+        />
+        <StatisticCard
+          title="Billing Invoices"
+          value={loading ? '—' : (data?.invoices.length || 0)}
+          subtitle="Receipts & statements"
+          icon={Receipt}
+          variant="amber"
+          onClick={() => setActiveTab('billing')}
+        />
       </div>
 
       {/* ── Navigation Tabs ── */}
-      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 overflow-x-auto pb-2">
+      <div className="flex items-center gap-2 border-b border-navy-800 overflow-x-auto pb-2">
         {[
           { key: 'overview', label: 'Overview', icon: Activity },
           { key: 'appointments', label: 'Appointments', icon: CalendarDays },
@@ -224,10 +208,10 @@ const PatientPortalPage: React.FC = () => {
             <button
               key={tab.key}
               onClick={() => setActiveTab(tab.key as TabKey)}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap ${
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
                 isActive
-                  ? 'bg-teal-600 text-white shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 shadow-xs'
+                  : 'text-slate-400 hover:text-white hover:bg-navy-800/70'
               }`}
             >
               <Icon className="h-4 w-4" />

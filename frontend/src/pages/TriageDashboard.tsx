@@ -8,9 +8,10 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import api from '../services/api';
+import { useAuth } from '../contexts/AuthContext';
 import {
   Activity, Heart, Thermometer, Wind,
-  Weight, Ruler, RefreshCw, AlertTriangle,
+  Weight, Ruler, RefreshCw,
   UserCheck, Stethoscope, Clock, CheckCircle2, AlertOctagon,
   ChevronRight, Eye, Search, FileText, QrCode
 } from 'lucide-react';
@@ -18,6 +19,7 @@ import WristbandScannerModal from '../components/WristbandScannerModal';
 import PatientJourneyHandoff from '../components/workflow/PatientJourneyHandoff';
 import PatientIdentityBanner from '../components/PatientIdentityBanner';
 import offlineVitalsService from '../services/offlineVitalsService';
+import { DashboardHeader, WelcomeBanner, StatisticCard, StatusToast } from '../components/common/PremiumUI';
 
 interface TriageEncounter {
   id: number;
@@ -145,6 +147,7 @@ const fallbackEncounters: TriageEncounter[] = [
 ];
 
 const TriageDashboard: React.FC = () => {
+  const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const [stageTab, setStageTab] = useState<'waiting' | 'in_triage' | 'completed'>('waiting');
   const [encounters, setEncounters] = useState<TriageEncounter[]>(fallbackEncounters);
@@ -378,56 +381,92 @@ const TriageDashboard: React.FC = () => {
     <div className="space-y-6">
       {/* Toast Notification */}
       {toast && (
-        <div className={`fixed top-4 right-4 z-50 px-4 py-3 rounded-2xl shadow-xl border text-sm font-semibold flex items-center gap-2 transition-all ${
-          toast.type === 'success' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-red-50 text-red-800 border-red-200'
-        }`}>
-          {toast.type === 'success' ? <CheckCircle2 className="w-5 h-5 text-emerald-600" /> : <AlertTriangle className="w-5 h-5 text-red-500" />}
-          <span>{toast.msg}</span>
-        </div>
+        <StatusToast
+          type={toast.type}
+          message={toast.msg}
+          onClose={() => setToast(null)}
+        />
       )}
 
-      {/* Modern Responsive Web Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200/80 dark:border-slate-800">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center border border-teal-500/20 shrink-0">
-            <Activity className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-                Nurse Triage & Intake
-              </h1>
-              <span className="text-[10px] font-bold text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 px-2 py-0.5 rounded-full uppercase">
-                Clinical
-              </span>
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Acuity scoring, vitals observation, and physician clinical routing
-            </p>
-          </div>
-        </div>
+      {/* Modern Responsive Dashboard Header */}
+      <DashboardHeader
+        title="Nurse Triage & Clinical Dashboard"
+        amharicTitle="የነርስ ትሪያጅ እና ክሊኒካል ማዕከል"
+        subtitle="Acuity scoring, vitals observation, and physician clinical routing"
+        badge="Nursing & Triage"
+        icon={Activity}
+        actions={
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setShowScannerModal(true)}
+              className="h-9 px-3.5 bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs transition active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <QrCode className="w-4 h-4" />
+              <span>Scan Wristband</span>
+            </button>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowScannerModal(true)}
-            className="flex-1 sm:flex-none h-9 px-3.5 bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs transition active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <QrCode className="w-4 h-4" />
-            <span>Scan Wristband</span>
-          </button>
+            <button
+              type="button"
+              onClick={fetchAllData}
+              disabled={loading}
+              className="h-9 px-3 bg-navy-800 hover:bg-navy-700 border border-navy-700 text-slate-200 text-xs font-semibold rounded-xl disabled:opacity-50 flex items-center justify-center gap-1.5 transition cursor-pointer"
+              title="Refresh patient list"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
+          </div>
+        }
+      />
 
-          <button
-            type="button"
-            onClick={fetchAllData}
-            disabled={loading}
-            className="h-9 px-3 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 flex items-center justify-center gap-1.5 transition cursor-pointer"
-            title="Refresh patient list"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            <span className="hidden sm:inline">Refresh</span>
-          </button>
-        </div>
+      <WelcomeBanner
+        userName={`${user?.firstName || 'Nurse'} ${user?.lastName || ''}`}
+        roleName="Triage Nurse"
+        departmentName="Emergency & Triage Station"
+        metrics={[
+          { label: 'Waiting Triage', value: waitingList.length },
+          { label: 'In Assessment', value: inTriageList.length },
+          { label: 'Completed', value: completedList.length },
+        ]}
+      />
+
+      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <StatisticCard
+          title="Waiting for Triage"
+          amharicTitle="ትሪያጅ የሚጠብቁ"
+          value={waitingList.length}
+          icon={Clock}
+          variant="amber"
+          subtitle="Awaiting nurse intake"
+          onClick={() => setStageTab('waiting')}
+        />
+        <StatisticCard
+          title="In Assessment"
+          amharicTitle="በምርመራ ላይ"
+          value={inTriageList.length}
+          icon={Stethoscope}
+          variant="cyan"
+          subtitle="Active vitals capture"
+          onClick={() => setStageTab('in_triage')}
+        />
+        <StatisticCard
+          title="Completed Triage"
+          amharicTitle="የተጠናቀቁ"
+          value={completedList.length}
+          icon={CheckCircle2}
+          variant="teal"
+          subtitle="Forwarded to consultation"
+          onClick={() => setStageTab('completed')}
+        />
+        <StatisticCard
+          title="Emergency Priority"
+          amharicTitle="ድንገተኛ"
+          value={encounters.filter(e => String(e.priority).toLowerCase() === 'emergency').length}
+          icon={AlertOctagon}
+          variant="rose"
+          subtitle="Immediate escalation"
+        />
       </div>
 
       {/* Modern Responsive Segmented Control Tabs */}
@@ -983,9 +1022,9 @@ const TriageDashboard: React.FC = () => {
                   <div className="p-3.5 bg-blue-50/70 dark:bg-blue-950/30 rounded-2xl border border-blue-200 dark:border-blue-800 text-xs text-blue-700 dark:text-blue-300 flex items-start gap-2.5">
                     <Activity className="w-4 h-4 shrink-0 text-blue-600 mt-0.5" />
                     <div>
-                      <strong className="font-bold">Next OPD Workflow Stage:</strong> Vitals Nurse Assessment
+                      <strong className="font-bold">Next Clinical Stage:</strong> Vitals Nurse Assessment
                       <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
-                        Following hospital policy, routine and urgent patients proceed to the <strong>Vitals Station</strong>. Routine doctor assignment is handled exclusively by the <strong>OPD Coordinator</strong> once full vitals and pain score are recorded.
+                        Following hospital policy, routine and urgent patients proceed to the <strong>Vitals Station</strong> for full physiological measurements before physician assignment.
                       </p>
                     </div>
                   </div>
@@ -1062,7 +1101,7 @@ const TriageDashboard: React.FC = () => {
 
                       <div className="flex items-center justify-between text-xs text-gray-500 pt-1 border-t border-gray-100 dark:border-gray-700">
                         <div>
-                          Routing: <span className="font-semibold text-blue-600 dark:text-blue-400">{enc.doctor_name || enc.department_name || 'General OPD'}</span>
+                          Routing: <span className="font-semibold text-blue-600 dark:text-blue-400">{enc.doctor_name || enc.department_name || 'General Clinic'}</span>
                         </div>
                         <span className="text-[11px] text-gray-400">
                           {enc.assessed_at ? new Date(enc.assessed_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
+import { useAuth } from '../contexts/AuthContext';
 import {
   QrCode, CalendarDays, ClipboardList, Users,
   Pill, FlaskConical, ArrowRight, RefreshCw, Stethoscope, ChevronRight
@@ -8,9 +9,11 @@ import {
 import WristbandScannerModal from '../components/WristbandScannerModal';
 import {
   DashboardHeader,
+  WelcomeBanner,
   StatisticCard,
   ChartCard,
-  EmptyState
+  EmptyState,
+  ErrorBanner
 } from '../components/common/PremiumUI';
 
 interface DoctorDashboardData {
@@ -51,6 +54,7 @@ interface DoctorDashboardData {
 }
 
 const DoctorDashboardPage: React.FC = () => {
+  const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -164,10 +168,26 @@ const DoctorDashboardPage: React.FC = () => {
       />
 
       {error && (
-        <div className="rounded-2xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-xs text-amber-600 dark:text-amber-400">
-          {error}
-        </div>
+        <ErrorBanner
+          title="Clinical Dashboard Notice"
+          message={error}
+          variant="warning"
+          onRetry={fetchDoctorDashboard}
+          onDismiss={() => setError(null)}
+        />
       )}
+
+      {/* ── 2. Luminous Welcome Banner ───────────────────────────────── */}
+      <WelcomeBanner
+        userName={`Dr. ${user?.firstName || 'Physician'} ${user?.lastName || ''}`}
+        roleName="Attending Physician"
+        departmentName="Medical Consultation & Diagnostics"
+        metrics={[
+          { label: 'Appointments', value: data?.stats.todayAppointments ?? 0 },
+          { label: 'Pending Review', value: data?.stats.pendingAppointments ?? 0 },
+          { label: 'Active Patients', value: data?.stats.activePatients ?? 0 },
+        ]}
+      />
 
       {/* ── 2. Gradient Statistic Cards ─────────────────────────────── */}
       <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4">

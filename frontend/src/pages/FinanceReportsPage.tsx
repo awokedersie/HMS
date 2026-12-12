@@ -14,6 +14,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import api from '../services/api';
 import { Link } from 'react-router-dom';
+import { ErrorBanner } from '../components/common/PremiumUI';
 import {
   BarChart2, ArrowLeft, TrendingUp, TrendingDown, DollarSign,
   RefreshCw, AlertTriangle, CheckCircle2, Clock, Shield,
@@ -129,11 +130,11 @@ const FinanceReportsPage: React.FC = () => {
 
   if (error || !data) {
     return (
-      <div className="bg-red-50 border border-red-200 rounded-2xl p-6 text-center">
-        <AlertTriangle className="h-8 w-8 text-red-400 mx-auto mb-2" />
-        <p className="text-red-700 font-semibold">{error || 'No data'}</p>
-        <button onClick={fetchData} className="mt-3 text-sm text-red-600 underline">Retry</button>
-      </div>
+      <ErrorBanner
+        title="Financial Telemetry Unavailable"
+        message={error || 'No financial analytics data returned.'}
+        onRetry={fetchData}
+      />
     );
   }
 

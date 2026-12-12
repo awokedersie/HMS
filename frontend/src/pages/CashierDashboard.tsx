@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import api from '../services/api';
+import { useAuth } from '../contexts/AuthContext';
 import {
   DollarSign, Users, FileText, Clock, CreditCard, Smartphone,
   Building2, Shield, RefreshCw, Search, Filter, Printer,
   TrendingUp, CheckCircle2, AlertTriangle, Lock, Unlock, ShieldCheck, QrCode
 } from 'lucide-react';
+import { DashboardHeader, WelcomeBanner, StatusToast } from '../components/common/PremiumUI';
 import { fmt } from '../utils/format';
 import StatCard from '../components/cashier/StatCard';
 import InvoiceTable from '../components/cashier/InvoiceTable';
@@ -62,6 +64,7 @@ interface DashboardStats {
 }
 
 const CashierDashboard: React.FC = () => {
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<'dashboard' | 'unpaid' | 'payments' | 'receipts' | 'shift' | 'finance' | 'billing'>('dashboard');
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
@@ -262,11 +265,11 @@ const CashierDashboard: React.FC = () => {
     <div className="space-y-6">
       {/* Toast Notification */}
       {toast && (
-        <div className={`fixed top-4 right-4 z-50 px-4 py-3 rounded-2xl shadow-xl border text-sm font-semibold flex items-center gap-2 transition-all ${toast.type === 'success' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-red-50 text-red-800 border-red-200'
-          }`}>
-          {toast.type === 'success' ? <CheckCircle2 className="w-5 h-5 text-emerald-600" /> : <AlertTriangle className="w-5 h-5 text-red-500" />}
-          <span>{toast.msg}</span>
-        </div>
+        <StatusToast
+          type={toast.type}
+          message={toast.msg}
+          onClose={() => setToast(null)}
+        />
       )}
 
       {/* ── Active Cashier Shift Notification Bar ─────────────────────── */}
@@ -300,7 +303,7 @@ const CashierDashboard: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowCloseShiftModal(true)}
-              className="px-4 py-2 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white text-xs font-black rounded-xl shadow-lg transition-all flex items-center gap-1.5"
+              className="px-4 py-2 bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white text-xs font-black rounded-xl shadow-lg transition-all flex items-center gap-1.5 cursor-pointer"
             >
               <Lock className="w-3.5 h-3.5" /> End Shift & Z-Report
             </button>
@@ -308,7 +311,7 @@ const CashierDashboard: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowOpenShiftModal(true)}
-              className="px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-black rounded-xl shadow-lg transition-all flex items-center gap-1.5"
+              className="px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-black rounded-xl shadow-lg transition-all flex items-center gap-1.5 cursor-pointer"
             >
               <Unlock className="w-3.5 h-3.5" /> Open Shift
             </button>
@@ -317,42 +320,43 @@ const CashierDashboard: React.FC = () => {
       </div>
 
       {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-gradient-to-r from-navy-900 via-navy-850 to-[#071329] border border-cyan-500/25 p-6 rounded-3xl text-white shadow-xl">
-        <div className="flex items-center gap-3">
-          <div className="w-12 h-12 bg-cyan-500/20 rounded-2xl flex items-center justify-center border border-cyan-400/30">
-            <DollarSign className="w-6 h-6 text-cyan-400" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-extrabold tracking-tight flex items-center gap-2">
-              Cashier & Billing Terminal
-              <span className="text-xs font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-400/30 px-2.5 py-0.5 rounded-full">
-                ETB Currency / ብር
-              </span>
-            </h1>
-            <p className="text-xs text-slate-300 mt-0.5 font-amharic">
-              አለም ከተማ እናት ጠቅላላ ሆስፒታል — የገንዘብ መቀበያ፣ ቴሌብር፣ ንግድ ባንክ እና የፈረቃ ማጠቃለያ (Z-Report)
-            </p>
-          </div>
-        </div>
+      <DashboardHeader
+        title="Cashier & Billing Terminal Dashboard"
+        amharicTitle="የገንዘብ ተቀባይና የክፍያ ማዕከል"
+        subtitle="Collections, TeleBirr, CBE Birr bank transfers, and shift Z-Report reconciliation (ETB)"
+        badge="ETB Currency / ብር"
+        icon={DollarSign}
+        actions={
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setShowScannerModal(true)}
+              className="h-9 px-3.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-bold rounded-xl shadow-xs transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer"
+            >
+              <QrCode className="w-4 h-4" /> Scan Patient QR
+            </button>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowScannerModal(true)}
-            className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-bold rounded-xl shadow-xs transition-all active:scale-95 cursor-pointer"
-          >
-            <QrCode className="w-4 h-4" /> Scan Patient QR
-          </button>
+            <button
+              onClick={fetchDashboardData}
+              disabled={loading}
+              className="h-9 px-3.5 bg-navy-800 hover:bg-navy-700 border border-navy-700 text-white text-xs font-bold rounded-xl transition-all disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
+            </button>
+          </div>
+        }
+      />
 
-          <button
-            onClick={fetchDashboardData}
-            disabled={loading}
-            className="flex items-center gap-2 px-4 py-2.5 bg-navy-800 hover:bg-navy-750 border border-navy-700 text-white text-xs font-bold rounded-xl transition-all disabled:opacity-50 cursor-pointer"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
-          </button>
-        </div>
-      </div>
+      <WelcomeBanner
+        userName={`${user?.firstName || 'Cashier'} ${user?.lastName || ''}`}
+        roleName="Hospital Cashier"
+        departmentName="Revenue & Billing Terminal"
+        metrics={[
+          { label: 'Today (ETB)', value: fmt(stats?.todayPayments ?? 0) },
+          { label: 'Unpaid', value: stats?.unpaidInvoices ?? 0 },
+          { label: 'Transactions', value: stats?.todayTransactions ?? 0 },
+        ]}
+      />
 
       {/* Navigation Tabs */}
       <div className="flex gap-2 border-b border-slate-200 dark:border-navy-800 overflow-x-auto">

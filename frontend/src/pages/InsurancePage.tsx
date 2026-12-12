@@ -11,6 +11,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import api from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
+import { StatusToast } from '../components/common/PremiumUI';
 import {
   Shield, Plus, Search, FileText, X, CheckCircle2,
   AlertTriangle, RefreshCw, ChevronUp,
@@ -316,11 +317,11 @@ const InsurancePage: React.FC = () => {
     <div className="space-y-0">
       {/* Toast */}
       {toast && (
-        <div className={`fixed top-4 right-4 z-50 px-5 py-3 rounded-xl shadow-xl text-white text-sm font-medium flex items-center gap-2
-          ${toast.type === 'success' ? 'bg-emerald-600' : 'bg-red-600'}`}>
-          {toast.type === 'success' ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
-          {toast.msg}
-        </div>
+        <StatusToast
+          type={toast.type}
+          message={toast.msg}
+          onClose={() => setToast(null)}
+        />
       )}
 
       {/* Header */}

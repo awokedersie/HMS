@@ -9,16 +9,20 @@ import PatientQRCode from '../components/PatientQRCode';
 import type { PatientCardData } from '../components/PatientIDCard';
 import WristbandScannerModal from '../components/WristbandScannerModal';
 import { DashboardHeader } from '../components/common/PremiumUI';
+import { useFormValidation, validationPatterns } from '../hooks/useFormValidation';
+import { FormInput, FormSelect, FormTextarea } from '../components/forms';
+import { useToast } from '../contexts/ToastContext';
 
 
-const inp = 'w-full px-4 py-2.5 border border-gray-300 dark:border-gray-600 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white';
-const lbl = 'block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1';
+const inp = 'input text-sm';
+const lbl = 'block text-sm font-medium text-foreground mb-1';
 
 const PatientsPage: React.FC = () => {
   const { can } = useRoleAccess();
   const location = useLocation();
   const navigate = useNavigate();
   const { id: routePatientId } = useParams();
+  const { showToast } = useToast();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [showModal, setShowModal] = useState(false);
@@ -46,6 +50,41 @@ const PatientsPage: React.FC = () => {
     address:'', gender:'male', allergies:'', emergencyContactName:'',
     emergencyContactPhone:'', insuranceNumber:'', medicalHistory:''
   });
+
+  const validationRules = {
+    firstName: {
+      required: true,
+      minLength: 2,
+      pattern: validationPatterns.name,
+      message: 'First name must be at least 2 characters and contain only letters'
+    },
+    lastName: {
+      required: true,
+      minLength: 2,
+      pattern: validationPatterns.name,
+      message: 'Last name must be at least 2 characters and contain only letters'
+    },
+    email: {
+      pattern: validationPatterns.email,
+      message: 'Please enter a valid email address'
+    },
+    phone: {
+      pattern: validationPatterns.ethiopianPhone,
+      message: 'Please enter a valid Ethiopian phone number'
+    },
+    dateOfBirth: {
+      required: true,
+      custom: (value: string) => {
+        if (!value) return 'Date of birth is required';
+        const dob = new Date(value);
+        const today = new Date();
+        if (dob > today) return 'Date of birth cannot be in the future';
+        return null;
+      }
+    }
+  };
+
+  const { errors, validateForm, clearError, clearAllErrors, hasErrors } = useFormValidation(validationRules);
 
   // ── TanStack Query hooks ──────────────────────────────────────────────────
   const { data, isLoading } = usePatients({ page, search });
@@ -82,19 +121,30 @@ const PatientsPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!validateForm(form)) {
+      showToast('error', 'Please fix the validation errors before submitting');
+      return;
+    }
+
     try {
       if (editing) {
         await updatePatient.mutateAsync(form as Record<string, unknown>);
+        showToast('success', 'Patient updated successfully');
       } else {
         const response = await createPatient.mutateAsync(form as Record<string, unknown>);
         const patient = response.data.data.patient || response.data.data;
         setViewing(patient);
         setViewingQr(response.data.data.qr || null);
         setViewModal(true);
+        showToast('success', 'Patient registered successfully');
       }
       setShowModal(false);
+      clearAllErrors();
       if (location.pathname.endsWith('/new')) navigate('/patients');
-    } catch (e: any) { alert(e.response?.data?.message || 'Failed to save patient'); }
+    } catch (e: any) {
+      showToast('error', e.response?.data?.message || 'Failed to save patient');
+    }
   };
 
   const handleDelete = async (id: number) => {
@@ -172,21 +222,21 @@ const PatientsPage: React.FC = () => {
           placeholder="Search by patient name, MRN, phone number, or email..."
           value={search}
           onChange={e => { setSearch(e.target.value); setPage(1); }}
-          className="w-full pl-10 pr-4 py-2.5 border border-slate-200/80 dark:border-slate-800 rounded-xl text-xs sm:text-sm bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:ring-2 focus:ring-cyan-500 shadow-2xs"
+          className="w-full pl-10 pr-4 py-2.5 border border-input rounded-xl text-xs sm:text-sm bg-background text-foreground focus:ring-2 focus:ring-primary shadow-sm"
         />
       </div>
 
       {/* Mobile Card List (< sm) */}
       <div className="sm:hidden space-y-3">
         {isLoading ? (
-          <div className="p-8 text-center text-slate-400 text-xs">Loading patient records...</div>
+          <div className="p-8 text-center text-muted-foreground text-xs">Loading patient records...</div>
         ) : patients.length === 0 ? (
-          <div className="p-8 text-center text-slate-400 text-xs bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
+          <div className="p-8 text-center text-muted-foreground text-xs bg-card rounded-2xl border border-border">
             No patients matching query
           </div>
         ) : (
           patients.map(p => (
-            <div key={p.id} className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-3">
+            <div key={p.id} className="p-4 rounded-2xl bg-card border border-border shadow-sm space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 font-extrabold text-xs flex items-center justify-center border border-cyan-500/20 shrink-0">
@@ -243,7 +293,7 @@ const PatientsPage: React.FC = () => {
       </div>
 
       {/* Desktop Table View (>= sm) */}
-      <div className="hidden sm:block bg-white dark:bg-slate-900 rounded-2xl shadow-xs border border-slate-200/80 dark:border-slate-800 overflow-hidden">
+      <div className="hidden sm:block bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800">
@@ -311,15 +361,15 @@ const PatientsPage: React.FC = () => {
         </div>
         {/* Pagination */}
         {totalPages > 1 && (
-          <div className="flex items-center justify-between px-4 py-3 border-t border-gray-100 dark:border-gray-700">
-            <p className="text-xs text-gray-500 dark:text-gray-400">Page {page} of {totalPages}</p>
+          <div className="flex items-center justify-between px-4 py-3 border-t border-border">
+            <p className="text-xs text-muted-foreground">Page {page} of {totalPages}</p>
             <div className="flex gap-2">
               <button disabled={page <= 1} onClick={() => setPage(p => p - 1)}
-                className="px-3 py-1 text-xs border border-gray-300 dark:border-gray-600 rounded-lg disabled:opacity-40 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300">
+                className="px-3 py-1 text-xs border border-input rounded-lg disabled:opacity-40 hover:bg-muted text-muted-foreground">
                 ← Prev
               </button>
               <button disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}
-                className="px-3 py-1 text-xs border border-gray-300 dark:border-gray-600 rounded-lg disabled:opacity-40 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300">
+                className="px-3 py-1 text-xs border border-input rounded-lg disabled:opacity-40 hover:bg-muted text-muted-foreground">
                 Next →
               </button>
             </div>
@@ -329,26 +379,80 @@ const PatientsPage: React.FC = () => {
 
       {/* Add/Edit Modal */}
       {showModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700">
-              <h2 className="text-lg font-bold text-gray-900 dark:text-white">{editing ? 'Edit Patient' : 'Register New Patient'}</h2>
-              <button onClick={() => setShowModal(false)} className="text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="card w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between p-6 border-b border-border">
+              <h2 className="text-lg font-bold text-foreground">{editing ? 'Edit Patient' : 'Register New Patient'}</h2>
+              <button onClick={() => {
+                setShowModal(false);
+                clearAllErrors();
+              }} className="text-muted-foreground hover:text-foreground"><X className="w-5 h-5" /></button>
             </div>
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
+              {hasErrors && (
+                <div className="p-3 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-xl">
+                  <p className="text-xs font-bold text-red-800 dark:text-red-300 mb-1">Please fix the following errors:</p>
+                  <ul className="text-[10px] text-red-700 dark:text-red-400 space-y-0.5">
+                    {Object.values(errors).map((error, idx) => (
+                      <li key={idx}>• {error}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-4">
-                <div><label className={lbl}>First Name *</label>
-                  <input required value={form.firstName} onChange={e=>setForm({...form,firstName:e.target.value})} className={inp} /></div>
-                <div><label className={lbl}>Last Name *</label>
-                  <input required value={form.lastName} onChange={e=>setForm({...form,lastName:e.target.value})} className={inp} /></div>
+                <FormInput
+                  label="First Name"
+                  required
+                  value={form.firstName}
+                  onChange={e => {
+                    setForm({...form, firstName: e.target.value});
+                    clearError('firstName');
+                  }}
+                  error={errors.firstName}
+                />
+                <FormInput
+                  label="Last Name"
+                  required
+                  value={form.lastName}
+                  onChange={e => {
+                    setForm({...form, lastName: e.target.value});
+                    clearError('lastName');
+                  }}
+                  error={errors.lastName}
+                />
               </div>
-              <div><label className={lbl}>Email *</label>
-                <input type="email" required value={form.email} onChange={e=>setForm({...form,email:e.target.value})} className={inp} /></div>
+              <FormInput
+                label="Email"
+                type="email"
+                value={form.email}
+                onChange={e => {
+                  setForm({...form, email: e.target.value});
+                  clearError('email');
+                }}
+                error={errors.email}
+              />
               <div className="grid grid-cols-2 gap-4">
-                <div><label className={lbl}>Phone *</label>
-                  <input type="tel" required value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})} className={inp} /></div>
-                <div><label className={lbl}>Date of Birth *</label>
-                  <input type="date" required value={form.dateOfBirth} onChange={e=>setForm({...form,dateOfBirth:e.target.value})} className={inp} /></div>
+                <FormInput
+                  label="Phone"
+                  type="tel"
+                  value={form.phone}
+                  onChange={e => {
+                    setForm({...form, phone: e.target.value});
+                    clearError('phone');
+                  }}
+                  error={errors.phone}
+                />
+                <FormInput
+                  label="Date of Birth"
+                  type="date"
+                  required
+                  value={form.dateOfBirth}
+                  onChange={e => {
+                    setForm({...form, dateOfBirth: e.target.value});
+                    clearError('dateOfBirth');
+                  }}
+                  error={errors.dateOfBirth}
+                />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div><label className={lbl}>Gender *</label>
@@ -380,10 +484,13 @@ const PatientsPage: React.FC = () => {
               <div><label className={lbl}>Medical History</label>
                 <textarea value={form.medicalHistory} onChange={e=>setForm({...form,medicalHistory:e.target.value})} rows={3} className={inp} /></div>
               <div className="flex justify-end gap-3 pt-2">
-                <button type="button" onClick={() => setShowModal(false)}
-                  className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-xl text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50">Cancel</button>
+                <button type="button" onClick={() => {
+                  setShowModal(false);
+                  clearAllErrors();
+                }}
+                  className="btn btn-outline">Cancel</button>
                 <button type="submit"
-                  className="px-5 py-2 bg-blue-600 text-white rounded-xl text-sm font-semibold hover:bg-blue-700">
+                  className="btn btn-primary">
                   {editing ? 'Update' : 'Register Patient'}
                 </button>
               </div>
@@ -394,21 +501,21 @@ const PatientsPage: React.FC = () => {
 
       {/* View Modal */}
       {viewModal && viewing && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="card w-full max-w-lg max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between p-6 border-b border-border">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-blue-600 font-bold">
+                <div className="w-10 h-10 rounded-full bg-primary/10 dark:bg-primary/20 flex items-center justify-center text-primary font-bold">
                   {viewing.first_name?.[0]}{viewing.last_name?.[0]}
                 </div>
-                <h2 className="text-lg font-bold text-gray-900 dark:text-white">{viewing.first_name} {viewing.last_name}</h2>
+                <h2 className="text-lg font-bold text-foreground">{viewing.first_name} {viewing.last_name}</h2>
               </div>
               <button
                 onClick={() => {
                   setViewModal(false);
                   if (routePatientId) navigate('/patients');
                 }}
-                className="text-gray-400 hover:text-gray-600"
+                className="text-muted-foreground hover:text-foreground"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -425,20 +532,20 @@ const PatientsPage: React.FC = () => {
                 ['Emergency Phone', viewing.emergency_contact_phone || '—'],
               ] as [string,string][]).map(([k,v]) => (
                 <div key={k}>
-                  <p className="text-xs text-gray-400 dark:text-gray-500 mb-0.5">{k}</p>
-                  <p className="font-medium text-gray-900 dark:text-white text-sm">{v}</p>
+                  <p className="text-xs text-muted-foreground mb-0.5">{k}</p>
+                  <p className="font-medium text-foreground text-sm">{v}</p>
                 </div>
               ))}
               {viewing.allergies && (
                 <div className="col-span-2">
-                  <p className="text-xs text-gray-400 dark:text-gray-500 mb-0.5">Allergies</p>
+                  <p className="text-xs text-muted-foreground mb-0.5">Allergies</p>
                   <p className="text-sm font-medium text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 rounded-lg px-3 py-2">{viewing.allergies}</p>
                 </div>
               )}
               {viewing.medical_history && (
                 <div className="col-span-2">
-                  <p className="text-xs text-gray-400 dark:text-gray-500 mb-0.5">Medical History</p>
-                  <p className="text-sm text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-700 rounded-lg px-3 py-2">{viewing.medical_history}</p>
+                  <p className="text-xs text-muted-foreground mb-0.5">Medical History</p>
+                  <p className="text-sm text-foreground bg-muted rounded-lg px-3 py-2">{viewing.medical_history}</p>
                 </div>
               )}
               <div className="col-span-2">

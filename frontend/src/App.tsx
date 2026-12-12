@@ -6,6 +6,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 // Layout & Security components
 import Layout from './components/Layout';
 import InactivityLock from './components/security/InactivityLock';
+import { ROLE_DASHBOARD_ROUTES, getDashboardRouteForRole } from './utils/roleRoutes';
 
 // Page loading fallback
 const PageFallback: React.FC = () => (
@@ -58,10 +59,9 @@ const RadiologyPage = lazy(() => import('./pages/RadiologyPage'));
 const FinanceReportsPage = lazy(() => import('./pages/FinanceReportsPage'));
 const PatientPortalPage = lazy(() => import('./pages/PatientPortalPage'));
 
-// ── New workflow pages ───────────────────────────────────────────────────────
+// ── Workflow pages ───────────────────────────────────────────────────────────
 const ReceptionistWorkflow = lazy(() => import('./pages/ReceptionistWorkflow'));
 const TriageDashboard = lazy(() => import('./pages/TriageDashboard'));
-const OPDCoordinatorDashboard = lazy(() => import('./pages/OPDCoordinatorDashboard'));
 const DoctorConsultationPage = lazy(() => import('./pages/DoctorConsultationPage'));
 const LabTechDashboard = lazy(() => import('./pages/LabTechDashboard'));
 const PharmacyDashboard = lazy(() => import('./pages/PharmacyDashboard'));
@@ -82,17 +82,16 @@ const BoardReportsPage = lazy(() => import('./pages/board/BoardReportsPage'));
 const QueueCommandCenter = lazy(() => import('./pages/QueueCommandCenter'));
 const PatientQRScannerPage = lazy(() => import('./pages/PatientQRScannerPage'));
 const PatientQRAuditDashboard = lazy(() => import('./pages/PatientQRAuditDashboard'));
-const OPDDashboardPage = lazy(() => import('./pages/OPDDashboardPage'));
 
 // ── Role permission map ──────────────────────────────────────────────────────
 const ALL_PAGES = [
   'dashboard', 'doctor-dashboard', 'patients', 'doctors', 'appointments',
   'vitals', 'prescriptions', 'lab-tests', 'admissions', 'invoices', 'payments',
   'reception', 'medicines', 'inventory', 'beds', 'reports', 'admin',
-  'user-management', 'admin', 'departments-admin', 'cashier', 'insurance', 'blood-bank', 'audit', 'radiology',
-  'finance-reports', 'patient-portal', 'reception-workflow', 'triage',
-  'assignment', 'opd-coordinator', 'consultation', 'lab-dashboard', 'pharmacy', 'cashier-workflow',
-  'services-admin', 'shifts', 'queue-management', 'qr-scanner', 'qr-audit', 'opd', 'opd-dashboard',
+  'user-management', 'departments-admin', 'cashier', 'cashier-dashboard', 'insurance', 'blood-bank', 'audit', 'radiology',
+  'finance-reports', 'patient-portal', 'reception-workflow', 'triage', 'nurse',
+  'consultation', 'lab-dashboard', 'pharmacy', 'cashier-workflow',
+  'services-admin', 'shifts', 'queue-management', 'qr-scanner', 'qr-audit',
   'birth-certificates', 'death-certificates', 'scholarships', 'specializations',
   'training', 'board-members', 'board-meetings', 'board-reports'
 ];
@@ -103,20 +102,16 @@ const ROLE_PERMISSIONS: Record<string, string[]> = {
     'dashboard', 'doctor-dashboard', 'patients', 'doctors', 'appointments',
     'vitals', 'prescriptions', 'lab-tests', 'admissions', 'invoices', 'payments',
     'reception', 'medicines', 'inventory', 'beds', 'reports',
-    'user-management', 'departments-admin', 'cashier', 'insurance', 'blood-bank', 'radiology',
-    'finance-reports', 'patient-portal', 'reception-workflow', 'triage',
-    'assignment', 'opd-coordinator', 'consultation', 'lab-dashboard', 'pharmacy', 'cashier-workflow',
-    'services-admin', 'shifts', 'queue-management', 'qr-scanner', 'qr-audit', 'opd', 'opd-dashboard',
+    'user-management', 'departments-admin', 'cashier', 'cashier-dashboard', 'insurance', 'blood-bank', 'radiology',
+    'finance-reports', 'patient-portal', 'reception-workflow', 'triage', 'nurse',
+    'consultation', 'lab-dashboard', 'pharmacy', 'cashier-workflow',
+    'services-admin', 'shifts', 'queue-management', 'qr-scanner', 'qr-audit',
     'birth-certificates', 'death-certificates', 'scholarships', 'specializations',
     'training', 'board-members', 'board-meetings', 'board-reports'
   ],
   hospital_manager: [
     'dashboard',
-    'assignment',
-    'opd-coordinator',
     'queue-management',
-    'opd',
-    'opd-dashboard',
     'departments-admin',
     'doctors',
     'admissions',
@@ -129,27 +124,16 @@ const ROLE_PERMISSIONS: Record<string, string[]> = {
     'birth-certificates', 'death-certificates', 'scholarships', 'specializations',
     'training', 'board-members', 'board-meetings', 'board-reports'
   ],
-  receptionist:     ['dashboard', 'patients', 'appointments', 'admissions', 'reception', 'reception-workflow', 'vitals', 'queue-management', 'qr-scanner', 'opd', 'opd-dashboard'],
-  doctor:           ['dashboard', 'shifts', 'doctor-dashboard', 'patients', 'doctors', 'appointments', 'vitals', 'prescriptions', 'lab-tests', 'admissions', 'radiology', 'consultation', 'medicines', 'queue-management', 'qr-scanner', 'opd', 'opd-dashboard'],
-  nurse:            ['dashboard', 'shifts', 'patients', 'appointments', 'vitals', 'admissions', 'beds', 'triage', 'nurse', 'assignment', 'opd-coordinator', 'queue-management', 'qr-scanner', 'opd', 'opd-dashboard'],
+  receptionist:     ['dashboard', 'patients', 'appointments', 'admissions', 'reception', 'reception-workflow', 'vitals', 'queue-management', 'qr-scanner'],
+  doctor:           ['dashboard', 'shifts', 'doctor-dashboard', 'patients', 'doctors', 'appointments', 'vitals', 'prescriptions', 'lab-tests', 'admissions', 'radiology', 'consultation', 'medicines', 'queue-management', 'qr-scanner'],
+  nurse:            ['dashboard', 'shifts', 'patients', 'appointments', 'vitals', 'admissions', 'beds', 'triage', 'nurse', 'queue-management', 'qr-scanner'],
   lab_technician:   ['dashboard', 'shifts', 'lab-tests', 'lab-dashboard', 'patients', 'qr-scanner'],
   pharmacist:       ['dashboard', 'shifts', 'prescriptions', 'medicines', 'inventory', 'pharmacy', 'queue-management', 'qr-scanner'],
   cashier:          ['dashboard', 'invoices', 'payments', 'cashier', 'cashier-dashboard', 'finance-reports', 'cashier-workflow', 'qr-scanner'],
   patient:          ['patient-portal', 'appointments', 'prescriptions', 'invoices'],
 };
 
-const DEFAULT_ROUTE_BY_ROLE: Record<string, string> = {
-  super_admin: '/dashboard',
-  admin: '/dashboard',
-  hospital_manager: '/dashboard',
-  receptionist: '/reception-workflow',
-  doctor: '/consultation',
-  nurse: '/nurse',
-  lab_technician: '/lab-dashboard',
-  pharmacist: '/pharmacy',
-  cashier: '/cashier-workflow',
-  patient: '/patient-portal',
-};
+const DEFAULT_ROUTE_BY_ROLE: Record<string, string> = ROLE_DASHBOARD_ROUTES;
 
 // ── Auth guard ───────────────────────────────────────────────────────────────
 const ProtectedRoute: React.FC<{ children: React.ReactNode; page?: string }> = ({ children, page }) => {
@@ -157,10 +141,10 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode; page?: string }> = (
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-gray-50">
+      <div className="flex items-center justify-center min-h-screen bg-background">
         <div className="text-center">
-          <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-          <p className="text-sm text-gray-500">Loading...</p>
+          <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+          <p className="text-sm text-muted-foreground">Loading...</p>
         </div>
       </div>
     );
@@ -168,17 +152,11 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode; page?: string }> = (
 
   if (!isAuthenticated) return <Navigate to="/login" replace />;
 
-  // Page-level role check: redirect to dashboard instead of unauthorized page
+  // Page-level role check: redirect to role dashboard instead of unauthorized page
   if (page && user) {
     const allowed = ROLE_PERMISSIONS[user.role] || [];
     if (!allowed.includes(page)) {
-      const fallback =
-        user.role === 'patient' ? '/patient-portal' :
-          user.role === 'nurse' ? '/nurse' :
-            user.role === 'doctor' ? '/doctor' :
-              user.role === 'receptionist' ? '/reception' :
-                '/dashboard';
-      return <Navigate to={fallback} replace />;
+      return <Navigate to={getDashboardRouteForRole(user.role)} replace />;
     }
   }
 
@@ -343,21 +321,13 @@ function App() {
             <Route path="triage" element={
               <ProtectedRoute page="triage"><TriageDashboard /></ProtectedRoute>
             } />
-            <Route path="assignment" element={
-              <ProtectedRoute page="assignment"><OPDCoordinatorDashboard /></ProtectedRoute>
-            } />
-            <Route path="opd-coordinator" element={
-              <ProtectedRoute page="opd-coordinator"><OPDCoordinatorDashboard /></ProtectedRoute>
-            } />
+            <Route path="assignment" element={<DefaultLandingRoute />} />
+            <Route path="opd-coordinator" element={<DefaultLandingRoute />} />
             <Route path="queue-management" element={
               <ProtectedRoute page="queue-management"><QueueCommandCenter /></ProtectedRoute>
             } />
-            <Route path="opd" element={
-              <ProtectedRoute page="opd"><OPDDashboardPage /></ProtectedRoute>
-            } />
-            <Route path="opd-dashboard" element={
-              <ProtectedRoute page="opd-dashboard"><OPDDashboardPage /></ProtectedRoute>
-            } />
+            <Route path="opd" element={<DefaultLandingRoute />} />
+            <Route path="opd-dashboard" element={<DefaultLandingRoute />} />
             <Route path="consultation" element={
               <ProtectedRoute page="consultation"><DoctorConsultationPage /></ProtectedRoute>
             } />

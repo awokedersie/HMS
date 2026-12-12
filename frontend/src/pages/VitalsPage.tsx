@@ -24,6 +24,7 @@ import { useVitals, useCreateVital, useUpdateVital, useDeleteVital } from '../ho
 import api from '../services/api';
 import WristbandScannerModal from '../components/WristbandScannerModal';
 import offlineVitalsService from '../services/offlineVitalsService';
+import { DashboardHeader, StatusToast } from '../components/common/PremiumUI';
 
 interface Vital {
   id: number;
@@ -295,7 +296,7 @@ const VitalsPage: React.FC = () => {
           notes: form.notes
         });
 
-        showToast('success', res.data?.message || `Vitals recorded! Patient forwarded to OPD Coordinator queue.`);
+        showToast('success', res.data?.message || `Vitals recorded! Patient forwarded to physician consultation queue.`);
         setShowModal(false);
         fetchVitalsQueue();
         refetchHistory();
@@ -386,56 +387,51 @@ const VitalsPage: React.FC = () => {
     <div className="space-y-6">
       {/* Toast Alert */}
       {toast && (
-        <div className={`fixed top-4 right-4 z-50 px-5 py-3 rounded-2xl shadow-xl text-white text-sm font-semibold flex items-center gap-2 transition-all
-          ${toast.type === 'success' ? 'bg-emerald-600' : 'bg-red-600'}`}>
-          {toast.type === 'success' ? <CheckCircle2 className="w-5 h-5" /> : <AlertTriangle className="w-5 h-5" />}
-          {toast.msg}
-        </div>
+        <StatusToast
+          type={toast.type}
+          message={toast.msg}
+          onClose={() => setToast(null)}
+        />
       )}
 
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
-        <div>
-          <span className="inline-flex items-center rounded-full bg-blue-100 dark:bg-blue-950 px-2.5 py-0.5 sm:px-3 sm:py-1 text-[11px] sm:text-xs font-semibold text-blue-700 dark:text-blue-300 uppercase tracking-wider mb-1">
-            Clinical Nursing Station · Stage 3
-          </span>
-          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <Activity className="w-6 h-6 sm:w-7 sm:h-7 text-blue-600 shrink-0" /> Patient Vitals & Clinical Measurements
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            Measure and record physiological vitals, pain score, and BMI. On completion, automatically forward to OPD Coordinator.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowScannerModal(true)}
-            className="flex items-center gap-1.5 px-3 py-2 sm:px-3.5 sm:py-2.5 bg-teal-700 hover:bg-teal-800 text-white rounded-xl text-xs font-bold shadow-sm transition active:scale-95"
-          >
-            <QrCode className="w-3.5 h-3.5" />
-            <span>Scan QR</span>
-          </button>
-
-          <button
-            onClick={fetchVitalsQueue}
-            disabled={queueLoading}
-            className="flex items-center gap-1.5 px-3 py-2 sm:px-3.5 sm:py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl text-xs font-bold transition"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${queueLoading ? 'animate-spin' : ''}`} />
-            <span className="hidden xs:inline">Refresh</span>
-          </button>
-
-          {can('vitals:create') && (
+      <DashboardHeader
+        title="Patient Vitals & Clinical Measurements"
+        amharicTitle="የታካሚ ቫይታልስ እና ክሊኒካል መለኪያ"
+        subtitle="Measure and record physiological vitals, pain score, and BMI before physician consultation"
+        badge="Clinical Nursing Station"
+        icon={Activity}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
             <button
-              onClick={openAddStandalone}
-              className="flex items-center px-3.5 py-2 sm:px-4 sm:py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 text-xs font-bold gap-1.5 sm:gap-2 shadow-sm transition"
+              type="button"
+              onClick={() => setShowScannerModal(true)}
+              className="h-9 px-3.5 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/25 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
             >
-              <Plus className="w-4 h-4" /> Manual Record
+              <QrCode className="w-3.5 h-3.5" />
+              <span>Scan QR</span>
             </button>
-          )}
-        </div>
-      </div>
+
+            <button
+              onClick={fetchVitalsQueue}
+              disabled={queueLoading}
+              className="h-9 px-3 bg-navy-800 hover:bg-navy-700 border border-navy-700 text-slate-200 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${queueLoading ? 'animate-spin' : ''}`} />
+              <span className="hidden xs:inline">Refresh</span>
+            </button>
+
+            {can('vitals:create') && (
+              <button
+                onClick={openAddStandalone}
+                className="h-9 px-3.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white rounded-xl text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" /> Manual Record
+              </button>
+            )}
+          </div>
+        }
+      />
 
       {/* Tab Switcher */}
       <div className="flex gap-2 border-b border-slate-200 dark:border-slate-700 overflow-x-auto no-scrollbar">
@@ -470,12 +466,12 @@ const VitalsPage: React.FC = () => {
       {/* TAB 1: Awaiting Vitals Queue */}
       {activeTab === 'queue' && (
         <div className="space-y-4">
-          <div className="bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 p-3.5 rounded-2xl text-xs text-blue-700 dark:text-blue-300 flex items-center justify-between">
+          <div className="bg-cyan-500/10 border border-cyan-500/25 p-3.5 rounded-2xl text-xs text-cyan-200 flex items-center justify-between flex-wrap gap-2">
             <div>
-              <strong>OPD Protocol:</strong> Patients listed below completed initial triage and require comprehensive vitals, pain evaluation, and BMI calculation.
+              <strong>Clinical Protocol:</strong> Patients listed below completed initial triage and require comprehensive vitals, pain evaluation, and BMI calculation.
             </div>
-            <span className="font-semibold text-[11px] bg-blue-100 dark:bg-blue-900 px-2 py-0.5 rounded-md">
-              Auto-forwards to OPD Coordinator
+            <span className="font-semibold text-[11px] bg-cyan-500/20 text-cyan-300 px-2.5 py-0.5 rounded-md border border-cyan-500/30">
+              Auto-forwards to Doctor Consultation Queue
             </span>
           </div>
 
@@ -485,7 +481,7 @@ const VitalsPage: React.FC = () => {
                 <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto mb-3 opacity-80" />
                 <h3 className="font-bold text-slate-800 dark:text-slate-200 text-base">Vitals Queue is Clear</h3>
                 <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
-                  All triaged patients have had their vitals recorded and are now in the OPD Coordinator queue for doctor assignment.
+                  All triaged patients have had their vitals recorded and are queued for physician consultation.
                 </p>
               </div>
             ) : (
@@ -897,7 +893,7 @@ const VitalsPage: React.FC = () => {
                   {submitting
                     ? 'Saving...'
                     : selectedEncounter
-                      ? 'Complete Vitals & Forward to OPD Coordinator'
+                      ? 'Complete Vitals & Forward to Doctor Queue'
                       : editing
                         ? 'Update Vitals'
                         : 'Save Vitals'}

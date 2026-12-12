@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth, User as AuthUser } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
-import LanguageSwitcher from '../components/LanguageSwitcher';
+import { getDashboardRouteForRole } from '../utils/roleRoutes';
 import api from '../services/api';
 import {
   Stethoscope, Eye, EyeOff, AlertCircle, Shield, Building2, User,
@@ -32,19 +32,6 @@ const LoginPage: React.FC = () => {
   const [changePasswordError, setChangePasswordError] = useState('');
   const [changePasswordLoading, setChangePasswordLoading] = useState(false);
 
-  const roleRouteMap: Record<string, string> = {
-    super_admin: '/dashboard',
-    admin: '/dashboard',
-    hospital_manager: '/dashboard',
-    receptionist: '/reception',
-    doctor: '/doctor',
-    nurse: '/nurse',
-    lab_technician: '/lab-dashboard',
-    pharmacist: '/pharmacy',
-    cashier: '/cashier-workflow',
-    patient: '/patient-portal',
-  };
-
   const performLogin = async (loginEmail: string, loginPass: string) => {
     setError('');
     setLoading(true);
@@ -59,7 +46,7 @@ const LoginPage: React.FC = () => {
         setShowPasswordChangeModal(true);
         return;
       }
-      const target = (user && roleRouteMap[user.role]) ? roleRouteMap[user.role] : '/dashboard';
+      const target = getDashboardRouteForRole(user?.role);
       navigate(target);
     } catch (err: any) {
       const message = err.response?.data?.message
@@ -95,7 +82,7 @@ const LoginPage: React.FC = () => {
         localStorage.setItem('user', JSON.stringify(updatedUser));
         setUser(updatedUser);
         setShowPasswordChangeModal(false);
-        const target = roleRouteMap[updatedUser.role] || '/dashboard';
+        const target = getDashboardRouteForRole(updatedUser.role);
         navigate(target);
       }
     } catch (err: any) {
@@ -217,7 +204,6 @@ const LoginPage: React.FC = () => {
                   </p>
                 </div>
               </div>
-              <LanguageSwitcher variant="compact" />
             </div>
 
             <div className="flex items-start justify-between gap-4 mb-5 sm:mb-6">
@@ -228,9 +214,6 @@ const LoginPage: React.FC = () => {
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                   {t('auth.login_subtitle', 'Enter your credentials or click any 1-Click Actor Account below.')}
                 </p>
-              </div>
-              <div className="hidden lg:block">
-                <LanguageSwitcher variant="pill" />
               </div>
             </div>
 

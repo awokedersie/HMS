@@ -69,7 +69,7 @@ const OfflineStatusBanner: React.FC = () => {
   const hasEmergencyOp = pendingOps.some(o => o.is_emergency);
 
   return (
-    <div className="w-full z-40">
+    <div className="w-full z-[85] relative">
       {/* Critical Offline Emergency Warning */}
       {hasEmergencyOp && (
         <div className="bg-red-600 text-white px-4 py-2.5 text-xs font-black flex items-center justify-between flex-wrap gap-2 shadow-lg animate-pulse">

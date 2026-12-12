@@ -57,7 +57,7 @@ const ROLES: RoleOption[] = [
     desc: 'Consultations, allergy guardrails, concurrent orders',
     icon: Stethoscope,
     color: 'bg-teal-100 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300 border-teal-300',
-    route: '/consultation'
+    route: '/doctor'
   },
   {
     role: 'nurse',
@@ -77,7 +77,7 @@ const ROLES: RoleOption[] = [
     desc: '3 intake pathways, MRN generation, wristband QR',
     icon: ClipboardList,
     color: 'bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300 border-sky-300',
-    route: '/reception-workflow'
+    route: '/reception'
   },
   {
     role: 'cashier',
@@ -87,7 +87,7 @@ const ROLES: RoleOption[] = [
     desc: 'Unified billing settlement, thermal receipts, shifts',
     icon: CreditCard,
     color: 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border-amber-300',
-    route: '/cashier-workflow'
+    route: '/cashier'
   },
   {
     role: 'lab_technician',

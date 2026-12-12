@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import {
-  ShieldCheck, AlertTriangle, CheckCircle2, RefreshCw,
+  ShieldCheck, RefreshCw,
   Check, X, Eye, Smartphone, Building2
 } from 'lucide-react';
 import { fmt } from '../../utils/format';
 import api from '../../services/api';
 import ZReportModal, { ZReportData } from './ZReportModal';
+import { StatusToast } from '../common/PremiumUI';
 
 export const FinanceReconciliationTab: React.FC = () => {
   const [activeSubTab, setActiveSubTab] = useState<'shifts' | 'digital' | 'audit'>('shifts');
@@ -111,12 +112,11 @@ export const FinanceReconciliationTab: React.FC = () => {
     <div className="space-y-6">
       {/* Toast Notification */}
       {toast && (
-        <div className={`fixed top-4 right-4 z-50 px-4 py-3 rounded-2xl shadow-xl border text-sm font-semibold flex items-center gap-2 transition-all ${
-          toast.type === 'success' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-red-50 text-red-800 border-red-200'
-        }`}>
-          {toast.type === 'success' ? <CheckCircle2 className="w-5 h-5 text-emerald-600" /> : <AlertTriangle className="w-5 h-5 text-red-500" />}
-          <span>{toast.msg}</span>
-        </div>
+        <StatusToast
+          type={toast.type}
+          message={toast.msg}
+          onClose={() => setToast(null)}
+        />
       )}
 
       {/* Sub tabs */}

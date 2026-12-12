@@ -16,6 +16,7 @@ import {
   RefreshCw, User, Stethoscope, Plus, CheckCircle2, XCircle,
   Layers, Package, Check
 } from 'lucide-react';
+import { DashboardHeader } from '../components/common/PremiumUI';
 
 const inp = 'w-full px-4 py-2.5 border border-gray-300 dark:border-gray-600 rounded-xl text-sm focus:ring-2 focus:ring-purple-500 dark:bg-gray-700 dark:text-white transition';
 const lbl = 'block text-xs font-semibold uppercase tracking-wider text-gray-700 dark:text-gray-300 mb-1.5';
@@ -422,55 +423,50 @@ const PrescriptionsPage: React.FC = () => {
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
       {/* ── Top Header & Actions ────────────────────────────────────────── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700">
-        <div>
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-xl bg-purple-100 dark:bg-purple-950 flex items-center justify-center text-purple-600 dark:text-purple-400">
-              <Pill className="w-7 h-7" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-                Prescription Management
-              </h1>
-              <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-0.5">
-                {isPharmacist && 'Clinical Pharmacist Dispensing Queue, Batch Allocation & Inventory Verification'}
-                {isDoctor && 'Doctor Prescriptions, Drug Safety Checks & Patient Order History'}
-                {isDoctor === false && isPharmacist === false && 'Hospital Prescriptions & Clinical Dispensations'}
-              </p>
-            </div>
+      <DashboardHeader
+        title="Prescription Management"
+        amharicTitle="የመድኃኒት ማዘዣዎች መቆጣጠሪያ"
+        subtitle={
+          isPharmacist
+            ? 'Clinical Pharmacist Dispensing Queue, Batch Allocation & Inventory Verification'
+            : isDoctor
+            ? 'Doctor Prescriptions, Drug Safety Checks & Patient Order History'
+            : 'Hospital Prescriptions & Clinical Dispensations'
+        }
+        badge="Pharmacy & Prescriptions"
+        icon={Pill}
+        actions={
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              onClick={() => refetch()}
+              title="Refresh queue"
+              className="h-9 px-3 rounded-xl bg-navy-800 hover:bg-navy-700 border border-navy-700 text-slate-200 text-xs font-semibold transition flex items-center justify-center cursor-pointer"
+            >
+              <RefreshCw className="w-4 h-4" />
+            </button>
+
+            {(isPharmacist || isAdmin || isDoctor) && (
+              <button
+                onClick={openDispensingHistory}
+                className="h-9 px-3.5 text-xs font-bold text-slate-200 bg-navy-800 hover:bg-navy-700 border border-navy-700 rounded-xl transition flex items-center gap-1.5 cursor-pointer"
+              >
+                <History className="w-4 h-4 text-cyan-400" />
+                <span>Dispensing History</span>
+              </button>
+            )}
+
+            {can('prescriptions:create') && !isPharmacist && (
+              <button
+                onClick={openAdd}
+                className="h-9 px-4 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white rounded-xl text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>New Prescription</span>
+              </button>
+            )}
           </div>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => refetch()}
-            title="Refresh queue"
-            className="p-2.5 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-xl border border-gray-200 dark:border-gray-600 transition"
-          >
-            <RefreshCw className="w-4 h-4" />
-          </button>
-
-          {(isPharmacist || isAdmin || isDoctor) && (
-            <button
-              onClick={openDispensingHistory}
-              className="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-gray-700 dark:text-gray-200 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-xl transition"
-            >
-              <History className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-              <span>Dispensing History</span>
-            </button>
-          )}
-
-          {can('prescriptions:create') && !isPharmacist && (
-            <button
-              onClick={openAdd}
-              className="flex items-center gap-2 px-5 py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-sm font-semibold shadow-md shadow-purple-600/20 transition"
-            >
-              <Plus className="w-4 h-4" />
-              <span>New Prescription</span>
-            </button>
-          )}
-        </div>
-      </div>
+        }
+      />
 
       {/* ── KPI Metric Cards ────────────────────────────────────────────── */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">

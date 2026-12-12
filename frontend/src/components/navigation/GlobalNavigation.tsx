@@ -6,9 +6,8 @@
  *
  * Responsibilities:
  * - Desktop: Collapsible left sidebar with role-filtered links, workload badges, and collapse toggle.
- * - Universal: Responsive top bar with hospital branding, Ctrl+K quick search, duty status, language pill, notifications, and profile menu.
+ * - Universal: Responsive top bar with hospital branding, Ctrl+K quick search, duty status, notifications, and profile menu.
  * - Mobile: Slide-over navigation drawer with complete module hierarchy, search, duty toggle, and logout.
- * - Mobile: Bottom navigation dock with 5 high-priority touch targets (Workbench, OPD, Center Elevated Scan QR, Queue, Menu Drawer).
  */
 
 import React, { useState, useEffect } from 'react';
@@ -17,7 +16,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useRoleAccess } from '../../hooks/useRoleAccess';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useLanguage } from '../../contexts/LanguageContext';
-import LanguageSwitcher from '../LanguageSwitcher';
+import { getDashboardRouteForRole } from '../../utils/roleRoutes';
 import NetworkSyncStatus from '../common/NetworkSyncStatus';
 import PrinterSettingsModal from '../common/PrinterSettingsModal';
 import PatientQuickSearchModal from '../PatientQuickSearchModal';
@@ -29,10 +28,10 @@ import {
   LayoutDashboard, Users, User, Stethoscope, Calendar, Clock, LogOut, Menu, X,
   Activity, Pill, FlaskConical, Bed, FileText, Shield, ShieldCheck,
   BarChart2, CreditCard, Settings, Bell,
-  Palette, Sun, Moon, RefreshCw, ClipboardCheck,
+  Palette, Sun, Moon, RefreshCw,
   UserCheck, Building2, Receipt, Package, Scan,
   ChevronLeft, ChevronRight, Search, Printer,
-  Baby, GraduationCap, BookOpen, GitBranch, Radio
+  Baby, GraduationCap, BookOpen, Radio
 } from 'lucide-react';
 
 export interface NavItem {
@@ -247,15 +246,6 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
   };
 
   // Nav building blocks
-  const OPD_NAV_ITEM: NavItem = {
-    id: 'opd_hub',
-    name: 'OPD Command Center',
-    href: '/opd',
-    icon: Building2,
-    group: 'Daily Workbench',
-    translationKey: 'nav.opd_hub'
-  };
-
   const QUEUE_NAV_ITEM: NavItem = {
     id: 'queue_management',
     name: 'Smart Patient Queue',
@@ -294,7 +284,7 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
     switch (role) {
       case 'receptionist':
         return [
-          OPD_NAV_ITEM,
+          { id: 'reception_dashboard', name: 'Dashboard', href: '/reception', icon: LayoutDashboard, group: 'Daily Workbench', translationKey: 'nav.dashboard' },
           { id: 'reception_workflow', name: 'Reception & Intake Desk', href: '/reception-workflow', icon: UserCheck, group: 'Daily Workbench', translationKey: 'nav.reception' },
           QR_SCANNER_NAV_ITEM,
           QUEUE_NAV_ITEM,
@@ -304,11 +294,9 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
 
       case 'nurse':
         return [
-          OPD_NAV_ITEM,
-          { id: 'nurse_worklist', name: 'Triage & Nursing Worklist', href: '/nurse', icon: ClipboardCheck, group: 'Daily Workbench', translationKey: 'nav.triage' },
+          { id: 'nurse_dashboard', name: 'Dashboard', href: '/nurse', icon: LayoutDashboard, group: 'Daily Workbench', translationKey: 'nav.dashboard' },
           QR_SCANNER_NAV_ITEM,
           { id: 'vitals', name: 'Vital Signs & Triage', href: '/vitals', icon: Activity, group: 'Daily Workbench', permission: 'vitals:view', translationKey: 'nav.vitals' },
-          { id: 'opd_coordinator', name: 'OPD Coordinator Desk', href: '/opd-coordinator', icon: GitBranch, group: 'Daily Workbench', translationKey: 'nav.opd_coordinator' },
           QUEUE_NAV_ITEM,
           { id: 'patients', name: 'Patient Directory', href: '/patients', icon: Users, group: 'Records & Schedule', permission: 'patients:view', translationKey: 'nav.patients' },
           { id: 'beds', name: 'Ward & Bed Management', href: '/beds', icon: Bed, group: 'Records & Schedule', permission: 'beds:view', translationKey: 'nav.beds' },
@@ -318,7 +306,7 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
 
       case 'doctor':
         return [
-          OPD_NAV_ITEM,
+          { id: 'doctor_dashboard', name: 'Dashboard', href: '/doctor', icon: LayoutDashboard, group: 'Daily Workbench', translationKey: 'nav.dashboard' },
           { id: 'consultation', name: 'Clinical Consultations', href: '/consultation', icon: Stethoscope, group: 'Daily Workbench', translationKey: 'nav.consultations' },
           QR_SCANNER_NAV_ITEM,
           QUEUE_NAV_ITEM,
@@ -333,8 +321,7 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
 
       case 'lab_technician':
         return [
-          OPD_NAV_ITEM,
-          { id: 'lab_dashboard', name: 'Laboratory Worklist', href: '/lab-dashboard', icon: FlaskConical, group: 'Daily Workbench', translationKey: 'nav.lab' },
+          { id: 'lab_dashboard', name: 'Dashboard', href: '/lab-dashboard', icon: LayoutDashboard, group: 'Daily Workbench', translationKey: 'nav.dashboard' },
           QR_SCANNER_NAV_ITEM,
           { id: 'lab_tests', name: 'Laboratory Orders', href: '/lab-tests', icon: FlaskConical, group: 'Records & Schedule', permission: 'lab_tests:view', translationKey: 'nav.lab_tests' },
           { id: 'patients', name: 'Patient Directory', href: '/patients', icon: Users, group: 'Records & Schedule', permission: 'patients:view', translationKey: 'nav.patients' },
@@ -343,8 +330,7 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
 
       case 'pharmacist':
         return [
-          OPD_NAV_ITEM,
-          { id: 'pharmacy_dashboard', name: 'Pharmacy & Dispensing', href: '/pharmacy', icon: Pill, group: 'Daily Workbench', translationKey: 'nav.pharmacy' },
+          { id: 'pharmacy_dashboard', name: 'Dashboard', href: '/pharmacy', icon: LayoutDashboard, group: 'Daily Workbench', translationKey: 'nav.dashboard' },
           QR_SCANNER_NAV_ITEM,
           QUEUE_NAV_ITEM,
           { id: 'prescriptions', name: 'Prescriptions', href: '/prescriptions', icon: Pill, group: 'Records & Schedule', permission: 'prescriptions:view', translationKey: 'nav.prescriptions' },
@@ -355,7 +341,7 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
 
       case 'cashier':
         return [
-          OPD_NAV_ITEM,
+          { id: 'cashier_dashboard', name: 'Dashboard', href: '/cashier', icon: LayoutDashboard, group: 'Daily Workbench', translationKey: 'nav.dashboard' },
           { id: 'cashier_pos', name: 'Cashier POS & Register', href: '/cashier-workflow', icon: Receipt, group: 'Daily Workbench', translationKey: 'nav.cashier' },
           QR_SCANNER_NAV_ITEM,
           { id: 'invoices', name: 'Patient Invoices', href: '/invoices', icon: FileText, group: 'Records & Schedule', permission: 'invoices:view', translationKey: 'nav.invoices' },
@@ -365,10 +351,8 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
 
       case 'hospital_manager':
         return [
-          { id: 'dashboard', name: 'Hospital Overview', href: '/dashboard', icon: LayoutDashboard, group: 'Daily Workbench', translationKey: 'nav.dashboard' },
-          OPD_NAV_ITEM,
+          { id: 'dashboard', name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, group: 'Daily Workbench', translationKey: 'nav.dashboard' },
           QR_SCANNER_NAV_ITEM,
-          { id: 'opd_coordinator', name: 'OPD Coordinator Desk', href: '/opd-coordinator', icon: GitBranch, group: 'Daily Workbench', translationKey: 'nav.opd_coordinator' },
           QUEUE_NAV_ITEM,
           { id: 'shifts', name: 'Staff Shifts & Rosters', href: '/shifts', icon: Clock, group: 'Records & Schedule', translationKey: 'nav.shifts' },
           { id: 'departments_admin', name: 'Hospital Departments', href: '/departments-admin', icon: Building2, group: 'Records & Schedule', permission: 'admin:departments', translationKey: 'nav.departments' },
@@ -382,9 +366,7 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
       case 'admin':
         return [
           { id: 'dashboard', name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, group: 'Daily Workbench', translationKey: 'nav.dashboard' },
-          OPD_NAV_ITEM,
           QR_SCANNER_NAV_ITEM,
-          { id: 'opd_coordinator', name: 'OPD Coordinator Desk', href: '/opd-coordinator', icon: GitBranch, group: 'Daily Workbench', translationKey: 'nav.opd_coordinator' },
           QUEUE_NAV_ITEM,
           ...allUserMgmtItems,
           { id: 'shifts', name: 'Staff Shifts & Rosters', href: '/shifts', icon: Clock, group: 'Records & Schedule', translationKey: 'nav.shifts' },
@@ -398,9 +380,7 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
       case 'super_admin':
         return [
           { id: 'dashboard', name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, group: 'Daily Workbench', translationKey: 'nav.dashboard' },
-          OPD_NAV_ITEM,
           QR_SCANNER_NAV_ITEM,
-          { id: 'opd_coordinator', name: 'OPD Coordinator Desk', href: '/opd-coordinator', icon: GitBranch, group: 'Daily Workbench', translationKey: 'nav.opd_coordinator' },
           QUEUE_NAV_ITEM,
           ...allUserMgmtItems,
           { id: 'shifts', name: 'Staff Shifts & Rosters', href: '/shifts', icon: Clock, group: 'Records & Schedule', translationKey: 'nav.shifts' },
@@ -416,7 +396,7 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
       case 'patient':
       default:
         return [
-          { id: 'patient_portal', name: 'My Health Portal', href: '/patient-portal', icon: LayoutDashboard, group: 'Daily Workbench', translationKey: 'nav.patient_portal' },
+          { id: 'patient_portal', name: 'Dashboard', href: '/patient-portal', icon: LayoutDashboard, group: 'Daily Workbench', translationKey: 'nav.patient_portal' },
           { id: 'appointments', name: 'Appointments Schedule', href: '/appointments', icon: Calendar, group: 'Records & Schedule', permission: 'appointments:view', translationKey: 'nav.appointments' },
           { id: 'prescriptions', name: 'Prescriptions', href: '/prescriptions', icon: Pill, group: 'Records & Schedule', permission: 'prescriptions:view', translationKey: 'nav.prescriptions' },
           { id: 'invoices', name: 'Patient Invoices', href: '/invoices', icon: FileText, group: 'Records & Schedule', permission: 'invoices:view', translationKey: 'nav.invoices' }
@@ -426,7 +406,7 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
 
   const getWorkloadBadge = (itemId: string, href: string): number | null => {
     const role = user?.role || '';
-    if (role === 'nurse' && (itemId === 'nurse_worklist' || href === '/nurse')) {
+    if (role === 'nurse' && (itemId === 'nurse_dashboard' || href === '/nurse')) {
       return workloadCounts.triage > 0 ? workloadCounts.triage : null;
     }
     if (role === 'doctor' && (itemId === 'consultation' || href === '/consultation')) {
@@ -677,9 +657,6 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
             {/* Network & Offline Synchronization Status */}
             <NetworkSyncStatus />
 
-            {/* Language Switcher */}
-            <LanguageSwitcher variant="pill" />
-
             {/* Theme Customizer (Visible across mobile, tablet, and desktop) */}
             <div className="relative shrink-0" data-theme-panel>
               <button
@@ -857,11 +834,11 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
 
                   <button
                     type="button"
-                    onClick={() => { setSettingsOpen(false); navigate('/dashboard'); }}
+                    onClick={() => { setSettingsOpen(false); navigate(getDashboardRouteForRole(user?.role)); }}
                     className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-100 hover:text-white hover:bg-navy-800/80 text-left cursor-pointer transition-colors"
                   >
                     <User className="w-4 h-4 text-cyan-400 shrink-0" />
-                    <span>{language === 'am' ? 'የግል መገለጫ' : 'Account Details'}</span>
+                    <span>Dashboard & Profile</span>
                   </button>
 
                   <button

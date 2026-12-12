@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
+import { StatusToast } from '../components/common/PremiumUI';
 import {
   Calendar, Clock, UserCheck, ShieldAlert, CheckCircle2,
   AlertTriangle, PlusCircle, RefreshCw, ArrowRightLeft,
@@ -281,14 +282,11 @@ export const DoctorShiftManagementPage: React.FC = () => {
     <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-6">
       {/* Toast Notification */}
       {toast && (
-        <div className={`p-4 rounded-2xl flex items-center justify-between text-xs font-bold shadow-lg animate-fade-in ${
-          toast.type === 'success'
-            ? 'bg-emerald-600 text-white'
-            : 'bg-rose-600 text-white'
-        }`}>
-          <span>{toast.message}</span>
-          <button onClick={() => setToast(null)} className="ml-4 font-black">×</button>
-        </div>
+        <StatusToast
+          type={toast.type}
+          message={toast.message}
+          onClose={() => setToast(null)}
+        />
       )}
 
       {/* Header Banner */}

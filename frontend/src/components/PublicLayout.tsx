@@ -5,7 +5,6 @@ import {
   Facebook, Twitter, Instagram, Linkedin, ChevronRight, Search
 } from 'lucide-react';
 import AIChatbot from './AIChatbot';
-import LanguageSwitcher from './LanguageSwitcher';
 import { useLanguage } from '../contexts/LanguageContext';
 
 const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -200,7 +199,6 @@ const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => 
           </div>
           <div className="flex items-center gap-4">
             <span className="text-blue-200">Mon – Sat: 8:00 AM – 8:00 PM &nbsp;|&nbsp; Emergency: 24/7</span>
-            <LanguageSwitcher variant="compact" />
           </div>
         </div>
       </div>
@@ -232,14 +230,12 @@ const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => 
                   {link.label}
                 </a>
               ))}
-              <LanguageSwitcher variant="pill" />
               <Link to="/login" className="inline-flex items-center justify-center rounded-full bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white shadow-md transition hover:bg-emerald-700 whitespace-nowrap">
                 {t('nav.login')}
               </Link>
             </div>
 
             <div className="flex items-center gap-3 relative lg:hidden">
-              <LanguageSwitcher variant="compact" />
               <SearchBox />
               <button onClick={() => setMenuOpen(!menuOpen)} className="p-2 rounded-lg text-gray-200 hover:bg-gray-800">
                 {menuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
@@ -251,9 +247,6 @@ const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => 
         {/* Mobile menu */}
         {menuOpen && (
           <div className="lg:hidden bg-secondary text-gray-200 px-6 py-4 space-y-3">
-            <div className="flex justify-center pb-2 border-b border-gray-700">
-              <LanguageSwitcher variant="pill" />
-            </div>
             <div className="space-y-1">
               {navLinks.map(link => (
                 <a

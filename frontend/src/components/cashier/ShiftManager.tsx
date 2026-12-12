@@ -4,9 +4,10 @@
  */
 import React, { useEffect, useState, useCallback } from 'react';
 import api from '../../services/api';
+import { StatusToast } from '../common/PremiumUI';
 import {
   Clock, DollarSign, TrendingUp, LogIn, LogOut,
-  AlertTriangle, CheckCircle2, RefreshCw, Banknote,
+  AlertTriangle, RefreshCw, Banknote,
   Smartphone, CreditCard, Building2, ShieldCheck, Info
 } from 'lucide-react';
 
@@ -143,11 +144,11 @@ export const ShiftManager: React.FC<Props> = ({ onShiftChanged }) => {
     <div className="space-y-6">
       {/* Toast */}
       {toast && (
-        <div className={`fixed top-4 right-4 z-50 px-5 py-3 rounded-xl shadow-lg text-white text-sm font-medium flex items-center gap-2
-          ${toast.type === 'success' ? 'bg-emerald-600' : toast.type === 'warn' ? 'bg-amber-500' : 'bg-red-600'}`}>
-          {toast.type === 'success' ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
-          {toast.msg}
-        </div>
+        <StatusToast
+          type={toast.type === 'warn' ? 'warning' : toast.type}
+          message={toast.msg}
+          onClose={() => setToast(null)}
+        />
       )}
 
       {summary ? (

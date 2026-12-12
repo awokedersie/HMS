@@ -7,10 +7,11 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import api from '../services/api';
+import { useAuth } from '../contexts/AuthContext';
 import { FlaskConical, RefreshCw, CheckCircle2, Search, AlertCircle, Printer, QrCode } from 'lucide-react';
 import WristbandScannerModal from '../components/WristbandScannerModal';
 import PatientIdentityBanner from '../components/PatientIdentityBanner';
-import { DashboardHeader, StatisticCard, WorkflowTabs } from '../components/common/PremiumUI';
+import { DashboardHeader, WelcomeBanner, StatisticCard, WorkflowTabs, StatusToast } from '../components/common/PremiumUI';
 
 interface LabTest {
   id: number;
@@ -35,6 +36,7 @@ const priorityColors: Record<string, string> = {
 };
 
 const LabTechDashboard: React.FC = () => {
+  const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const [tests, setTests] = useState<LabTest[]>([]);
   const [selected, setSelected] = useState<LabTest | null>(null);
@@ -132,10 +134,11 @@ const LabTechDashboard: React.FC = () => {
   return (
     <div className="space-y-6">
       {toast && (
-        <div className={`fixed top-4 right-4 z-50 px-5 py-3 rounded-xl shadow-lg text-white text-sm font-medium
-          ${toast.type === 'success' ? 'bg-emerald-600' : 'bg-red-600'}`}>
-          {toast.msg}
-        </div>
+        <StatusToast
+          type={toast.type}
+          message={toast.msg}
+          onClose={() => setToast(null)}
+        />
       )}
 
       {/* ── Premium Lab Dashboard Header ─────────────────────────── */}
@@ -150,7 +153,7 @@ const LabTechDashboard: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowScannerModal(true)}
-              className="h-9 px-3.5 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-600 dark:text-cyan-300 border border-cyan-500/25 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+              className="h-9 px-3.5 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/25 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
             >
               <QrCode className="h-4 w-4" />
               <span>Scan Specimen / Wristband</span>
@@ -158,13 +161,24 @@ const LabTechDashboard: React.FC = () => {
             <button
               onClick={fetchTests}
               disabled={loading}
-              className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 flex items-center justify-center gap-1.5 transition cursor-pointer"
+              className="h-9 px-3 rounded-xl bg-navy-800 hover:bg-navy-700 border border-navy-700 text-slate-200 text-xs font-semibold disabled:opacity-50 flex items-center justify-center gap-1.5 transition cursor-pointer"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
               <span className="hidden sm:inline">Refresh</span>
             </button>
           </div>
         }
+      />
+
+      <WelcomeBanner
+        userName={`${user?.firstName || 'Lab'} ${user?.lastName || 'Technician'}`}
+        roleName="Laboratory Technician"
+        departmentName="Pathology & Clinical Diagnostics"
+        metrics={[
+          { label: 'Pending', value: tests.filter(t => t.status === 'pending').length },
+          { label: 'In Progress', value: tests.filter(t => t.status === 'in_progress').length },
+          { label: 'Completed', value: tests.filter(t => t.status === 'completed').length },
+        ]}
       />
 
       {/* ── Lab Telemetry Stat Cards ─────────────────────────────────── */}

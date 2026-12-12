@@ -1,13 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity, ArrowRight, ClipboardList, FileText, Search, UserPlus,
-  Calendar, DollarSign, User, X, CheckCircle2, Clock,
-  AlertTriangle, RefreshCw, Users, Filter, QrCode
+  Calendar, DollarSign, User, X, Clock,
+  RefreshCw, Users, Filter, QrCode
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
 import { fmt } from '../utils/format';
 import WristbandScannerModal from '../components/WristbandScannerModal';
+import {
+  DashboardHeader,
+  WelcomeBanner,
+  StatisticCard,
+  StatusToast
+} from '../components/common/PremiumUI';
 
 interface Patient {
   id: number;
@@ -127,6 +134,7 @@ const formatDate = (value?: string) => {
 };
 
 const ReceptionPage: React.FC = () => {
+  const { user } = useAuth();
   const [patients, setPatients] = useState<Patient[]>(fallbackPatients);
   const [encounters, setEncounters] = useState<EncounterItem[]>(fallbackEncounters);
   const [invoices, setInvoices] = useState<InvoiceSummary[]>(fallbackInvoices);
@@ -378,68 +386,104 @@ const ReceptionPage: React.FC = () => {
     <div className="space-y-6 pb-12">
       {/* Toast Alert */}
       {notice && (
-        <div className={`fixed right-5 top-5 z-50 flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-2xl transition-all animate-bounce ${notice.type === 'success' ? 'bg-emerald-600' : 'bg-rose-600'}`}>
-          {notice.type === 'success' ? <CheckCircle2 className="h-5 w-5" /> : <AlertTriangle className="h-5 w-5" />}
-          {notice.message}
-        </div>
+        <StatusToast
+          type={notice.type}
+          message={notice.message}
+          onClose={() => setNotice(null)}
+        />
       )}
 
       {/* Header Banner */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between bg-white dark:bg-slate-800 p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center rounded-full bg-teal-100 dark:bg-teal-950/60 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-300">
-              Reception Desk
-            </span>
-            <span className="text-xs text-slate-500 font-mono">Alem Ketema Enat Hospital</span>
+      <DashboardHeader
+        title="Patient Intake & Reception Dashboard"
+        amharicTitle="የመቀበያ እና የታካሚ መመዝገቢያ"
+        subtitle="Walk-in registration, triage handoff queue, appointment check-ins, and intake billing"
+        badge="Reception Desk"
+        icon={UserPlus}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setShowScannerModal(true)}
+              className="h-9 px-3.5 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/25 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+            >
+              <QrCode className="h-4 w-4" />
+              <span>Scan Patient QR</span>
+            </button>
+
+            <button
+              onClick={() => setShowRegModal(true)}
+              className="h-9 px-3.5 rounded-xl bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-700 hover:to-teal-700 text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+            >
+              <UserPlus className="h-4 w-4" />
+              <span>New Patient</span>
+            </button>
+
+            <button
+              onClick={() => setShowApptModal(true)}
+              className="h-9 px-3.5 rounded-xl bg-navy-800 hover:bg-navy-700 border border-navy-700 text-slate-200 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer"
+            >
+              <Calendar className="h-4 w-4 text-cyan-400" />
+              <span>Book Appointment</span>
+            </button>
+
+            <button
+              onClick={() => void fetchData()}
+              disabled={loading}
+              className="h-9 px-3 rounded-xl bg-navy-800 hover:bg-navy-700 border border-navy-700 text-slate-200 text-xs font-semibold transition flex items-center justify-center cursor-pointer"
+              title="Refresh Reception Desk"
+            >
+              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin text-cyan-400' : ''}`} />
+            </button>
           </div>
-          <h1 className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">Patient Intake & Reception Desk</h1>
-          <p className="mt-1 text-sm text-slate-500">Walk-in registration, triage handoff queue, appointment check-ins, and intake billing.</p>
-        </div>
+        }
+      />
 
-        <div className="flex flex-wrap gap-2.5">
-          <button
-            type="button"
-            onClick={() => setShowScannerModal(true)}
-            className="flex items-center gap-2 rounded-xl bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 text-white px-4 py-2.5 text-sm font-semibold shadow-sm transition active:scale-95"
-          >
-            <QrCode className="h-4 w-4 text-teal-400" />
-            Scan Patient QR
-          </button>
-
-          <button
-            onClick={() => setShowRegModal(true)}
-            className="flex items-center gap-2 rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-teal-700 transition"
-          >
-            <UserPlus className="h-4 w-4" />
-            + New Patient
-          </button>
-
-          <button
-            onClick={() => setShowApptModal(true)}
-            className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white dark:bg-slate-700 dark:border-slate-600 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 transition"
-          >
-            <Calendar className="h-4 w-4 text-teal-600" />
-            Book Appointment
-          </button>
-
-          <button
-            onClick={() => void fetchData()}
-            disabled={loading}
-            className="p-2.5 rounded-xl border border-slate-200 bg-white dark:bg-slate-700 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-50"
-            title="Refresh Reception Desk"
-          >
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin text-teal-600' : ''}`} />
-          </button>
-        </div>
-      </div>
+      <WelcomeBanner
+        userName={`${user?.firstName || 'Reception'} ${user?.lastName || 'Staff'}`}
+        roleName="Receptionist"
+        departmentName="Front Desk & Patient Intake"
+        metrics={[
+          { label: 'Patients', value: patients.length },
+          { label: 'Waiting Triage', value: waitingCount },
+          { label: 'Pending Fees', value: pendingInvoices.length },
+        ]}
+      />
 
       {/* Metrics Bar */}
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <MetricCard label="Registered Patients" value={String(patients.length)} icon={<Users className="h-5 w-5" />} color="teal" />
-        <MetricCard label="Waiting for Triage" value={String(waitingCount)} icon={<Clock className="h-5 w-5" />} color="amber" />
-        <MetricCard label="Active in Triage" value={String(inTriageCount)} icon={<Activity className="h-5 w-5" />} color="blue" />
-        <MetricCard label="Pending Intake Fees" value={String(pendingInvoices.length)} icon={<FileText className="h-5 w-5" />} color="rose" />
+      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+        <StatisticCard
+          title="Registered Patients"
+          amharicTitle="የተመዘገቡ ታካሚዎች"
+          value={patients.length}
+          icon={Users}
+          variant="teal"
+          subtitle="Total patient directory"
+        />
+        <StatisticCard
+          title="Waiting for Triage"
+          amharicTitle="ትሪያጅ የሚጠብቁ"
+          value={waitingCount}
+          icon={Clock}
+          variant="amber"
+          subtitle="Intake queue"
+        />
+        <StatisticCard
+          title="Active in Triage"
+          amharicTitle="በትሪያጅ ላይ"
+          value={inTriageCount}
+          icon={Activity}
+          variant="blue"
+          subtitle="Nurse assessment"
+        />
+        <StatisticCard
+          title="Pending Intake Fees"
+          amharicTitle="ያልተከፈሉ"
+          value={pendingInvoices.length}
+          icon={FileText}
+          variant="rose"
+          subtitle="Awaiting settlement"
+        />
       </div>
 
       {/* Navigation Tabs */}
@@ -1101,24 +1145,5 @@ const InfoRow: React.FC<{ label: string; value: string }> = ({ label, value }) =
     <span className="font-semibold text-slate-800 dark:text-slate-200 text-right">{value}</span>
   </div>
 );
-
-const MetricCard: React.FC<{ label: string; value: string; icon: React.ReactNode; color: string }> = ({ label, value, icon, color }) => {
-  const bgColors: Record<string, string> = {
-    teal: 'bg-teal-50 text-teal-600 border-teal-100 dark:bg-teal-950/40 dark:border-teal-900 dark:text-teal-400',
-    amber: 'bg-amber-50 text-amber-600 border-amber-100 dark:bg-amber-950/40 dark:border-amber-900 dark:text-amber-400',
-    blue: 'bg-blue-50 text-blue-600 border-blue-100 dark:bg-blue-950/40 dark:border-blue-900 dark:text-blue-400',
-    rose: 'bg-rose-50 text-rose-600 border-rose-100 dark:bg-rose-950/40 dark:border-rose-900 dark:text-rose-400',
-  };
-
-  return (
-    <div className={`rounded-2xl border p-4 shadow-xs ${bgColors[color] || bgColors.teal}`}>
-      <div className="flex items-center justify-between opacity-80">
-        <span className="text-xs font-bold uppercase tracking-wider">{label}</span>
-        {icon}
-      </div>
-      <div className="mt-2 text-2xl font-black">{value}</div>
-    </div>
-  );
-};
 
 export default ReceptionPage;

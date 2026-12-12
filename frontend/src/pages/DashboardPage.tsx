@@ -1,17 +1,19 @@
 import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import { getDashboardRouteForRole } from '../utils/roleRoutes';
 import api from '../services/api';
 import {
   Users, Stethoscope, Activity,
-  Bed, AlertCircle, RefreshCw, Building2, Shield,
+  Bed, RefreshCw, Building2, Shield,
   CreditCard, FileText, ArrowUpRight
 } from 'lucide-react';
 import {
   DashboardHeader,
   WelcomeBanner,
   StatisticCard,
-  ChartCard
+  ChartCard,
+  ErrorBanner
 } from '../components/common/PremiumUI';
 
 const DashboardAnalyticsCharts = lazy(() => import('../components/dashboard/DashboardAnalyticsCharts'));
@@ -47,13 +49,15 @@ const DashboardPage: React.FC = () => {
   const [revenuePeriod, setRevenuePeriod] = useState<'week' | 'month' | 'year'>('month');
   const [error, setError] = useState<string | null>(null);
 
+  const isAdminRole = user?.role === 'super_admin' || user?.role === 'admin';
+
   const fetchDashboardData = async () => {
     setLoading(true);
     setError(null);
     try {
       const [statsRes, adminRes, revenueRes, apptRes, diseaseRes, patientRes] = await Promise.allSettled([
         api.get('/reports/dashboard-stats'),
-        api.get('/admin/stats'),
+        isAdminRole ? api.get('/admin/stats') : Promise.resolve(null as any),
         api.get(`/reports/revenue?period=${revenuePeriod}`),
         api.get('/reports/appointments'),
         api.get('/reports/diseases'),
@@ -61,7 +65,7 @@ const DashboardPage: React.FC = () => {
       ]);
 
       if (statsRes.status === 'fulfilled') setStats(statsRes.value.data.data);
-      if (adminRes.status === 'fulfilled') setAdminStats(adminRes.value.data.data);
+      if (adminRes.status === 'fulfilled' && adminRes.value?.data?.data) setAdminStats(adminRes.value.data.data);
       if (revenueRes.status === 'fulfilled') setRevenueData(revenueRes.value.data.data.chart || []);
       if (apptRes.status === 'fulfilled') {
         setAppointmentData(
@@ -73,6 +77,10 @@ const DashboardPage: React.FC = () => {
       }
       if (diseaseRes.status === 'fulfilled') setDiseaseData(diseaseRes.value.data.data.topDiseases || []);
       if (patientRes.status === 'fulfilled') setPatientMonthly(patientRes.value.data.data.monthly || []);
+
+      if (statsRes.status === 'rejected' && revenueRes.status === 'rejected' && apptRes.status === 'rejected') {
+        setError('Unable to load hospital telemetry metrics. Please check your connection and retry.');
+      }
     } catch {
       setError('Unable to load telemetry metrics. Showing active clinical state.');
     } finally {
@@ -84,46 +92,58 @@ const DashboardPage: React.FC = () => {
     fetchDashboardData();
   }, [revenuePeriod]);
 
-  // Route role-guarded users to their primary workbench
+  // Route role-guarded users to their primary role dashboard
   useEffect(() => {
     if (!user) return;
-    const roleRouteMap: Record<string, string> = {
-      super_admin:      '/dashboard',
-      admin:            '/dashboard',
-      hospital_manager: '/dashboard',
-      receptionist:     '/reception-workflow',
-      doctor:           '/consultation',
-      nurse:            '/nurse',
-      lab_technician:   '/lab-dashboard',
-      pharmacist:       '/pharmacy',
-      cashier:          '/cashier-workflow',
-      patient:          '/patient-portal',
-    };
-    const target = roleRouteMap[user.role] || '/dashboard';
+    const target = getDashboardRouteForRole(user.role);
     if (target !== '/dashboard') {
       navigate(target, { replace: true });
     }
   }, [user, navigate]);
 
+  const roleHeaderConfig =
+    user?.role === 'super_admin'
+      ? {
+          title: 'Hospital Executive Command Center',
+          amharicTitle: 'የሆስፒታል አመራር ማዕከል',
+          subtitle: 'Real-time clinical census, revenue intelligence, and cross-department telemetry',
+          badge: 'Super Admin',
+        }
+      : user?.role === 'admin'
+      ? {
+          title: 'Hospital Administration Dashboard',
+          amharicTitle: 'የሲስተም አስተዳደር ማዕከል',
+          subtitle: 'Staff accounts, department capacity, operational analytics, and service controls',
+          badge: 'System Admin',
+        }
+      : {
+          title: 'Medical Director Operations Dashboard',
+          amharicTitle: 'የሜዲካል ዳይሬክተር ማዕከል',
+          subtitle: 'Department capacity, inpatient admissions, board governance, and financial telemetry',
+          badge: 'Medical Director',
+        };
+
   return (
     <div className="space-y-6">
       {/* ── 1. Master Healthcare SaaS Header ─────────────────────────── */}
       <DashboardHeader
-        title="Hospital Executive Command Center"
-        amharicTitle="የሆስፒታል አመራር ማዕከል"
-        subtitle="Real-time clinical census, revenue intelligence, and cross-department telemetry"
-        badge={user?.role === 'super_admin' ? 'Super Admin' : 'Executive Overview'}
+        title={roleHeaderConfig.title}
+        amharicTitle={roleHeaderConfig.amharicTitle}
+        subtitle={roleHeaderConfig.subtitle}
+        badge={roleHeaderConfig.badge}
         icon={Building2}
         actions={
           <div className="flex items-center gap-2 flex-wrap">
-            <button
-              type="button"
-              onClick={() => navigate('/opd')}
-              className="h-9 px-3 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-600 dark:text-cyan-300 border border-cyan-500/25 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shrink-0"
-            >
-              <Activity className="w-4 h-4" />
-              <span>OPD Hub</span>
-            </button>
+            {isAdminRole && (
+              <button
+                type="button"
+                onClick={() => navigate('/admin/users')}
+                className="h-9 px-3 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/25 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shrink-0"
+              >
+                <Shield className="w-4 h-4" />
+                <span>Staff Directory</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => navigate('/reports')}
@@ -148,7 +168,7 @@ const DashboardPage: React.FC = () => {
       {/* ── 2. Luminous Welcome Banner ───────────────────────────────── */}
       <WelcomeBanner
         userName={`${user?.firstName || 'Staff'} ${user?.lastName || ''}`}
-        roleName={user?.role?.replace(/_/g, ' ') || 'Executive'}
+        roleName={user?.role === 'hospital_manager' ? 'Medical Director' : (user?.role?.replace(/_/g, ' ') || 'Executive')}
         departmentName="North Shewa Healthcare Network"
         metrics={[
           { label: 'Active Beds', value: stats?.availableBeds ?? '—' },
@@ -158,10 +178,13 @@ const DashboardPage: React.FC = () => {
       />
 
       {error && (
-        <div className="flex items-center p-4 bg-amber-500/10 border border-amber-500/25 rounded-2xl text-xs text-amber-600 dark:text-amber-400">
-          <AlertCircle className="w-4 h-4 mr-2 shrink-0" />
-          <span>{error}</span>
-        </div>
+        <ErrorBanner
+          title="Telemetry Notice"
+          message={error}
+          variant="warning"
+          onRetry={fetchDashboardData}
+          onDismiss={() => setError(null)}
+        />
       )}
 
       {/* ── 3. Luminous Gradient Statistic Cards ─────────────────────── */}
@@ -260,7 +283,7 @@ const DashboardPage: React.FC = () => {
       {diseaseData.length > 0 && (
         <ChartCard
           title="Top Clinical Morbidities & Diagnoses"
-          subtitle="Prevalence of clinical conditions recorded across OPD & Emergency consultations"
+          subtitle="Prevalence of clinical conditions recorded across Outpatient & Emergency consultations"
           actions={
             <button
               onClick={() => navigate('/reports')}

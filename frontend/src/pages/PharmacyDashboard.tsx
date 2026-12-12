@@ -14,6 +14,7 @@
 import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import api from '../services/api';
+import { useAuth } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import {
   Pill, RefreshCw, CheckCircle2, Search, AlertTriangle,
@@ -24,6 +25,7 @@ import {
 } from 'lucide-react';
 import WristbandScannerModal from '../components/WristbandScannerModal';
 import PatientIdentityBanner from '../components/PatientIdentityBanner';
+import { DashboardHeader, WelcomeBanner, StatisticCard, StatusToast } from '../components/common/PremiumUI';
 
 // ── Types ────────────────────────────────────────────────────────────
 interface Prescription {
@@ -138,6 +140,7 @@ interface PrescriptionLabelData {
 }
 
 export const PharmacyDashboard: React.FC = () => {
+  const { user } = useAuth();
   const { language } = useLanguage();
   const [searchParams] = useSearchParams();
 
@@ -719,183 +722,143 @@ export const PharmacyDashboard: React.FC = () => {
   const lowStockCount = medicines.filter(m => (m.stock_quantity || 0) <= (m.reorder_level || 20)).length;
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 p-2.5 sm:p-4 lg:p-6 space-y-4 sm:space-y-6">
+    <div className="space-y-6 pb-8">
 
       {/* ── Toast Notification ────────────────────────────────────────── */}
       {toast && (
-        <div className={`fixed top-4 right-4 z-50 px-5 py-3 rounded-2xl shadow-xl text-white text-xs font-bold flex items-center gap-2 animate-in fade-in slide-in-from-top-4 ${
-          toast.type === 'success' ? 'bg-emerald-600' : toast.type === 'warning' ? 'bg-amber-600' : 'bg-rose-600'
-        }`}>
-          {toast.type === 'success' ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
-          <span>{toast.msg}</span>
-        </div>
+        <StatusToast
+          type={toast.type}
+          message={toast.msg}
+          onClose={() => setToast(null)}
+        />
       )}
 
       {/* ── 1. Top Header & Pharmacy Overview ─────────────────────────── */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-3.5 sm:p-5 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800">
-        <div>
-          <div className="flex items-center space-x-2">
-            <span className="p-2 bg-gradient-to-tr from-cyan-600 to-blue-600 rounded-xl text-white shadow-md shadow-cyan-600/20">
-              <Pill className="w-5 h-5" />
-            </span>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-                {language === 'am' ? 'የመድኃኒት ቤትና ማከፋፈያ ማዕከል' : 'Pharmacy & Clinical Dispensing Suite'}
-              </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Alem Ketema Enat Hospital • FEFO Stock Rotation • EFMHACA Controlled Drugs Register
-              </p>
-            </div>
+      <DashboardHeader
+        title="Pharmacy & Clinical Dispensing Dashboard"
+        amharicTitle="የመድኃኒት ቤትና ማከፋፈያ ማዕከል"
+        subtitle="FEFO Stock Rotation · EFMHACA Controlled Drugs Register · Walk-In POS"
+        badge="Clinical Pharmacy"
+        icon={Pill}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowScannerModal(true)}
+              className="h-9 px-3 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/25 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+            >
+              <QrCode className="w-3.5 h-3.5" />
+              <span>Scan Patient QR</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('pos')}
+              className="h-9 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+            >
+              <ShoppingCart className="w-3.5 h-3.5" />
+              <span>New Walk-in Sale</span>
+            </button>
+
+            <button
+              onClick={() => setShowReceiveModal(true)}
+              className="h-9 px-3 bg-violet-600 hover:bg-violet-700 text-white rounded-xl text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+            >
+              <PlusCircle className="w-3.5 h-3.5" />
+              <span>Receive Batch</span>
+            </button>
+
+            <button
+              onClick={() => {
+                setEditingMed(null);
+                setMedForm({
+                  name: '', generic_name: '', category: 'Antibiotics', unit: 'tablets',
+                  unit_price: '25.00', reorder_level: '20', is_controlled: false,
+                  is_prescription_required: true, manufacturer: '', storage_conditions: 'Store below 25°C', description: ''
+                });
+                setShowAddMedModal(true);
+              }}
+              className="h-9 px-3 bg-navy-800 hover:bg-navy-700 border border-navy-700 text-slate-200 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add Medication</span>
+            </button>
+
+            <button
+              onClick={() => {
+                fetchPrescriptions();
+                fetchBatches();
+                fetchMedicines();
+                fetchSales();
+                fetchControlledSubstances();
+                fetchAlerts();
+              }}
+              className="h-9 px-3 rounded-xl bg-navy-800 hover:bg-navy-700 border border-navy-700 text-slate-200 transition flex items-center justify-center cursor-pointer"
+              title="Refresh All Pharmacy Data"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-cyan-400' : ''}`} />
+            </button>
           </div>
-        </div>
+        }
+      />
 
-        {/* Quick Top Actions */}
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowScannerModal(true)}
-            className="flex items-center space-x-1.5 px-3.5 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold shadow-sm transition active:scale-95"
-          >
-            <QrCode className="w-3.5 h-3.5" />
-            <span>{language === 'am' ? 'የታካሚ QR ስካን' : 'Scan Patient QR'}</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('pos')}
-            className="flex items-center space-x-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm transition"
-          >
-            <ShoppingCart className="w-3.5 h-3.5" />
-            <span>{language === 'am' ? 'ቀጥታ ሽያጭ (POS)' : 'New Walk-in Sale'}</span>
-          </button>
-
-          <button
-            onClick={() => setShowReceiveModal(true)}
-            className="flex items-center space-x-1.5 px-3 py-2 bg-violet-600 hover:bg-violet-700 text-white rounded-xl text-xs font-bold shadow-sm transition"
-          >
-            <PlusCircle className="w-3.5 h-3.5" />
-            <span>{language === 'am' ? 'ባች ተቀበል' : 'Receive Batch'}</span>
-          </button>
-
-          <button
-            onClick={() => {
-              setEditingMed(null);
-              setMedForm({
-                name: '', generic_name: '', category: 'Antibiotics', unit: 'tablets',
-                unit_price: '25.00', reorder_level: '20', is_controlled: false,
-                is_prescription_required: true, manufacturer: '', storage_conditions: 'Store below 25°C', description: ''
-              });
-              setShowAddMedModal(true);
-            }}
-            className="flex items-center space-x-1.5 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-bold shadow-sm transition"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>{language === 'am' ? 'መድኃኒት ጨምር' : 'Add Medication'}</span>
-          </button>
-
-          <button
-            onClick={() => {
-              fetchPrescriptions();
-              fetchBatches();
-              fetchMedicines();
-              fetchSales();
-              fetchControlledSubstances();
-              fetchAlerts();
-            }}
-            className="p-2 text-slate-500 hover:text-cyan-600 dark:hover:text-cyan-400 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-            title="Refresh All Pharmacy Data"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          </button>
-        </div>
-      </div>
+      <WelcomeBanner
+        userName={`${user?.firstName || 'Pharmacist'} ${user?.lastName || ''}`}
+        roleName="Pharmacist"
+        departmentName="Inpatient & Outpatient Dispensary"
+        metrics={[
+          { label: 'Pending Rx', value: prescriptions.filter(p => !p.is_dispensed).length },
+          { label: 'Dispensed', value: prescriptions.filter(p => p.is_dispensed).length },
+          { label: 'Walk-in (ETB)', value: todaySalesSummary.todayRevenueETB.toFixed(0) },
+        ]}
+      />
 
       {/* ── 2. Top KPI Metric Cards ────────────────────────────────────── */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3">
-        {/* Metric 1: Pending Prescriptions */}
-        <div
+      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+        <StatisticCard
+          title="Pending Prescriptions"
+          amharicTitle="የሚጠበቁ ማዘዣዎች"
+          value={prescriptions.filter(p => !p.is_dispensed).length}
+          icon={Clock}
+          variant="amber"
+          subtitle="Awaiting dispensing"
           onClick={() => { setActiveTab('prescriptions'); setRxFilter('pending'); }}
-          className="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm cursor-pointer hover:border-cyan-400 transition flex items-center space-x-3"
-        >
-          <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-950/70 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold">
-            <Clock className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="text-xl font-extrabold text-slate-900 dark:text-white">
-              {prescriptions.filter(p => !p.is_dispensed).length}
-            </div>
-            <div className="text-[11px] text-slate-500 font-medium">Pending Prescriptions</div>
-          </div>
-        </div>
-
-        {/* Metric 2: Today's Dispensed */}
-        <div
+        />
+        <StatisticCard
+          title="Dispensed Today"
+          amharicTitle="ዛሬ የተሰጡ"
+          value={prescriptions.filter(p => p.is_dispensed).length}
+          icon={CheckCircle2}
+          variant="teal"
+          subtitle="Completed fulfillment"
           onClick={() => { setActiveTab('prescriptions'); setRxFilter('dispensed'); }}
-          className="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm cursor-pointer hover:border-emerald-400 transition flex items-center space-x-3"
-        >
-          <div className="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
-            <CheckCircle2 className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="text-xl font-extrabold text-slate-900 dark:text-white">
-              {prescriptions.filter(p => p.is_dispensed).length}
-            </div>
-            <div className="text-[11px] text-slate-500 font-medium">Dispensed Today</div>
-          </div>
-        </div>
-
-        {/* Metric 3: OTC Sales Revenue */}
-        <div
+        />
+        <StatisticCard
+          title="Walk-In Sales (ETB)"
+          amharicTitle="ቀጥታ ሽያጭ"
+          value={`${todaySalesSummary.todayRevenueETB.toFixed(0)} ETB`}
+          icon={DollarSign}
+          variant="blue"
+          subtitle={`${todaySalesSummary.todaySalesCount} OTC receipts`}
           onClick={() => setActiveTab('pos')}
-          className="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm cursor-pointer hover:border-blue-400 transition flex items-center space-x-3"
-        >
-          <div className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-950/70 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold">
-            <DollarSign className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="text-xl font-extrabold text-slate-900 dark:text-white font-mono">
-              {todaySalesSummary.todayRevenueETB.toFixed(0)} <span className="text-xs font-normal text-slate-400">ETB</span>
-            </div>
-            <div className="text-[11px] text-slate-500 font-medium">Walk-In Sales ({todaySalesSummary.todaySalesCount})</div>
-          </div>
-        </div>
-
-        {/* Metric 4: Expiry Warnings */}
-        <div
+        />
+        <StatisticCard
+          title={expiredCount > 0 ? 'Expired Batches' : 'Critical Batches'}
+          amharicTitle="ጊዜያቸው ያለፈ"
+          value={expiredCount + criticalCount}
+          icon={ShieldAlert}
+          variant="rose"
+          subtitle="Expiry safeguard"
           onClick={() => { setActiveTab('batches'); setBatchFilter('expired'); }}
-          className={`p-3.5 rounded-2xl border shadow-sm cursor-pointer transition flex items-center space-x-3 ${
-            expiredCount > 0
-              ? 'bg-rose-50 dark:bg-rose-950/30 border-rose-300 dark:border-rose-800'
-              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
-          }`}
-        >
-          <div className="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-950/70 text-rose-600 dark:text-rose-400 flex items-center justify-center font-bold">
-            <ShieldAlert className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="text-xl font-extrabold text-rose-600 dark:text-rose-400">
-              {expiredCount + criticalCount}
-            </div>
-            <div className="text-[11px] text-slate-500 font-medium">
-              {expiredCount > 0 ? `${expiredCount} Expired Batches` : 'Critical Batches'}
-            </div>
-          </div>
-        </div>
-
-        {/* Metric 5: Low Stock Items */}
-        <div
+        />
+        <StatisticCard
+          title="Low Stock Items"
+          amharicTitle="አነስተኛ ክምችት"
+          value={lowStockCount}
+          icon={Boxes}
+          variant="purple"
+          subtitle="Reorder threshold"
           onClick={() => setActiveTab('catalog')}
-          className="col-span-2 sm:col-span-4 lg:col-span-1 bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm cursor-pointer hover:border-cyan-400 transition flex items-center space-x-3"
-        >
-          <div className="w-10 h-10 rounded-xl bg-purple-100 dark:bg-purple-950/70 text-purple-600 dark:text-purple-400 flex items-center justify-center font-bold">
-            <Boxes className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="text-xl font-extrabold text-slate-900 dark:text-white">
-              {lowStockCount}
-            </div>
-            <div className="text-[11px] text-slate-500 font-medium">Low Stock Items</div>
-          </div>
-        </div>
+        />
       </div>
 
       {/* ── Expiry Safeguard Alert Banner ─────────────────────────────── */}

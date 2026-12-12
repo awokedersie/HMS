@@ -6,6 +6,10 @@ import {
   ChevronDown,
   ChevronUp,
   AlertTriangle,
+  AlertCircle,
+  CheckCircle2,
+  X,
+  RefreshCw,
   Search
 } from 'lucide-react';
 
@@ -614,6 +618,129 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
           className="mt-4 px-4 py-2 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white rounded-xl text-xs font-bold shadow-xs transition active:scale-95 cursor-pointer"
         >
           {action.label}
+        </button>
+      )}
+    </div>
+  );
+};
+
+/* ─── 9. ErrorBanner (Inline Accessible Alert Display) ──────────────────── */
+interface ErrorBannerProps {
+  message: string;
+  title?: string;
+  variant?: 'error' | 'warning';
+  onRetry?: () => void;
+  onDismiss?: () => void;
+  className?: string;
+}
+
+export const ErrorBanner: React.FC<ErrorBannerProps> = ({
+  message,
+  title,
+  variant = 'error',
+  onRetry,
+  onDismiss,
+  className = '',
+}) => {
+  const isWarning = variant === 'warning';
+  return (
+    <div
+      role="alert"
+      className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl border shadow-sm transition-all ${
+        isWarning
+          ? 'bg-amber-950/50 border-amber-500/40 text-amber-200'
+          : 'bg-rose-950/60 border-rose-500/40 text-rose-200'
+      } ${className}`}
+    >
+      <div className="flex items-start sm:items-center gap-3 min-w-0">
+        <div
+          className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border ${
+            isWarning
+              ? 'bg-amber-500/15 border-amber-500/30 text-amber-400'
+              : 'bg-rose-500/15 border-rose-500/30 text-rose-400'
+          }`}
+        >
+          {isWarning ? <AlertTriangle className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
+        </div>
+        <div className="min-w-0">
+          {title && (
+            <p className={`text-xs font-extrabold uppercase tracking-wider ${isWarning ? 'text-amber-300' : 'text-rose-300'}`}>
+              {title}
+            </p>
+          )}
+          <p className="text-xs sm:text-sm font-medium break-words">{message}</p>
+        </div>
+      </div>
+
+      {(onRetry || onDismiss) && (
+        <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+          {onRetry && (
+            <button
+              type="button"
+              onClick={onRetry}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                isWarning
+                  ? 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-500/40 text-amber-200'
+                  : 'bg-rose-500/15 hover:bg-rose-500/25 border-rose-500/40 text-rose-200'
+              }`}
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Retry</span>
+            </button>
+          )}
+          {onDismiss && (
+            <button
+              type="button"
+              onClick={onDismiss}
+              aria-label="Dismiss error"
+              className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
+/* ─── 10. StatusToast (Header-Safe Floating Notification) ────────────────── */
+interface StatusToastProps {
+  type: 'success' | 'error' | 'warning';
+  message: string;
+  onClose?: () => void;
+}
+
+export const StatusToast: React.FC<StatusToastProps> = ({ type, message, onClose }) => {
+  const styles =
+    type === 'success'
+      ? 'bg-[#0a1329]/95 border-emerald-500/50 text-emerald-100'
+      : type === 'warning'
+      ? 'bg-[#0a1329]/95 border-amber-500/50 text-amber-100'
+      : 'bg-[#0a1329]/95 border-rose-500/50 text-rose-100';
+
+  const iconColor =
+    type === 'success' ? 'text-emerald-400' : type === 'warning' ? 'text-amber-400' : 'text-rose-400';
+
+  return (
+    <div
+      role={type === 'error' ? 'alert' : 'status'}
+      className={`fixed top-20 right-4 z-[120] max-w-[calc(100vw-2rem)] sm:max-w-md px-4 py-3 rounded-2xl shadow-2xl border backdrop-blur-md text-xs sm:text-sm font-semibold flex items-center gap-3 transition-all ${styles}`}
+    >
+      {type === 'success' ? (
+        <CheckCircle2 className={`w-5 h-5 shrink-0 ${iconColor}`} />
+      ) : (
+        <AlertTriangle className={`w-5 h-5 shrink-0 ${iconColor}`} />
+      )}
+      <span className="flex-1 break-words">{message}</span>
+      {onClose && (
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close notification"
+          className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer shrink-0"
+        >
+          <X className="w-4 h-4" />
         </button>
       )}
     </div>

@@ -16,7 +16,8 @@ import QueueTokenTicket, { QueueTicketData } from '../components/queue/QueueToke
 import PatientWristbandModal from '../components/PatientWristbandModal';
 import WristbandScannerModal from '../components/WristbandScannerModal';
 import PatientJourneyHandoff from '../components/workflow/PatientJourneyHandoff';
-import { DashboardHeader, WorkflowTabs } from '../components/common/PremiumUI';
+import { DashboardHeader, WorkflowTabs, StatusToast } from '../components/common/PremiumUI';
+import { useToast } from '../contexts/ToastContext';
 
 interface Patient {
   id: number;
@@ -86,6 +87,7 @@ const statusLabels: Record<string, string> = {
 
 const ReceptionistWorkflow: React.FC = () => {
   const navigate = useNavigate();
+  const { showToast } = useToast();
   const [searchParams] = useSearchParams();
   const [patients, setPatients] = useState<Patient[]>([]);
   const [encounters, setEncounters] = useState<Encounter[]>([]);
@@ -198,6 +200,7 @@ const ReceptionistWorkflow: React.FC = () => {
     insurance_number: '',
     waiver_reason: 'CBHI Membership Booklet Verified'
   });
+  const [regFormErrors, setRegFormErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     fetchEncounters();
@@ -227,8 +230,109 @@ const ReceptionistWorkflow: React.FC = () => {
     } finally { setLoading(false); }
   };
 
+  const validateRegForm = (): boolean => {
+    const errors: Record<string, string> = {};
+
+    // Required fields
+    if (!regForm.first_name.trim()) {
+      errors.first_name = 'First name is required';
+    } else if (regForm.first_name.trim().length < 2) {
+      errors.first_name = 'First name must be at least 2 characters';
+    } else if (!/^[a-zA-Z\s'-]+$/.test(regForm.first_name.trim())) {
+      errors.first_name = 'First name can only contain letters, spaces, hyphens, and apostrophes';
+    }
+
+    if (!regForm.last_name.trim()) {
+      errors.last_name = 'Last name is required';
+    } else if (regForm.last_name.trim().length < 2) {
+      errors.last_name = 'Last name must be at least 2 characters';
+    } else if (!/^[a-zA-Z\s'-]+$/.test(regForm.last_name.trim())) {
+      errors.last_name = 'Last name can only contain letters, spaces, hyphens, and apostrophes';
+    }
+
+    if (!regForm.date_of_birth) {
+      errors.date_of_birth = 'Date of birth is required';
+    } else {
+      const dob = new Date(regForm.date_of_birth);
+      const today = new Date();
+      const minAge = new Date(today.getFullYear() - 120, today.getMonth(), today.getDate());
+      const maxAge = new Date(today.getFullYear() - 0, today.getMonth(), today.getDate());
+
+      if (dob > maxAge) {
+        errors.date_of_birth = 'Date of birth cannot be in the future';
+      } else if (dob < minAge) {
+        errors.date_of_birth = 'Date of birth cannot be more than 120 years ago';
+      }
+    }
+
+    if (!regForm.gender) {
+      errors.gender = 'Gender is required';
+    }
+
+    // Phone validation
+    if (regForm.phone && regForm.phone.trim()) {
+      const phoneRegex = /^(\+?251)?[0-9]{9,10}$/;
+      if (!phoneRegex.test(regForm.phone.trim().replace(/[\s-]/g, ''))) {
+        errors.phone = 'Please enter a valid Ethiopian phone number (e.g., +251911234567 or 0911234567)';
+      }
+    }
+
+    // Email validation
+    if (regForm.email && regForm.email.trim()) {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(regForm.email.trim())) {
+        errors.email = 'Please enter a valid email address';
+      }
+    }
+
+    // Emergency contact validation
+    if (regForm.emergency_contact_name && !regForm.emergency_contact_phone) {
+      errors.emergency_contact_phone = 'Emergency contact phone is required when emergency contact name is provided';
+    }
+
+    if (regForm.emergency_contact_phone && !regForm.emergency_contact_name) {
+      errors.emergency_contact_name = 'Emergency contact name is required when emergency contact phone is provided';
+    }
+
+    if (regForm.emergency_contact_phone) {
+      const phoneRegex = /^(\+?251)?[0-9]{9,10}$/;
+      if (!phoneRegex.test(regForm.emergency_contact_phone.trim().replace(/[\s-]/g, ''))) {
+        errors.emergency_contact_phone = 'Please enter a valid Ethiopian phone number';
+      }
+    }
+
+    // CBHI validation
+    if (regForm.intake_pathway === 'cbhi') {
+      if (!regForm.insurance_number.trim()) {
+        errors.insurance_number = 'CBHI Booklet/Policy number is required for CBHI pathway';
+      } else if (regForm.insurance_number.trim().length < 5) {
+        errors.insurance_number = 'CBHI number must be at least 5 characters';
+      }
+    }
+
+    // Address validation
+    if (regForm.address && regForm.address.trim().length > 500) {
+      errors.address = 'Address must be less than 500 characters';
+    }
+
+    // Allergies validation
+    if (regForm.allergies && regForm.allergies.trim().length > 500) {
+      errors.allergies = 'Allergies information must be less than 500 characters';
+    }
+
+    setRegFormErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
   const handleRegisterPatient = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    // Validate form
+    if (!validateRegForm()) {
+      showToast('error', 'Please fix the validation errors before submitting');
+      return;
+    }
+
     setLoading(true);
     try {
       const payload = {
@@ -269,6 +373,7 @@ const ReceptionistWorkflow: React.FC = () => {
         emergency_contact_name: '', emergency_contact_phone: '',
         intake_pathway: 'self_pay', insurance_number: '', waiver_reason: 'CBHI Membership Booklet Verified'
       });
+      setRegFormErrors({});
       // Also add newly registered patient to the search list
       setPatients(prev => [patient, ...prev.filter(p => p.id !== patient.id)]);
     } catch (err: any) {
@@ -320,10 +425,11 @@ const ReceptionistWorkflow: React.FC = () => {
     <div className="space-y-6">
       {/* Toast */}
       {toast && (
-        <div className={`fixed top-4 right-4 z-50 px-5 py-3 rounded-xl shadow-lg text-white text-sm font-medium transition-all
-          ${toast.type === 'success' ? 'bg-emerald-600' : 'bg-red-600'}`}>
-          {toast.msg}
-        </div>
+        <StatusToast
+          type={toast.type}
+          message={toast.msg}
+          onClose={() => setToast(null)}
+        />
       )}
 
       {/* Premium Dashboard Header */}
@@ -345,8 +451,12 @@ const ReceptionistWorkflow: React.FC = () => {
             </button>
             <button
               type="button"
-              onClick={() => { setShowRegForm(true); setActiveTab('search'); }}
-              className="h-9 px-3.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold shadow-xs transition active:scale-95 flex items-center gap-1.5 cursor-pointer"
+              onClick={() => {
+                setShowRegForm(true);
+                setActiveTab('search');
+                setRegFormErrors({});
+              }}
+              className="h-9 px-3.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold shadow-sm transition active:scale-95 flex items-center gap-1.5 cursor-pointer"
             >
               <UserPlus className="h-4 w-4" />
               <span>Register Patient</span>
@@ -370,9 +480,9 @@ const ReceptionistWorkflow: React.FC = () => {
       {activeTab === 'search' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Search Panel */}
-          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
-              <Search className="h-5 w-5 text-blue-500" /> Search Patient
+          <div className="card p-6">
+            <h2 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
+              <Search className="h-5 w-5 text-primary" /> Search Patient
             </h2>
             <div className="flex gap-2">
               <input
@@ -380,12 +490,12 @@ const ReceptionistWorkflow: React.FC = () => {
                 onChange={e => setSearch(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && searchPatients()}
                 placeholder="Search by name, ID, or phone..."
-                className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300"
+                className="input flex-1"
               />
               <button
                 onClick={searchPatients}
                 disabled={loading}
-                className="px-4 py-2.5 bg-blue-600 text-white rounded-xl text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
+                className="btn btn-primary"
               >
                 Search
               </button>
@@ -393,7 +503,7 @@ const ReceptionistWorkflow: React.FC = () => {
                 type="button"
                 onClick={() => setShowScannerModal(true)}
                 title="Scan Patient QR Code via Camera"
-                className="px-3 py-2.5 bg-teal-50 hover:bg-teal-100 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 rounded-xl text-sm font-medium transition flex items-center gap-1.5"
+                className="btn btn-outline"
               >
                 <QrCode className="w-4 h-4" />
                 <span className="hidden sm:inline">Scan QR</span>
@@ -403,11 +513,14 @@ const ReceptionistWorkflow: React.FC = () => {
             <div className="mt-4 space-y-2">
               {filteredPatients.length === 0 && search && (
                 <div className="text-center py-8">
-                  <User className="h-10 w-10 text-slate-300 mx-auto mb-2" />
-                  <p className="text-sm text-slate-500">No patients found</p>
+                  <User className="h-10 w-10 text-muted-foreground mx-auto mb-2" />
+                  <p className="text-sm text-muted-foreground">No patients found</p>
                   <button
-                    onClick={() => setShowRegForm(true)}
-                    className="mt-3 text-blue-600 text-sm hover:underline font-medium"
+                    onClick={() => {
+                      setShowRegForm(true);
+                      setRegFormErrors({});
+                    }}
+                    className="mt-3 text-primary text-sm hover:underline font-medium"
                   >
                     + Register new patient
                   </button>
@@ -422,19 +535,19 @@ const ReceptionistWorkflow: React.FC = () => {
                   }}
                   className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition
                     ${selectedPatient?.id === p.id
-                      ? 'border-blue-400 bg-blue-50 dark:bg-blue-900/20'
-                      : 'border-slate-200 dark:border-slate-700 hover:border-blue-300 hover:bg-blue-50/50'
+                      ? 'border-primary bg-primary/10 dark:bg-primary/20'
+                      : 'border-border hover:border-primary/50 hover:bg-muted/50'
                     }`}
                 >
                   <div>
-                    <div className="font-medium text-slate-900 dark:text-white text-sm">
+                    <div className="font-medium text-foreground text-sm">
                       {p.first_name} {p.last_name}
                     </div>
-                    <div className="text-xs text-slate-500">
+                    <div className="text-xs text-muted-foreground">
                       ID: #{p.id} · {p.phone || 'No phone'} · {p.blood_type || 'Blood type N/A'}
                     </div>
                   </div>
-                  <CheckCircle2 className={`h-5 w-5 ${selectedPatient?.id === p.id ? 'text-blue-500' : 'text-slate-300'}`} />
+                  <CheckCircle2 className={`h-5 w-5 ${selectedPatient?.id === p.id ? 'text-primary' : 'text-muted-foreground'}`} />
                 </div>
               ))}
             </div>
@@ -469,17 +582,17 @@ const ReceptionistWorkflow: React.FC = () => {
                 />
 
                 {/* Registration Fee & Intake Billing Status */}
-                <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-4 space-y-3">
+                <div className="card p-4 space-y-3">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
                       <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400">
                         <Receipt className="h-4 w-4" />
                       </div>
                       <div>
-                        <h3 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+                        <h3 className="text-xs font-bold text-foreground uppercase tracking-wider">
                           Intake Card Fee (50 ETB)
                         </h3>
-                        <p className="text-[11px] text-slate-500">Registration fee & cashier clearance status</p>
+                        <p className="text-[11px] text-muted-foreground">Registration fee & cashier clearance status</p>
                       </div>
                     </div>
                     {selectedPatientInvoice ? (
@@ -497,14 +610,14 @@ const ReceptionistWorkflow: React.FC = () => {
                             : 'Pending Cashier'}
                       </span>
                     ) : (
-                      <span className="px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                      <span className="px-2.5 py-1 rounded-full text-xs font-medium bg-muted text-muted-foreground">
                         Free / Exempt
                       </span>
                     )}
                   </div>
 
                   {selectedPatientInvoice && selectedPatientInvoice.status !== 'paid' && !(selectedPatientInvoice.notes || '').includes('CBHI') && (
-                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-700/60">
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-2 border-t border-border">
                       <button
                         type="button"
                         onClick={() => navigate(`/cashier?patient_id=${selectedPatient.id}`)}
@@ -527,14 +640,14 @@ const ReceptionistWorkflow: React.FC = () => {
                   )}
                 </div>
 
-                <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-5 space-y-3">
+                <div className="card p-5 space-y-3">
                   <div className="flex items-center justify-between">
-                    <p className="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <p className="text-xs font-black uppercase tracking-wider text-muted-foreground">
                       Create Visit by Acuity / Department:
                     </p>
                     <button
                       onClick={() => setSelectedPatient(null)}
-                      className="text-xs font-semibold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                      className="text-xs font-semibold text-muted-foreground hover:text-foreground"
                     >
                       Clear Selection
                     </button>
@@ -562,28 +675,28 @@ const ReceptionistWorkflow: React.FC = () => {
                 </div>
               </div>
             ) : (
-              <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 text-center">
-                <ClipboardList className="h-10 w-10 text-slate-300 mx-auto mb-3" />
-                <p className="text-sm text-slate-500">Select a patient to create an encounter</p>
+              <div className="card p-6 text-center">
+                <ClipboardList className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
+                <p className="text-sm text-muted-foreground">Select a patient to create an encounter</p>
               </div>
             )}
 
             {/* Stats */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4">
-                <div className="text-2xl font-bold text-slate-900 dark:text-white">{patients.length}</div>
-                <div className="text-xs text-slate-500 mt-1">Search Results</div>
+              <div className="card p-4">
+                <div className="text-2xl font-bold text-foreground">{patients.length}</div>
+                <div className="text-xs text-muted-foreground mt-1">Search Results</div>
               </div>
-              <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4">
+              <div className="card p-4">
                 <div className="text-2xl font-bold text-teal-600">{encounters.filter(e => e.status === 'waiting_for_triage').length}</div>
-                <div className="text-xs text-slate-500 mt-1">Waiting for Triage</div>
+                <div className="text-xs text-muted-foreground mt-1">Waiting for Triage</div>
               </div>
               <div
                 onClick={() => setActiveTab('billing')}
-                className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 cursor-pointer hover:border-amber-400 hover:shadow-sm transition"
+                className="card p-4 cursor-pointer hover:border-amber-400 hover:shadow-md transition"
               >
                 <div className="text-2xl font-bold text-amber-600">{invoices.length}</div>
-                <div className="text-xs text-slate-500 mt-1 flex items-center justify-between">
+                <div className="text-xs text-muted-foreground mt-1 flex items-center justify-between">
                   <span>Pending Card Fees</span>
                   <span className="text-amber-600 font-bold">→</span>
                 </div>
@@ -595,30 +708,30 @@ const ReceptionistWorkflow: React.FC = () => {
 
       {/* Encounters Tab */}
       {activeTab === 'encounters' && (
-        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-          <div className="p-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
-            <h2 className="font-semibold text-slate-900 dark:text-white">Active Encounters</h2>
-            <button onClick={fetchEncounters} className="text-slate-500 hover:text-slate-700">
+        <div className="card overflow-hidden">
+          <div className="p-4 border-b border-border flex items-center justify-between">
+            <h2 className="font-semibold text-foreground">Active Encounters</h2>
+            <button onClick={fetchEncounters} className="text-muted-foreground hover:text-foreground">
               <RefreshCw className="h-4 w-4" />
             </button>
           </div>
-          <div className="divide-y divide-slate-100 dark:divide-slate-700">
+          <div className="divide-y divide-border">
             {encounters.length === 0 ? (
-              <div className="p-8 text-center text-sm text-slate-500">No active encounters</div>
+              <div className="p-8 text-center text-sm text-muted-foreground">No active encounters</div>
             ) : encounters.map(enc => (
               <div key={enc.id} className="p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <div>
-                  <div className="font-medium text-slate-900 dark:text-white text-sm">
+                  <div className="font-medium text-foreground text-sm">
                     {enc.first_name} {enc.last_name}
                   </div>
-                  <div className="text-xs text-slate-500 mt-0.5">
+                  <div className="text-xs text-muted-foreground mt-0.5">
                     {enc.encounter_number} · {new Date(enc.created_at).toLocaleTimeString()}
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <button
                     onClick={() => printOrReprintTicket(enc.patient_id, enc.id)}
-                    className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-semibold flex items-center gap-1 transition"
+                    className="px-2.5 py-1 bg-muted hover:bg-muted/80 text-muted-foreground rounded-lg text-xs font-semibold flex items-center gap-1 transition"
                     title="Print or reprint patient queue ticket"
                   >
                     <Printer className="h-3.5 w-3.5" /> Ticket
@@ -636,7 +749,7 @@ const ReceptionistWorkflow: React.FC = () => {
                   >
                     <Printer className="h-3.5 w-3.5 text-indigo-600" /> Wristband
                   </button>
-                  <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${statusColors[enc.status] || 'bg-slate-100'}`}>
+                  <span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${statusColors[enc.status] || 'bg-muted'}`}>
                     {statusLabels[enc.status] || enc.status}
                   </span>
                 </div>
@@ -648,21 +761,21 @@ const ReceptionistWorkflow: React.FC = () => {
 
       {/* Billing Hand-off Tab */}
       {activeTab === 'billing' && (
-        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-          <div className="p-5 border-b border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="card overflow-hidden">
+          <div className="p-5 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
                 <Receipt className="h-5 w-5 text-amber-500" />
-                <h2 className="font-bold text-slate-900 dark:text-white text-lg">Intake & Registration Billing Hand-off</h2>
+                <h2 className="font-bold text-foreground text-lg">Intake & Registration Billing Hand-off</h2>
               </div>
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="text-xs text-muted-foreground mt-1">
                 Outstanding 50 ETB card registration fees waiting for Cashier collection or CBHI exemption verification.
               </p>
             </div>
             <div className="flex items-center gap-2">
               <button
                 onClick={fetchInvoices}
-                className="p-2 text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition"
+                className="p-2 text-muted-foreground hover:text-foreground rounded-lg hover:bg-muted transition"
                 title="Refresh invoices"
               >
                 <RefreshCw className="h-4 w-4" />
@@ -677,31 +790,31 @@ const ReceptionistWorkflow: React.FC = () => {
             </div>
           </div>
 
-          <div className="divide-y divide-slate-100 dark:divide-slate-700/60">
+          <div className="divide-y divide-border">
             {invoices.length === 0 ? (
               <div className="p-12 text-center">
                 <CheckCircle2 className="h-10 w-10 text-emerald-500 mx-auto mb-2" />
-                <p className="text-sm font-semibold text-slate-900 dark:text-white">All Intake Fees Cleared</p>
-                <p className="text-xs text-slate-500 mt-1">No pending registration or intake invoices in the queue.</p>
+                <p className="text-sm font-semibold text-foreground">All Intake Fees Cleared</p>
+                <p className="text-xs text-muted-foreground mt-1">No pending registration or intake invoices in the queue.</p>
               </div>
             ) : (
               invoices.map(inv => (
-                <div key={inv.id} className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 hover:bg-slate-50/50 dark:hover:bg-slate-700/20 transition">
+                <div key={inv.id} className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 hover:bg-muted/50 transition">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-bold text-slate-900 dark:text-white text-sm">
+                      <span className="font-bold text-foreground text-sm">
                         {inv.patient_name || `Patient #${inv.patient_id}`}
                       </span>
-                      <span className="text-xs px-2 py-0.5 rounded-full font-mono bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+                      <span className="text-xs px-2 py-0.5 rounded-full font-mono bg-muted text-muted-foreground">
                         Inv #{inv.id}
                       </span>
                     </div>
-                    <div className="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-2">
+                    <div className="text-xs text-muted-foreground mt-1 flex flex-wrap items-center gap-2">
                       <span>Phone: {inv.patient_phone || 'N/A'}</span>
                       <span>•</span>
                       <span>Created: {new Date(inv.created_at || inv.invoice_date || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                       <span>•</span>
-                      <span className="text-slate-600 dark:text-slate-300 italic">{inv.notes || 'Intake Card Fee'}</span>
+                      <span className="text-muted-foreground italic">{inv.notes || 'Intake Card Fee'}</span>
                     </div>
                   </div>
 
@@ -721,7 +834,7 @@ const ReceptionistWorkflow: React.FC = () => {
                           await loadPatientById(inv.patient_id);
                           setActiveTab('search');
                         }}
-                        className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-lg text-xs font-semibold transition"
+                        className="px-3 py-1.5 bg-muted hover:bg-muted/80 text-muted-foreground rounded-lg text-xs font-semibold transition"
                         title="Load patient details in action panel"
                       >
                         Select & Triage
@@ -753,28 +866,47 @@ const ReceptionistWorkflow: React.FC = () => {
 
       {/* Register New Patient Modal */}
       {showRegForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-2xl mx-4 max-h-[90vh] overflow-y-auto p-6">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+          <div className="card w-full max-w-2xl mx-4 max-h-[90vh] overflow-y-auto p-6">
             <div className="flex items-center justify-between mb-6">
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <UserPlus className="h-5 w-5 text-blue-500" /> Register New Patient
+              <h2 className="text-xl font-bold text-foreground flex items-center gap-2">
+                <UserPlus className="h-5 w-5 text-primary" /> Register New Patient
               </h2>
-              <button onClick={() => setShowRegForm(false)} className="text-slate-400 hover:text-slate-600 text-2xl">×</button>
+              <button onClick={() => {
+                setShowRegForm(false);
+                setRegFormErrors({});
+              }} className="text-muted-foreground hover:text-foreground text-2xl">×</button>
             </div>
+            {Object.keys(regFormErrors).length > 0 && (
+              <div className="p-3 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-xl">
+                <div className="flex items-center gap-2 mb-2">
+                  <AlertCircle className="h-4 w-4 text-red-600 dark:text-red-400" />
+                  <p className="text-xs font-bold text-red-800 dark:text-red-300">Please fix the following errors:</p>
+                </div>
+                <ul className="text-[10px] text-red-700 dark:text-red-400 space-y-1">
+                  {Object.values(regFormErrors).map((error, idx) => (
+                    <li key={idx}>• {error}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <form onSubmit={handleRegisterPatient} className="space-y-4">
               {/* 3 Patient Intake Pathways */}
               <div className="space-y-2">
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                <label className="block text-xs font-bold uppercase tracking-wider text-foreground">
                   Select Intake Pathway *
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   {/* 1. Self-Pay */}
                   <div
-                    onClick={() => setRegForm(prev => ({ ...prev, intake_pathway: 'self_pay' }))}
+                    onClick={() => {
+                      setRegForm(prev => ({ ...prev, intake_pathway: 'self_pay' }));
+                      setRegFormErrors(prev => ({ ...prev, insurance_number: '' }));
+                    }}
                     className={`p-3 rounded-xl border-2 cursor-pointer transition flex flex-col justify-between ${
                       regForm.intake_pathway === 'self_pay'
                         ? 'border-amber-500 bg-amber-50/70 dark:bg-amber-950/30'
-                        : 'border-slate-200 dark:border-slate-700 hover:border-slate-300'
+                        : 'border-border hover:border-primary/50'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1">
@@ -785,21 +917,27 @@ const ReceptionistWorkflow: React.FC = () => {
                         type="radio"
                         name="intake_pathway"
                         checked={regForm.intake_pathway === 'self_pay'}
-                        onChange={() => setRegForm(prev => ({ ...prev, intake_pathway: 'self_pay' }))}
+                        onChange={() => {
+                          setRegForm(prev => ({ ...prev, intake_pathway: 'self_pay' }));
+                          setRegFormErrors(prev => ({ ...prev, insurance_number: '' }));
+                        }}
                       />
                     </div>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-[11px] text-muted-foreground">
                       50 ETB card registration fee at Cashier desk before triage.
                     </p>
                   </div>
 
                   {/* 2. CBHI / Indigent */}
                   <div
-                    onClick={() => setRegForm(prev => ({ ...prev, intake_pathway: 'cbhi' }))}
+                    onClick={() => {
+                      setRegForm(prev => ({ ...prev, intake_pathway: 'cbhi' }));
+                      setRegFormErrors(prev => ({ ...prev, insurance_number: '' }));
+                    }}
                     className={`p-3 rounded-xl border-2 cursor-pointer transition flex flex-col justify-between ${
                       regForm.intake_pathway === 'cbhi'
                         ? 'border-blue-500 bg-blue-50/70 dark:bg-blue-950/30'
-                        : 'border-slate-200 dark:border-slate-700 hover:border-slate-300'
+                        : 'border-border hover:border-primary/50'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1">
@@ -810,21 +948,27 @@ const ReceptionistWorkflow: React.FC = () => {
                         type="radio"
                         name="intake_pathway"
                         checked={regForm.intake_pathway === 'cbhi'}
-                        onChange={() => setRegForm(prev => ({ ...prev, intake_pathway: 'cbhi' }))}
+                        onChange={() => {
+                          setRegForm(prev => ({ ...prev, intake_pathway: 'cbhi' }));
+                          setRegFormErrors(prev => ({ ...prev, insurance_number: '' }));
+                        }}
                       />
                     </div>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-[11px] text-muted-foreground">
                       1-Click Fee Waiver with Kebele Booklet verification.
                     </p>
                   </div>
 
                   {/* 3. Emergency */}
                   <div
-                    onClick={() => setRegForm(prev => ({ ...prev, intake_pathway: 'emergency' }))}
+                    onClick={() => {
+                      setRegForm(prev => ({ ...prev, intake_pathway: 'emergency' }));
+                      setRegFormErrors(prev => ({ ...prev, insurance_number: '' }));
+                    }}
                     className={`p-3 rounded-xl border-2 cursor-pointer transition flex flex-col justify-between ${
                       regForm.intake_pathway === 'emergency'
                         ? 'border-red-500 bg-red-50/70 dark:bg-red-950/30'
-                        : 'border-slate-200 dark:border-slate-700 hover:border-slate-300'
+                        : 'border-border hover:border-primary/50'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1">
@@ -835,10 +979,13 @@ const ReceptionistWorkflow: React.FC = () => {
                         type="radio"
                         name="intake_pathway"
                         checked={regForm.intake_pathway === 'emergency'}
-                        onChange={() => setRegForm(prev => ({ ...prev, intake_pathway: 'emergency' }))}
+                        onChange={() => {
+                          setRegForm(prev => ({ ...prev, intake_pathway: 'emergency' }));
+                          setRegFormErrors(prev => ({ ...prev, insurance_number: '' }));
+                        }}
                       />
                     </div>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-[11px] text-muted-foreground">
                       Immediate clinical care · Zero upfront payment · Deferred billing.
                     </p>
                   </div>
@@ -856,9 +1003,17 @@ const ReceptionistWorkflow: React.FC = () => {
                         required
                         placeholder="e.g. AMH-KB-40291"
                         value={regForm.insurance_number}
-                        onChange={e => setRegForm(prev => ({ ...prev, insurance_number: e.target.value }))}
-                        className="w-full px-3 py-1.5 text-xs rounded-lg border border-blue-200 dark:border-blue-700 dark:bg-slate-800 focus:ring-1 focus:ring-blue-500"
+                        onChange={e => {
+                          setRegForm(prev => ({ ...prev, insurance_number: e.target.value }));
+                          if (regFormErrors.insurance_number) {
+                            setRegFormErrors(prev => ({ ...prev, insurance_number: '' }));
+                          }
+                        }}
+                        className={`w-full px-3 py-1.5 text-xs rounded-lg border border-blue-200 dark:border-blue-700 dark:bg-card focus:ring-1 focus:ring-blue-500 ${regFormErrors.insurance_number ? 'border-red-500 focus:ring-red-500' : ''}`}
                       />
+                      {regFormErrors.insurance_number && (
+                        <p className="text-[10px] text-red-500 mt-1">{regFormErrors.insurance_number}</p>
+                      )}
                     </div>
                     <div>
                       <label className="block text-[11px] font-semibold text-blue-900 dark:text-blue-300 mb-1">
@@ -868,7 +1023,7 @@ const ReceptionistWorkflow: React.FC = () => {
                         type="text"
                         value={regForm.waiver_reason}
                         onChange={e => setRegForm(prev => ({ ...prev, waiver_reason: e.target.value }))}
-                        className="w-full px-3 py-1.5 text-xs rounded-lg border border-blue-200 dark:border-blue-700 dark:bg-slate-800 focus:ring-1 focus:ring-blue-500"
+                        className="w-full px-3 py-1.5 text-xs rounded-lg border border-blue-200 dark:border-blue-700 dark:bg-card focus:ring-1 focus:ring-blue-500"
                       />
                     </div>
                   </div>
@@ -886,36 +1041,52 @@ const ReceptionistWorkflow: React.FC = () => {
                   { key: 'emergency_contact_phone', label: 'Emergency Contact Phone' },
                 ].map(field => (
                   <div key={field.key} className={field.key === 'date_of_birth' ? 'col-span-1' : ''}>
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-xs font-medium text-foreground mb-1">
                       {field.label} {field.required && <span className="text-red-500">*</span>}
                     </label>
                     <input
                       type={field.type || 'text'}
                       required={field.required}
                       value={(regForm as any)[field.key]}
-                      onChange={e => setRegForm(prev => ({ ...prev, [field.key]: e.target.value }))}
-                      className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300"
+                      onChange={e => {
+                        setRegForm(prev => ({ ...prev, [field.key]: e.target.value }));
+                        if (regFormErrors[field.key]) {
+                          setRegFormErrors(prev => ({ ...prev, [field.key]: '' }));
+                        }
+                      }}
+                      className={`input text-sm ${regFormErrors[field.key] ? 'border-red-500 focus:ring-red-500' : ''}`}
                     />
+                    {regFormErrors[field.key] && (
+                      <p className="text-[10px] text-red-500 mt-1">{regFormErrors[field.key]}</p>
+                    )}
                   </div>
                 ))}
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Gender *</label>
+                  <label className="block text-xs font-medium text-foreground mb-1">Gender *</label>
                   <select
                     value={regForm.gender}
-                    onChange={e => setRegForm(prev => ({ ...prev, gender: e.target.value }))}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300"
+                    onChange={e => {
+                      setRegForm(prev => ({ ...prev, gender: e.target.value }));
+                      if (regFormErrors.gender) {
+                        setRegFormErrors(prev => ({ ...prev, gender: '' }));
+                      }
+                    }}
+                    className={`input text-sm ${regFormErrors.gender ? 'border-red-500 focus:ring-red-500' : ''}`}
                   >
                     <option value="male">Male</option>
                     <option value="female">Female</option>
                     <option value="other">Other</option>
                   </select>
+                  {regFormErrors.gender && (
+                    <p className="text-[10px] text-red-500 mt-1">{regFormErrors.gender}</p>
+                  )}
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Blood Type</label>
+                  <label className="block text-xs font-medium text-foreground mb-1">Blood Type</label>
                   <select
                     value={regForm.blood_type}
                     onChange={e => setRegForm(prev => ({ ...prev, blood_type: e.target.value }))}
-                    className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300"
+                    className="input text-sm"
                   >
                     <option value="">Unknown</option>
                     {['A+','A-','B+','B-','AB+','AB-','O+','O-'].map(t => <option key={t} value={t}>{t}</option>)}
@@ -923,30 +1094,51 @@ const ReceptionistWorkflow: React.FC = () => {
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Address</label>
+                <label className="block text-xs font-medium text-foreground mb-1">Address</label>
                 <textarea
                   rows={2}
                   value={regForm.address}
-                  onChange={e => setRegForm(prev => ({ ...prev, address: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300"
+                  onChange={e => {
+                    setRegForm(prev => ({ ...prev, address: e.target.value }));
+                    if (regFormErrors.address) {
+                      setRegFormErrors(prev => ({ ...prev, address: '' }));
+                    }
+                  }}
+                  className={`input text-sm ${regFormErrors.address ? 'border-red-500 focus:ring-red-500' : ''}`}
                 />
+                {regFormErrors.address && (
+                  <p className="text-[10px] text-red-500 mt-1">{regFormErrors.address}</p>
+                )}
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Known Allergies</label>
+                <label className="block text-xs font-medium text-foreground mb-1">Known Allergies</label>
                 <input
                   value={regForm.allergies}
-                  onChange={e => setRegForm(prev => ({ ...prev, allergies: e.target.value }))}
+                  onChange={e => {
+                    setRegForm(prev => ({ ...prev, allergies: e.target.value }));
+                    if (regFormErrors.allergies) {
+                      setRegFormErrors(prev => ({ ...prev, allergies: '' }));
+                    }
+                  }}
                   placeholder="e.g. Penicillin, Sulfa drugs"
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-300"
+                  className={`input text-sm ${regFormErrors.allergies ? 'border-red-500 focus:ring-red-500' : ''}`}
                 />
+                {regFormErrors.allergies && (
+                  <p className="text-[10px] text-red-500 mt-1">{regFormErrors.allergies}</p>
+                )}
               </div>
               <div className="flex justify-end gap-3 pt-2">
-                <button type="button" onClick={() => setShowRegForm(false)}
-                  className="px-4 py-2 text-sm text-slate-600 border border-slate-200 rounded-xl hover:bg-slate-50">
+                <button type="button" onClick={() => {
+                  setShowRegForm(false);
+                  setRegFormErrors({});
+                }}
+                  className="btn btn-outline"
+                >
                   Cancel
                 </button>
                 <button type="submit" disabled={loading}
-                  className="px-6 py-2 bg-blue-600 text-white text-sm font-semibold rounded-xl hover:bg-blue-700 disabled:opacity-50">
+                  className="btn btn-primary"
+                >
                   {loading ? 'Registering...' : 'Register Patient'}
                 </button>
               </div>

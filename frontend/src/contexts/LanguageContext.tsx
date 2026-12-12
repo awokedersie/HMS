@@ -23,15 +23,7 @@ const LanguageContext = createContext<LanguageContextType | undefined>(undefined
 const STORAGE_KEY = 'hms_language_preference';
 
 export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [language, setLanguageState] = useState<Language>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved === 'am' || saved === 'en') return saved;
-      // Auto-detect browser language if Amharic is preferred
-      if (navigator.language && navigator.language.startsWith('am')) return 'am';
-    } catch (_) {}
-    return 'en';
-  });
+  const [language, setLanguageState] = useState<Language>('en');
 
   useEffect(() => {
     try {

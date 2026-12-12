@@ -13,6 +13,7 @@ import { DoctorEmergencyQueue } from '../components/DoctorEmergencyQueue';
 import WristbandScannerModal from '../components/WristbandScannerModal';
 import PatientJourneyHandoff from '../components/workflow/PatientJourneyHandoff';
 import PatientIdentityBanner from '../components/PatientIdentityBanner';
+import { StatusToast } from '../components/common/PremiumUI';
 import api from '../services/api';
 import {
   Stethoscope, FlaskConical, Scan, Pill, Syringe,
@@ -783,11 +784,11 @@ const DoctorConsultationPage: React.FC = () => {
       <div className="flex-1 flex gap-0 overflow-hidden">
       {/* Toast Notification */}
       {toast && (
-        <div className={`fixed top-4 right-4 z-50 px-5 py-3 rounded-2xl shadow-xl text-white text-sm font-semibold flex items-center gap-2
-          ${toast.type === 'success' ? 'bg-emerald-600' : 'bg-red-600'}`}>
-          {toast.type === 'success' ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
-          <span>{toast.msg}</span>
-        </div>
+        <StatusToast
+          type={toast.type}
+          message={toast.msg}
+          onClose={() => setToast(null)}
+        />
       )}
 
       {/* ── Left Panel — Queue ────────────────────────────────────── */}

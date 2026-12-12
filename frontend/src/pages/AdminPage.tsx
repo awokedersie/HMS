@@ -66,7 +66,7 @@ const ROLE_COLORS: Record<string, string> = {
   cashier: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300 border-yellow-200',
   lab_technician: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/30 dark:text-cyan-300 border-cyan-200',
   hospital_manager: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300 border-red-200',
-  patient: 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300 border-gray-200',
+  patient: 'bg-muted text-muted-foreground dark:bg-muted dark:text-muted-foreground border-border',
 };
 
 interface AdminPageProps {
@@ -387,7 +387,7 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
     return matchesSearch && matchesStatus;
   });
 
-  const inputClass = "w-full px-4 py-2.5 border border-slate-200 dark:border-navy-700/80 rounded-xl text-sm bg-white dark:bg-navy-900 text-slate-900 dark:text-white placeholder:text-slate-400 focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 outline-none transition-all";
+  const inputClass = "input text-sm";
 
   return (
     <RoleGuard allowedRoles={['super_admin']}>
@@ -456,14 +456,14 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
             { label: 'Departments', value: stats.totalDepartments, icon: Building2, color: 'text-orange-600 bg-orange-50 dark:bg-orange-900/20' },
             { label: 'Active Roles', value: stats.byRole.length, icon: Shield, color: 'text-indigo-600 bg-indigo-50 dark:bg-indigo-900/20' },
           ].map(s => (
-            <div key={s.label} className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 p-4 shadow-xs hover:shadow-md transition-all">
+            <div key={s.label} className="card p-4 shadow-sm hover:shadow-md transition-all">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{s.label}</span>
+                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{s.label}</span>
                 <div className={`p-2 rounded-xl ${s.color}`}>
                   <s.icon className="w-4 h-4" />
                 </div>
               </div>
-              <p className="text-2xl font-black text-gray-900 dark:text-white">{s.value}</p>
+              <p className="text-2xl font-black text-foreground">{s.value}</p>
             </div>
           ))}
         </div>
@@ -471,11 +471,11 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
 
       {/* Role Distribution Pills */}
       {stats?.byRole && (
-        <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 p-5 shadow-xs">
-          <h3 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3">System Role Breakdown</h3>
+        <div className="card p-5 shadow-sm">
+          <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-3">System Role Breakdown</h3>
           <div className="flex flex-wrap gap-2">
             {stats.byRole.map(r => (
-              <span key={r.role} className={`px-3 py-1.5 rounded-xl text-xs font-semibold border ${ROLE_COLORS[r.role] || 'bg-gray-100 text-gray-600'}`}>
+              <span key={r.role} className={`px-3 py-1.5 rounded-xl text-xs font-semibold border ${ROLE_COLORS[r.role] || 'bg-muted text-muted-foreground'}`}>
                 {formatRoleLabel(r.role)} <strong className="ml-1 opacity-80">({r.count})</strong>
               </span>
             ))}
@@ -484,22 +484,21 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
       )}
 
       {/* ── Priority Tab Navigation Bar ── */}
-      <div className="flex gap-2 border-b border-gray-200 dark:border-gray-700 overflow-x-auto">
+      <div className="flex gap-2 border-b border-border overflow-x-auto">
         {[
-          { id: 'users', label: '1. Users Directory', icon: Users },
-          { id: 'add_user', label: '2. Add User (Full Requirements)', icon: UserPlus },
-          { id: 'roles', label: '3. Roles & Permissions', icon: ShieldCheck },
-          { id: 'audit', label: '4. Security Audit Logs', icon: Lock },
-          { id: 'notifications', label: '5. Patient Notifications Outbox', icon: Bell },
-          { id: 'system', label: '6. System Health', icon: Server },
+          { id: 'users', label: '1. User Management', icon: Users },
+          { id: 'roles', label: '2. Roles & Permissions', icon: ShieldCheck },
+          { id: 'audit', label: '3. Security Audit Logs', icon: Lock },
+          { id: 'notifications', label: '4. Patient Notifications Outbox', icon: Bell },
+          { id: 'system', label: '5. System Health', icon: Server },
         ].map(t => (
           <button
             key={t.id}
             onClick={() => setTab(t.id as any)}
             className={`flex items-center gap-2 px-5 py-3 text-xs font-bold rounded-t-2xl transition-all whitespace-nowrap cursor-pointer ${
-              (tab === t.id || (t.id === 'add_user' && tab === 'staff'))
+              tab === t.id
                 ? 'bg-blue-600 text-white shadow-md'
-                : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700'
+                : 'text-muted-foreground hover:bg-muted'
             }`}
           >
             <t.icon className="w-4 h-4" /> {t.label}
@@ -510,22 +509,22 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
       {/* ── TAB 1: USER DIRECTORY & MANAGEMENT ── */}
       {tab === 'users' && (
         <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row gap-3 justify-between items-center bg-white dark:bg-gray-800 p-4 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-xs">
+          <div className="flex flex-col sm:flex-row gap-3 justify-between items-center bg-card p-4 rounded-2xl border border-border shadow-sm">
             <div className="flex flex-col sm:flex-row flex-1 gap-3 w-full">
               <div className="relative flex-1">
-                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <input
                   type="text"
                   placeholder="Search user by email or name..."
                   value={search}
                   onChange={e => setSearch(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 border border-gray-200 dark:border-gray-600 rounded-xl text-sm dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500"
+                  className="input text-sm"
                 />
               </div>
               <select
                 value={roleFilter}
                 onChange={e => setRoleFilter(e.target.value)}
-                className="px-4 py-2.5 border border-gray-200 dark:border-gray-600 rounded-xl text-sm dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500"
+                className="input text-sm"
               >
                 <option value="">All Roles</option>
                 {ROLES.map(r => (
@@ -535,7 +534,7 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
               <select
                 value={statusFilter}
                 onChange={e => setStatusFilter(e.target.value)}
-                className="px-4 py-2.5 border border-gray-200 dark:border-gray-600 rounded-xl text-sm dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500"
+                className="input text-sm"
               >
                 <option value="">All Statuses</option>
                 <option value="active">Active Only</option>
@@ -544,17 +543,17 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
             </div>
           </div>
 
-          <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-xs overflow-hidden">
+          <div className="card shadow-sm overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
-                <thead className="bg-gray-50 dark:bg-gray-700/50 border-b border-gray-100 dark:border-gray-700">
+                <thead className="bg-muted/50 border-b border-border">
                   <tr>
-                    <th className="px-5 py-3.5 text-xs font-bold text-gray-500 dark:text-gray-400 uppercase">User / Profile</th>
-                    <th className="px-5 py-3.5 text-xs font-bold text-gray-500 dark:text-gray-400 uppercase">Role</th>
-                    <th className="px-5 py-3.5 text-xs font-bold text-gray-500 dark:text-gray-400 uppercase">Status</th>
-                    <th className="px-5 py-3.5 text-xs font-bold text-gray-500 dark:text-gray-400 uppercase">Last Activity</th>
-                    <th className="px-5 py-3.5 text-xs font-bold text-gray-500 dark:text-gray-400 uppercase">Registered</th>
-                    <th className="px-5 py-3.5 text-xs font-bold text-gray-500 dark:text-gray-400 uppercase text-right">Actions</th>
+                    <th className="px-5 py-3.5 text-xs font-bold text-muted-foreground uppercase">User / Profile</th>
+                    <th className="px-5 py-3.5 text-xs font-bold text-muted-foreground uppercase">Role</th>
+                    <th className="px-5 py-3.5 text-xs font-bold text-muted-foreground uppercase">Status</th>
+                    <th className="px-5 py-3.5 text-xs font-bold text-muted-foreground uppercase">Last Activity</th>
+                    <th className="px-5 py-3.5 text-xs font-bold text-muted-foreground uppercase">Registered</th>
+                    <th className="px-5 py-3.5 text-xs font-bold text-muted-foreground uppercase text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100 dark:divide-gray-700/50">

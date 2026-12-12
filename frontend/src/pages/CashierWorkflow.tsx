@@ -24,7 +24,7 @@ import DigitalPaymentVerifier from '../components/cashier/DigitalPaymentVerifier
 import WristbandScannerModal from '../components/WristbandScannerModal';
 import PatientJourneyHandoff from '../components/workflow/PatientJourneyHandoff';
 import PatientIdentityBanner from '../components/PatientIdentityBanner';
-import { DashboardHeader, StatisticCard } from '../components/common/PremiumUI';
+import { DashboardHeader, StatisticCard, StatusToast } from '../components/common/PremiumUI';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -185,11 +185,11 @@ const CashierWorkflow: React.FC = () => {
     <div className="space-y-0">
       {/* Toast */}
       {toast && (
-        <div className={`fixed top-4 right-4 z-50 px-5 py-3 rounded-xl shadow-lg text-white text-sm font-medium flex items-center gap-2
-          ${toast.type === 'success' ? 'bg-emerald-600' : 'bg-red-600'}`}>
-          {toast.type === 'success' ? <CheckCircle2 className="h-4 w-4" /> : null}
-          {toast.msg}
-        </div>
+        <StatusToast
+          type={toast.type}
+          message={toast.msg}
+          onClose={() => setToast(null)}
+        />
       )}
 
       {/* ── Premium Cashier Header ─────────────────────────────────── */}

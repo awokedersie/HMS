@@ -26,8 +26,8 @@ interface Department {
   description?: string;
 }
 
-const inp = 'w-full px-4 py-2.5 border border-gray-300 dark:border-gray-600 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white';
-const lbl = 'block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1';
+const inp = 'input text-sm';
+const lbl = 'block text-sm font-medium text-foreground mb-1';
 
 const DoctorsPage: React.FC = () => {
   const { can } = useRoleAccess();
@@ -137,10 +137,10 @@ const DoctorsPage: React.FC = () => {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
+          <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
             <Stethoscope className="w-6 h-6 text-green-600" /> Doctors
           </h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+          <p className="mt-1 text-sm text-muted-foreground">
             {can('doctors:create') ? 'Manage doctor profiles and schedules' : 'View doctor directory'}
           </p>
         </div>
@@ -153,46 +153,46 @@ const DoctorsPage: React.FC = () => {
       </div>
 
       <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
         <input type="text" placeholder="Search by name or specialization..."
           value={search} onChange={e => setSearch(e.target.value)}
-          className="w-full pl-10 pr-4 py-3 border border-gray-300 dark:border-gray-600 rounded-xl text-sm dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500" />
+          className="w-full pl-10 pr-4 py-3 border border-input rounded-xl text-sm bg-background text-foreground focus:ring-2 focus:ring-primary" />
       </div>
 
       {/* Doctor Cards Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
         {loading ? (
           Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 p-5 animate-pulse">
+            <div key={i} className="bg-card rounded-xl border border-border p-5 animate-pulse">
               <div className="flex gap-4 mb-4">
-                <div className="w-12 h-12 rounded-full bg-gray-200 dark:bg-gray-600" />
+                <div className="w-12 h-12 rounded-full bg-muted" />
                 <div className="flex-1 space-y-2 pt-1">
-                  <div className="h-3 bg-gray-200 dark:bg-gray-600 rounded w-3/4" />
-                  <div className="h-3 bg-gray-200 dark:bg-gray-600 rounded w-1/2" />
+                  <div className="h-3 bg-muted rounded w-3/4" />
+                  <div className="h-3 bg-muted rounded w-1/2" />
                 </div>
               </div>
             </div>
           ))
         ) : filtered.length === 0 ? (
-          <div className="col-span-full text-center py-12 text-gray-500 dark:text-gray-400">
+          <div className="col-span-full text-center py-12 text-muted-foreground">
             <Stethoscope className="w-10 h-10 mx-auto mb-3 opacity-30" />
             <p>No doctors found</p>
           </div>
         ) : filtered.map(doctor => (
           <div key={doctor.id}
-            className="bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm hover:shadow-md transition-shadow p-5">
+            className="bg-card rounded-xl border border-border shadow-sm hover:shadow-md transition-shadow p-5">
             <div className="flex items-start justify-between mb-3">
               <div className="flex items-center gap-3">
                 <div className="w-12 h-12 rounded-full bg-gradient-to-br from-green-400 to-blue-500 flex items-center justify-center text-white font-bold text-base flex-shrink-0">
                   {doctor.first_name?.[0]}{doctor.last_name?.[0]}
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-gray-900 dark:text-white leading-tight">
+                  <h3 className="text-sm font-bold text-foreground leading-tight">
                     Dr. {doctor.first_name} {doctor.last_name}
                   </h3>
                   <p className="text-xs text-green-600 dark:text-green-400 font-medium">{doctor.specialization}</p>
                   {doctor.department_name && (
-                    <p className="text-xs text-gray-400 dark:text-gray-500">{doctor.department_name}</p>
+                    <p className="text-xs text-muted-foreground">{doctor.department_name}</p>
                   )}
                 </div>
               </div>
@@ -214,35 +214,35 @@ const DoctorsPage: React.FC = () => {
 
             <div className="space-y-1.5 mt-3">
               {doctor.email && (
-                <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <Mail className="w-3.5 h-3.5 flex-shrink-0" />
                   <span className="truncate">{doctor.email}</span>
                 </div>
               )}
               {doctor.phone && (
-                <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <Phone className="w-3.5 h-3.5 flex-shrink-0" />
                   <span>{doctor.phone}</span>
                 </div>
               )}
               {(doctor.qualification || doctor.experience_years != null) && (
-                <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <Award className="w-3.5 h-3.5 flex-shrink-0" />
                   <span>{doctor.qualification || ''}{doctor.qualification && doctor.experience_years ? ' · ' : ''}{doctor.experience_years ? `${doctor.experience_years}y exp` : ''}</span>
                 </div>
               )}
             </div>
 
-            <div className="flex items-center justify-between mt-4 pt-3 border-t border-gray-100 dark:border-gray-700">
+            <div className="flex items-center justify-between mt-4 pt-3 border-t border-border">
               <span className={`px-2 py-0.5 text-xs font-semibold rounded-full ${
                 doctor.is_available
                   ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
-                  : 'bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400'
+                  : 'bg-muted text-muted-foreground dark:bg-muted dark:text-muted-foreground'
               }`}>
                 {doctor.is_available ? '● Available' : '○ Unavailable'}
               </span>
               {doctor.consultation_fee != null && parseFloat(String(doctor.consultation_fee)) > 0 && (
-                <span className="text-xs font-semibold text-gray-700 dark:text-gray-300">
+                <span className="text-xs font-semibold text-foreground">
                   ${parseFloat(String(doctor.consultation_fee)).toFixed(2)} / visit
                 </span>
               )}
@@ -253,13 +253,13 @@ const DoctorsPage: React.FC = () => {
 
       {/* Add / Edit Modal */}
       {showModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700">
-              <h2 className="text-lg font-bold text-gray-900 dark:text-white">
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="card w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between p-6 border-b border-border">
+              <h2 className="text-lg font-bold text-foreground">
                 {editingDoctor ? 'Edit Doctor' : 'Add New Doctor'}
               </h2>
-              <button onClick={() => setShowModal(false)} className="text-gray-400 hover:text-gray-600">
+              <button onClick={() => setShowModal(false)} className="text-muted-foreground hover:text-foreground">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -308,14 +308,14 @@ const DoctorsPage: React.FC = () => {
               <div className="flex items-center gap-3">
                 <input type="checkbox" id="is_available" checked={formData.is_available}
                   onChange={e => setFormData({...formData, is_available:e.target.checked})}
-                  className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" />
-                <label htmlFor="is_available" className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                  className="w-4 h-4 text-primary border-input rounded focus:ring-primary" />
+                <label htmlFor="is_available" className="text-sm font-medium text-foreground">
                   Available for appointments
                 </label>
               </div>
               <div className="flex justify-end gap-3 pt-2">
                 <button type="button" onClick={() => setShowModal(false)}
-                  className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-xl text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700">
+                  className="btn btn-outline">
                   Cancel
                 </button>
                 <button type="submit"

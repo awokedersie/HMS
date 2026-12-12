@@ -530,6 +530,8 @@ Key Modules:
 - Record insurance payments.
 - Track claim status.
 
+
+
 ### 5. Payment History
 
 - View all patient payments.

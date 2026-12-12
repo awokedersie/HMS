@@ -54,11 +54,11 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (isDark) {
       document.documentElement.classList.add('dark');
       document.documentElement.style.colorScheme = 'dark';
-      document.documentElement.style.backgroundColor = '#070e1e';
+      document.documentElement.style.backgroundColor = 'hsl(var(--background))';
     } else {
       document.documentElement.classList.remove('dark');
       document.documentElement.style.colorScheme = 'light';
-      document.documentElement.style.backgroundColor = '';
+      document.documentElement.style.backgroundColor = 'hsl(var(--background))';
     }
     localStorage.setItem('hms-theme-dark', String(isDark));
   }, [isDark]);
