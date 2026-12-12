@@ -2,6 +2,8 @@ const express = require('express');
 const router = express.Router();
 const { body } = require('express-validator');
 const multer = require('multer');
+const bcrypt = require('bcryptjs');
+const pool = require('../config/database');
 const authController = require('../controllers/authController');
 const validate = require('../middleware/validation');
 const { authenticate, authorize } = require('../middleware/auth');
@@ -139,7 +141,6 @@ router.post('/unlock', authenticate, async (req, res) => {
       return res.status(401).json({ success: false, message: 'User not found or account deactivated' });
     }
     const user = userRes.rows[0];
-    const bcrypt = require('bcryptjs');
     const isValid = await bcrypt.compare(password, user.password_hash);
     if (!isValid) {
       return res.status(401).json({ success: false, message: 'Invalid password. Cannot unlock session.' });

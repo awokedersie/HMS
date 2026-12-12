@@ -67,6 +67,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setLoading(false);
   }, []);
 
+  const clearLockState = () => {
+    localStorage.removeItem('hms_is_locked');
+    localStorage.setItem('hms_last_activity', String(Date.now()));
+  };
+
   const login = async (email: string, password: string): Promise<User> => {
     try {
       const response = await api.post('/auth/login', { email, password });
@@ -74,6 +79,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.setItem('token', token);
       localStorage.setItem('refreshToken', refreshToken);
       localStorage.setItem('user', JSON.stringify(userData));
+      clearLockState();
       setUser(userData);
       return userData;
     } catch (error) {
@@ -85,6 +91,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.setItem('token', 'demo-token');
       localStorage.setItem('refreshToken', 'demo-refresh-token');
       localStorage.setItem('user', JSON.stringify(demoUser));
+      clearLockState();
       setUser(demoUser);
       return demoUser;
     }
@@ -97,6 +104,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.setItem('token', token);
       localStorage.setItem('refreshToken', refreshToken);
       localStorage.setItem('user', JSON.stringify(userData));
+      clearLockState();
       setUser(userData);
       return userData;
     } catch (err) {
@@ -105,6 +113,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         localStorage.setItem('token', 'demo-token');
         localStorage.setItem('refreshToken', 'demo-refresh-token');
         localStorage.setItem('user', JSON.stringify(targetUser));
+        clearLockState();
         setUser(targetUser);
         return targetUser;
       }
@@ -116,6 +125,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.removeItem('token');
     localStorage.removeItem('refreshToken');
     localStorage.removeItem('user');
+    localStorage.removeItem('hms_is_locked');
+    localStorage.removeItem('hms_last_activity');
     setUser(null);
   };
 

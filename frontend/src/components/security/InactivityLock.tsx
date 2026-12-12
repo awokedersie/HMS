@@ -37,6 +37,23 @@ export const InactivityLock: React.FC<InactivityLockProps> = ({
   const lastActivityRef = useRef<number>(Date.now());
   const timerCheckRef = useRef<any>(null);
 
+  // Sync lock & reset activity baseline whenever the authenticated user changes
+  useEffect(() => {
+    const now = Date.now();
+    lastActivityRef.current = now;
+    if (user?.id) {
+      const lockedFlag = localStorage.getItem('hms_is_locked') === 'true';
+      setIsLocked(lockedFlag);
+      if (!lockedFlag) {
+        localStorage.setItem('hms_last_activity', String(now));
+      }
+      setShowWarning(false);
+    } else {
+      setIsLocked(false);
+      setShowWarning(false);
+    }
+  }, [user?.id, user?.email]);
+
   // Record user interaction
   const recordActivity = useCallback(() => {
     if (isLocked) return; // Do not reset timer while locked
@@ -154,23 +171,23 @@ export const InactivityLock: React.FC<InactivityLockProps> = ({
 
       {/* 1. Countdown Warning Modal (60s before lock) */}
       {showWarning && !isLocked && (
-        <div className="fixed bottom-6 right-6 z-50 max-w-md bg-white dark:bg-slate-900 border-2 border-amber-400 rounded-2xl shadow-2xl p-5 animate-bounce">
+        <div className="fixed bottom-6 right-6 z-[120] max-w-md bg-[#0a1329] border-2 border-amber-500/50 rounded-2xl shadow-2xl p-5 text-white">
           <div className="flex items-start gap-3">
-            <div className="p-2 bg-amber-100 dark:bg-amber-950/60 rounded-xl text-amber-600">
+            <div className="p-2 bg-amber-500/15 border border-amber-500/30 rounded-xl text-amber-400">
               <AlertTriangle className="h-6 w-6" />
             </div>
             <div className="flex-1">
-              <h4 className="font-bold text-slate-900 dark:text-white text-sm">
+              <h4 className="font-bold text-white text-sm">
                 Inactivity Privacy Alert
               </h4>
-              <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
+              <p className="text-xs text-slate-300 mt-1">
                 To protect patient privacy, this hospital terminal will lock in{' '}
-                <span className="font-bold text-amber-600 dark:text-amber-400 text-sm">{secondsRemaining}s</span>.
+                <span className="font-bold text-amber-400 text-sm">{secondsRemaining}s</span>.
               </p>
               <div className="mt-3 flex gap-2">
                 <button
                   onClick={recordActivity}
-                  className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-semibold shadow-sm transition"
+                  className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-semibold shadow-sm transition cursor-pointer"
                 >
                   I'm Still Working
                 </button>
@@ -182,16 +199,16 @@ export const InactivityLock: React.FC<InactivityLockProps> = ({
 
       {/* 2. Full-Screen Workstation Lock Screen */}
       {isLocked && (
-        <div className="fixed inset-0 z-[9999] bg-slate-950/95 backdrop-blur-xl flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-8 shadow-2xl text-center relative overflow-hidden">
+        <div className="fixed inset-0 z-[9999] bg-[#070e1e]/95 backdrop-blur-xl flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-[#0a1329] border border-cyan-500/25 rounded-3xl p-8 shadow-2xl text-center relative overflow-hidden">
             {/* Top decorative gradient bar */}
-            <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600" />
+            <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-cyan-500 via-blue-600 to-teal-500" />
 
-            <div className="mx-auto w-16 h-16 bg-blue-500/10 border border-blue-500/20 rounded-2xl flex items-center justify-center text-blue-400 mb-5 shadow-inner">
+            <div className="mx-auto w-16 h-16 bg-cyan-500/10 border border-cyan-500/30 rounded-2xl flex items-center justify-center text-cyan-400 mb-5 shadow-inner">
               <Lock className="h-8 w-8" />
             </div>
 
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20 mb-3">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-cyan-500/10 text-cyan-300 border border-cyan-500/25 mb-3">
               <Shield className="h-3.5 w-3.5" /> Alem Ketema Enat Hospital
             </span>
 
@@ -203,13 +220,13 @@ export const InactivityLock: React.FC<InactivityLockProps> = ({
             </p>
 
             {/* Staff info card */}
-            <div className="mt-5 p-3.5 bg-slate-800/60 border border-slate-700/60 rounded-xl text-left flex items-center justify-between">
+            <div className="mt-5 p-3.5 bg-[#070e1e] border border-navy-700/80 rounded-xl text-left flex items-center justify-between">
               <div>
                 <p className="text-xs text-slate-400">Authenticated Staff</p>
-                <p className="text-sm font-semibold text-slate-200">{user?.email || 'Medical Practitioner'}</p>
+                <p className="text-sm font-semibold text-white">{user?.email || 'Medical Practitioner'}</p>
               </div>
-              <span className="text-[11px] font-medium uppercase tracking-wider px-2 py-0.5 rounded bg-slate-700 text-slate-300">
-                {user?.role?.replace('_', ' ')}
+              <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/25">
+                {user?.role?.replace(/_/g, ' ')}
               </span>
             </div>
 
@@ -220,21 +237,21 @@ export const InactivityLock: React.FC<InactivityLockProps> = ({
                   Re-enter Password
                 </label>
                 <div className="relative">
-                  <KeyRound className="absolute left-3.5 top-3 h-4 w-4 text-slate-500" />
+                  <KeyRound className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
                   <input
                     type="password"
                     autoFocus
                     value={unlockPassword}
                     onChange={(e) => setUnlockPassword(e.target.value)}
                     placeholder="Enter your login password"
-                    className="w-full pl-10 pr-4 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
+                    className="w-full pl-10 pr-4 py-2.5 bg-[#070e1e] border border-navy-700 rounded-xl text-white text-sm focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent transition"
                   />
                 </div>
               </div>
 
               {unlockError && (
-                <div className="p-3 bg-red-950/60 border border-red-800/80 rounded-xl text-xs text-red-300 flex items-center gap-2 text-left">
-                  <AlertTriangle className="h-4 w-4 flex-shrink-0 text-red-400" />
+                <div className="p-3 bg-rose-950/60 border border-rose-500/40 rounded-xl text-xs text-rose-200 flex items-center gap-2 text-left">
+                  <AlertTriangle className="h-4 w-4 flex-shrink-0 text-rose-400" />
                   <span>{unlockError}</span>
                 </div>
               )}
@@ -242,7 +259,7 @@ export const InactivityLock: React.FC<InactivityLockProps> = ({
               <button
                 type="submit"
                 disabled={unlocking}
-                className="w-full py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-xl text-sm transition shadow-lg shadow-blue-600/30 disabled:opacity-50 flex items-center justify-center gap-2"
+                className="w-full py-2.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-semibold rounded-xl text-sm transition shadow-lg disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
               >
                 {unlocking ? (
                   <>
@@ -258,7 +275,7 @@ export const InactivityLock: React.FC<InactivityLockProps> = ({
               </button>
             </form>
 
-            <div className="mt-6 pt-5 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-500">
+            <div className="mt-6 pt-5 border-t border-navy-800 flex items-center justify-between text-xs text-slate-400">
               <div className="flex items-center gap-1">
                 <Clock className="h-3.5 w-3.5" />
                 <span>Idle auto-lock (5 min)</span>
@@ -266,7 +283,7 @@ export const InactivityLock: React.FC<InactivityLockProps> = ({
               <button
                 type="button"
                 onClick={handleSignOut}
-                className="text-slate-400 hover:text-red-400 transition flex items-center gap-1 font-medium"
+                className="text-slate-300 hover:text-rose-400 transition flex items-center gap-1 font-medium cursor-pointer"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 Switch User
