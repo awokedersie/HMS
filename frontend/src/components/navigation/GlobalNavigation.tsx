@@ -30,8 +30,8 @@ import {
   BarChart2, CreditCard, Settings, Bell,
   Palette, Sun, Moon, RefreshCw,
   UserCheck, Building2, Receipt, Package, Scan,
-  ChevronLeft, ChevronRight, Search, Printer,
-  Baby, GraduationCap, BookOpen, Radio
+  ChevronLeft, ChevronRight, ChevronDown, Search, Printer,
+  Baby, GraduationCap, BookOpen, Radio, Landmark
 } from 'lucide-react';
 
 export interface NavItem {
@@ -42,6 +42,7 @@ export interface NavItem {
   group: 'Daily Workbench' | 'Records & Schedule' | 'Duty & Account' | string;
   permission?: string;
   translationKey: string;
+  children?: NavItem[];
 }
 
 interface Notification {
@@ -69,6 +70,9 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [sidebarHovered, setSidebarHovered] = useState(false);
+  const [expandedMenus, setExpandedMenus] = useState<Record<string, boolean>>({
+    institutional_affairs: location.pathname.startsWith('/board')
+  });
   const [notifOpen, setNotifOpen] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -103,9 +107,12 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
   } | null>(null);
   const [dutyToggling, setDutyToggling] = useState(false);
 
-  // Close mobile drawer on route change
+  // Close mobile drawer on route change & auto-expand active submenu parent
   useEffect(() => {
     setSidebarOpen(false);
+    if (location.pathname.startsWith('/board')) {
+      setExpandedMenus(prev => (prev.institutional_affairs ? prev : { ...prev, institutional_affairs: true }));
+    }
   }, [location.pathname]);
 
   // Keyboard shortcut Ctrl+K / Cmd+K for patient quick search
@@ -275,6 +282,16 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
     { id: 'board_reports', name: 'Executive Board Reports', href: '/board/reports', icon: BarChart2, group: 'Duty & Account', translationKey: 'nav.board_reports' }
   ];
 
+  const INSTITUTIONAL_AFFAIRS_ITEM: NavItem = {
+    id: 'institutional_affairs',
+    name: 'Institutional Affairs',
+    href: '/board',
+    icon: Landmark,
+    group: 'Duty & Account',
+    translationKey: 'nav.institutional_affairs',
+    children: allBoardItems
+  };
+
   const allUserMgmtItems: NavItem[] = [
     { id: 'user_management', name: 'Staff User Directory', href: '/admin/users', icon: Users, group: 'Records & Schedule', permission: 'users:view', translationKey: 'nav.users' },
     { id: 'role_descriptions', name: 'Staff Roles & Access', href: '/admin/roles', icon: ShieldCheck, group: 'Records & Schedule', permission: 'roles:view', translationKey: 'nav.roles' }
@@ -358,7 +375,7 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
           { id: 'departments_admin', name: 'Hospital Departments', href: '/departments-admin', icon: Building2, group: 'Records & Schedule', permission: 'admin:departments', translationKey: 'nav.departments' },
           { id: 'admissions', name: 'Inpatient Admissions', href: '/admissions', icon: Bed, group: 'Records & Schedule', permission: 'admissions:view', translationKey: 'nav.admissions' },
           { id: 'beds', name: 'Ward & Bed Management', href: '/beds', icon: Bed, group: 'Records & Schedule', permission: 'beds:view', translationKey: 'nav.beds' },
-          ...allBoardItems,
+          INSTITUTIONAL_AFFAIRS_ITEM,
           { id: 'reports', name: 'Operational Analytics', href: '/reports', icon: BarChart2, group: 'Duty & Account', permission: 'reports:view', translationKey: 'nav.reports' },
           { id: 'finance_reports', name: 'Financial Reports', href: '/finance-reports', icon: BarChart2, group: 'Duty & Account', permission: 'finance_reports:view', translationKey: 'nav.finance_reports' }
         ];
@@ -372,7 +389,7 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
           { id: 'shifts', name: 'Staff Shifts & Rosters', href: '/shifts', icon: Clock, group: 'Records & Schedule', translationKey: 'nav.shifts' },
           { id: 'departments_admin', name: 'Hospital Departments', href: '/departments-admin', icon: Building2, group: 'Records & Schedule', permission: 'admin:departments', translationKey: 'nav.departments' },
           { id: 'services_admin', name: 'Clinical Services', href: '/services-admin', icon: Package, group: 'Records & Schedule', permission: 'admin:departments', translationKey: 'nav.services' },
-          ...allBoardItems,
+          INSTITUTIONAL_AFFAIRS_ITEM,
           { id: 'reports', name: 'Operational Analytics', href: '/reports', icon: BarChart2, group: 'Duty & Account', permission: 'reports:view', translationKey: 'nav.reports' },
           { id: 'finance_reports', name: 'Financial Reports', href: '/finance-reports', icon: BarChart2, group: 'Duty & Account', permission: 'finance_reports:view', translationKey: 'nav.finance_reports' }
         ];
@@ -386,7 +403,7 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
           { id: 'shifts', name: 'Staff Shifts & Rosters', href: '/shifts', icon: Clock, group: 'Records & Schedule', translationKey: 'nav.shifts' },
           { id: 'departments_admin', name: 'Hospital Departments', href: '/departments-admin', icon: Building2, group: 'Records & Schedule', permission: 'admin:departments', translationKey: 'nav.departments' },
           { id: 'services_admin', name: 'Clinical Services', href: '/services-admin', icon: Package, group: 'Records & Schedule', permission: 'admin:departments', translationKey: 'nav.services' },
-          ...allBoardItems,
+          INSTITUTIONAL_AFFAIRS_ITEM,
           { id: 'audit', name: 'Audit Trail & Security', href: '/audit', icon: Shield, group: 'Duty & Account', permission: 'audit:view', translationKey: 'nav.audit' },
           { id: 'qr_audit', name: 'Patient QR & Safety Audit', href: '/admin/qr-audit', icon: ShieldCheck, group: 'Duty & Account', translationKey: 'nav.qr_audit' },
           { id: 'reports', name: 'Operational Analytics', href: '/reports', icon: BarChart2, group: 'Duty & Account', permission: 'reports:view', translationKey: 'nav.reports' },
@@ -441,6 +458,97 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
       <nav className="p-3 space-y-1">
         {navItems.map(item => {
           const Icon = item.icon;
+          const hasChildren = !!(item.children && item.children.length > 0);
+
+          if (hasChildren && item.children) {
+            const visibleChildren = item.children.filter(child => !child.permission || can(child.permission));
+            if (visibleChildren.length === 0) return null;
+
+            const hasActiveChild = visibleChildren.some(
+              child => location.pathname === child.href || (child.href !== '/' && location.pathname.startsWith(child.href))
+            );
+            const isExpanded = !!expandedMenus[item.id];
+
+            return (
+              <div key={item.id} className="relative group">
+                <button
+                  type="button"
+                  onClick={() => setExpandedMenus(prev => ({ ...prev, [item.id]: !prev[item.id] }))}
+                  aria-expanded={isExpanded}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${
+                    hasActiveChild
+                      ? 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 shadow-xs'
+                      : 'text-slate-300 hover:text-white hover:bg-navy-800/70 border border-transparent'
+                  }`}
+                  title={isCollapsed && !isDrawer ? item.name : undefined}
+                >
+                  <Icon className={`w-4 h-4 shrink-0 transition-transform ${hasActiveChild ? 'text-cyan-400 scale-110' : 'group-hover:text-cyan-400 group-hover:scale-105'}`} />
+                  {(!isCollapsed || isDrawer) && (
+                    <>
+                      <span className="truncate flex-1 text-left">{item.name}</span>
+                      <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-navy-900/90 text-slate-400 border border-navy-700/70">
+                        {visibleChildren.length}
+                      </span>
+                      <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${isExpanded ? 'rotate-180 text-cyan-400' : 'text-slate-400'}`} />
+                    </>
+                  )}
+                </button>
+
+                {/* Nested Submenus (Expanded Desktop Sidebar or Mobile Drawer) */}
+                {isExpanded && (!isCollapsed || isDrawer) && (
+                  <div className="mt-1 ml-3.5 pl-2.5 border-l border-navy-800 space-y-1">
+                    {visibleChildren.map(child => {
+                      const ChildIcon = child.icon;
+                      const isChildActive = location.pathname === child.href || (child.href !== '/' && location.pathname.startsWith(child.href));
+                      return (
+                        <Link
+                          key={child.id}
+                          to={child.href}
+                          onClick={() => isDrawer && setSidebarOpen(false)}
+                          className={`flex items-center gap-2.5 px-2.5 py-2 rounded-xl font-semibold text-[11px] transition-all cursor-pointer ${
+                            isChildActive
+                              ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 shadow-2xs'
+                              : 'text-slate-400 hover:text-white hover:bg-navy-800/70 border border-transparent'
+                          }`}
+                        >
+                          <ChildIcon className={`w-3.5 h-3.5 shrink-0 ${isChildActive ? 'text-cyan-400' : 'text-slate-400'}`} />
+                          <span className="truncate">{child.name}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Hover Flyout Submenu when Desktop Sidebar is Collapsed */}
+                {isCollapsed && !isDrawer && (
+                  <div className="hidden group-hover:flex flex-col absolute left-full top-0 ml-2 w-60 p-2 bg-navy-900 text-white rounded-2xl shadow-2xl border border-navy-700 z-50 space-y-1">
+                    <div className="px-2.5 py-1.5 text-[11px] font-extrabold text-cyan-300 border-b border-navy-800 mb-0.5">
+                      {item.name}
+                    </div>
+                    {visibleChildren.map(child => {
+                      const ChildIcon = child.icon;
+                      const isChildActive = location.pathname === child.href || (child.href !== '/' && location.pathname.startsWith(child.href));
+                      return (
+                        <Link
+                          key={child.id}
+                          to={child.href}
+                          className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                            isChildActive
+                              ? 'bg-cyan-500/20 text-cyan-300'
+                              : 'text-slate-300 hover:text-white hover:bg-navy-800'
+                          }`}
+                        >
+                          <ChildIcon className="w-3.5 h-3.5 shrink-0 text-cyan-400" />
+                          <span className="truncate">{child.name}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          }
+
           const isActive = location.pathname === item.href || (item.href !== '/' && location.pathname.startsWith(item.href));
           const badgeCount = getWorkloadBadge(item.id, item.href);
 
