@@ -392,26 +392,26 @@ const DashboardPage: React.FC = () => {
         />
       </Suspense>
 
-      {/* ── 4. Operational Row: Emergency Alerts, Smart Queue & Activities */}
+      {/* ── 4. Operational Row: Emergency Alerts & Recent Activities ───── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        <div className="lg:col-span-4 flex flex-col">
+        <div className="lg:col-span-5 flex flex-col">
           <EmergencyAlertCard
             alerts={emergencyAlerts}
             loading={loading}
             canViewPatientDetails={canSeeAdminSummary}
           />
         </div>
-        <div className="lg:col-span-5 flex flex-col">
-          <SmartPatientQueue
-            queue={queueRows}
-            loading={loading || queueLoading}
-            onRefresh={fetchQueueOnly}
-          />
-        </div>
-        <div className="lg:col-span-3 flex flex-col">
+        <div className="lg:col-span-7 flex flex-col">
           <RecentActivities activities={activities} loading={loading} />
         </div>
       </div>
+
+      {/* ── 5. Smart Patient Queue (Full-Width Operational Table) ──────── */}
+      <SmartPatientQueue
+        queue={queueRows}
+        loading={loading || queueLoading}
+        onRefresh={fetchQueueOnly}
+      />
 
       {/* ── 5. Morbidity & Clinical Breakdown (Real Diagnoses Data) ────── */}
       {diseaseData.length > 0 && (

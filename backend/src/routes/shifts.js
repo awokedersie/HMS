@@ -179,6 +179,76 @@ router.get('/on-duty', authenticate, async (req, res) => {
 });
 
 // ══════════════════════════════════════════════════════════════
+// 2.1 GET / POST CURRENT USER'S DUTY STATUS & CLOCK TOGGLE
+// ══════════════════════════════════════════════════════════════
+router.get('/my-duty-status', authenticate, async (req, res) => {
+  try {
+    const shiftRes = await pool.query(
+      `SELECT ds.id, ds.shift_type, ds.start_time, ds.end_time, ds.is_on_duty,
+              dep.name AS department
+       FROM doctor_shifts ds
+       LEFT JOIN doctors d ON d.id = ds.doctor_id
+       LEFT JOIN departments dep ON dep.id = ds.department_id
+       WHERE (ds.user_id = $1 OR d.user_id = $1)
+         AND ds.shift_date = CURRENT_DATE
+       ORDER BY ds.updated_at DESC
+       LIMIT 1`,
+      [req.user.id]
+    );
+    const row = shiftRes.rows[0];
+    res.json({
+      success: true,
+      data: {
+        isOnDuty: Boolean(row?.is_on_duty),
+        hasScheduledShift: Boolean(row),
+        shiftId: row?.id || null,
+        shiftType: row?.shift_type || 'morning',
+        shiftLabel: row?.shift_type ? (SHIFT_PRESETS[row.shift_type]?.label || row.shift_type) : 'No Shift Assigned',
+        startTime: row?.start_time || null,
+        endTime: row?.end_time || null,
+        department: row?.department || null,
+      },
+    });
+  } catch (error) {
+    console.error('Error fetching my-duty-status:', error);
+    res.status(500).json({ success: false, message: 'Server error fetching duty status' });
+  }
+});
+
+router.post('/toggle-clock', authenticate, authorize('super_admin', 'admin', 'hospital_manager', 'doctor', 'nurse', 'lab_technician', 'pharmacist', 'cashier'), async (req, res) => {
+  try {
+    const { action } = req.body;
+    const nextDuty = action === 'clock_in';
+    const shiftRes = await pool.query(
+      `SELECT ds.id, ds.doctor_id
+       FROM doctor_shifts ds
+       LEFT JOIN doctors d ON d.id = ds.doctor_id
+       WHERE (ds.user_id = $1 OR d.user_id = $1)
+         AND ds.shift_date = CURRENT_DATE
+       ORDER BY ds.updated_at DESC
+       LIMIT 1`,
+      [req.user.id]
+    );
+    if (shiftRes.rows.length > 0) {
+      await pool.query(
+        `UPDATE doctor_shifts SET is_on_duty = $1, updated_at = NOW() WHERE id = $2`,
+        [nextDuty, shiftRes.rows[0].id]
+      );
+      if (shiftRes.rows[0].doctor_id) {
+        await pool.query(`UPDATE doctors SET is_available = $1 WHERE id = $2`, [nextDuty, shiftRes.rows[0].doctor_id]);
+      }
+    } else {
+      await pool.query(`UPDATE doctors SET is_available = $1 WHERE user_id = $2`, [nextDuty, req.user.id]);
+      await pool.query(`UPDATE nurses SET is_available = $1 WHERE user_id = $2`, [nextDuty, req.user.id]);
+    }
+    res.json({ success: true, data: { isOnDuty: nextDuty } });
+  } catch (error) {
+    console.error('Error toggling duty clock:', error);
+    res.status(500).json({ success: false, message: 'Server error toggling duty clock' });
+  }
+});
+
+// ══════════════════════════════════════════════════════════════
 // 3. POST CREATE / SCHEDULE DOCTOR SHIFT
 // ══════════════════════════════════════════════════════════════
 router.post('/', authenticate, authorize('super_admin', 'admin', 'hospital_manager'), async (req, res) => {

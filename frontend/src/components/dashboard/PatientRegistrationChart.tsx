@@ -119,6 +119,7 @@ export const PatientRegistrationChart: React.FC<PatientRegistrationChartProps> =
                 stroke="#0D9488"
                 strokeWidth={2.5}
                 fill="url(#regTrendFill)"
+                isAnimationActive={false}
                 activeDot={{ r: 5, fill: '#2563EB', stroke: '#FFFFFF', strokeWidth: 2 }}
               />
             </AreaChart>

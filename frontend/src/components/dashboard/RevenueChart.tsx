@@ -49,8 +49,8 @@ export const RevenueChart: React.FC<RevenueChartProps> = ({
 
   return (
     <ChartCard
-      title="Revenue Overview (ETB)"
-      subtitle="Verified collections across services"
+      title="Revenue Overview"
+      subtitle="Verified collections (ETB)"
       actions={
         <div className="flex items-center gap-1 bg-[#F4F7FA] dark:bg-slate-800 p-1 rounded-xl border border-[#E2E8F0] dark:border-slate-700">
           {PERIOD_OPTIONS.map((opt) => (
@@ -112,7 +112,7 @@ export const RevenueChart: React.FC<RevenueChartProps> = ({
                 }}
                 formatter={(v: any) => [`ETB ${Number(v).toLocaleString()}`, 'Revenue']}
               />
-              <Bar dataKey="revenue" fill="#2563EB" radius={[6, 6, 0, 0]} maxBarSize={36} />
+              <Bar dataKey="revenue" fill="#2563EB" radius={[6, 6, 0, 0]} maxBarSize={36} isAnimationActive={false} />
             </BarChart>
           </ResponsiveContainer>
         )}

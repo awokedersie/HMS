@@ -216,7 +216,7 @@ const DoctorDashboardPage: React.FC = () => {
             actions={
               <button
                 onClick={() => navigate('/appointments')}
-                className="text-xs font-bold text-cyan-600 dark:text-cyan-400 hover:underline flex items-center gap-1 cursor-pointer"
+                className="text-xs font-bold text-[#0D9488] hover:underline flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <span>View Full Schedule</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -273,7 +273,7 @@ const DoctorDashboardPage: React.FC = () => {
             actions={
               <button
                 onClick={() => navigate('/vitals')}
-                className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline flex items-center gap-1 cursor-pointer"
+                className="text-xs font-bold text-[#0D9488] hover:underline flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <span>Vitals Log</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -327,7 +327,7 @@ const DoctorDashboardPage: React.FC = () => {
           actions={
             <button
               onClick={() => navigate('/prescriptions')}
-              className="text-xs font-bold text-purple-600 dark:text-purple-400 hover:underline flex items-center gap-1 cursor-pointer"
+              className="text-xs font-bold text-[#2563EB] hover:underline flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <span>Pharmacy Orders</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -370,7 +370,7 @@ const DoctorDashboardPage: React.FC = () => {
           actions={
             <button
               onClick={() => navigate('/lab-tests')}
-              className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline flex items-center gap-1 cursor-pointer"
+              className="text-xs font-bold text-[#0D9488] hover:underline flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <span>All Lab Orders</span>
               <ArrowRight className="w-3.5 h-3.5" />

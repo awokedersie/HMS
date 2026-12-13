@@ -204,16 +204,17 @@ export const SmartPatientQueue: React.FC<SmartPatientQueueProps> = ({
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-[#F4F7FA] dark:bg-navy-950/60 border-b border-[#E2E8F0] dark:border-navy-800 text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
-                <th className="px-3.5 py-2.5">Queue #</th>
-                <th className="px-3.5 py-2.5">Patient</th>
-                <th className="px-3.5 py-2.5 hidden sm:table-cell">Department</th>
-                <th className="px-3.5 py-2.5">Priority</th>
-                <th className="px-3.5 py-2.5 hidden md:table-cell">Wait</th>
-                <th className="px-3.5 py-2.5 text-right">Status</th>
+                <th className="px-4 py-2.5">Queue #</th>
+                <th className="px-4 py-2.5">Patient</th>
+                <th className="px-4 py-2.5 hidden sm:table-cell">Department</th>
+                <th className="px-4 py-2.5 hidden lg:table-cell">Assigned Doctor</th>
+                <th className="px-4 py-2.5">Priority</th>
+                <th className="px-4 py-2.5 hidden md:table-cell">Wait Time</th>
+                <th className="px-4 py-2.5 text-right">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E2E8F0] dark:divide-navy-800">
-              {filteredQueue.slice(0, 6).map((row) => {
+              {filteredQueue.slice(0, 8).map((row) => {
                 const badge = getPriorityBadge(row.priority);
                 return (
                   <tr
@@ -221,33 +222,36 @@ export const SmartPatientQueue: React.FC<SmartPatientQueueProps> = ({
                     onClick={() => setSelectedRow(row)}
                     className="hover:bg-[#EAF2F8]/60 dark:hover:bg-navy-800/50 transition-colors cursor-pointer"
                   >
-                    <td className="px-3.5 py-2.5 font-mono font-bold text-[#123B5D] dark:text-cyan-300 whitespace-nowrap">
+                    <td className="px-4 py-3 font-mono font-bold text-[#123B5D] dark:text-cyan-300 whitespace-nowrap">
                       {row.queue_token || `#${row.token_number || row.id}`}
                     </td>
-                    <td className="px-3.5 py-2.5">
-                      <div className="font-semibold text-[#1E293B] dark:text-white truncate max-w-[130px]">
+                    <td className="px-4 py-3">
+                      <div className="font-semibold text-[#1E293B] dark:text-white truncate max-w-[180px]">
                         {row.patient_name || `Patient #${row.patient_id ?? '—'}`}
                       </div>
                       <div className="text-[10px] font-mono text-[#64748B]">
                         {row.patient_id ? `MRN-${row.patient_id}` : 'Walk-in'}
                       </div>
                     </td>
-                    <td className="px-3.5 py-2.5 text-[#64748B] dark:text-slate-300 hidden sm:table-cell truncate max-w-[120px]">
+                    <td className="px-4 py-3 text-[#64748B] dark:text-slate-300 hidden sm:table-cell truncate max-w-[160px]">
                       {row.department_name || 'OPD'}
                     </td>
-                    <td className="px-3.5 py-2.5">
+                    <td className="px-4 py-3 text-[#1E293B] dark:text-slate-300 hidden lg:table-cell truncate max-w-[160px]">
+                      {row.doctor_name || 'OPD Pool'}
+                    </td>
+                    <td className="px-4 py-3">
                       <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${badge.cls}`}>
                         {badge.label}
                       </span>
                     </td>
-                    <td className="px-3.5 py-2.5 text-[#64748B] font-mono hidden md:table-cell whitespace-nowrap">
+                    <td className="px-4 py-3 text-[#64748B] font-mono hidden md:table-cell whitespace-nowrap">
                       <span className="inline-flex items-center gap-1">
                         <Clock className="w-3 h-3" />
                         {getWaitMinutes(row)}
                       </span>
                     </td>
-                    <td className="px-3.5 py-2.5 text-right">
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-[#F4F7FA] dark:bg-navy-800 text-[#123B5D] dark:text-slate-200 border border-[#E2E8F0] dark:border-navy-700 capitalize">
+                    <td className="px-4 py-3 text-right">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[10px] font-semibold bg-[#F4F7FA] dark:bg-navy-800 text-[#123B5D] dark:text-slate-200 border border-[#E2E8F0] dark:border-navy-700 capitalize">
                         {(row.status || 'waiting').replace(/_/g, ' ')}
                       </span>
                     </td>

@@ -178,15 +178,17 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
   const fetchWorkloadMetrics = async () => {
     if (!user || user.role === 'patient') return;
     try {
-      const res = await api.get('/dashboard');
+      const res = await api.get('/opd/dashboard-metrics');
       const d = res.data?.data || {};
+      const kpis = d.kpis || {};
+      const ws = d.workstationQueues || {};
       setWorkloadCounts({
-        triage: Number(d.waitingPatients || d.triageQueue || 0),
-        doctorQueue: Number(d.waitingForDoctor || 0),
-        labPending: Number(d.pendingLabTests || 0),
-        pharmacyPending: Number(d.pendingPrescriptions || 0),
-        cashierPending: Number(d.unpaidInvoices || 0),
-        activeAdmissions: Number(d.occupiedBeds || 0)
+        triage: Number(kpis.inTriage || 0),
+        doctorQueue: Number(kpis.waitingForDoctors || 0),
+        labPending: Number(ws.laboratory || 0),
+        pharmacyPending: Number(ws.pharmacy || 0),
+        cashierPending: Number(ws.cashier || 0),
+        activeAdmissions: Number(ws.admissions || 0)
       });
     } catch {
       // dashboard offline fallback
@@ -692,8 +694,8 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
       <aside
         onMouseEnter={() => sidebarCollapsed && setSidebarHovered(true)}
         onMouseLeave={() => sidebarCollapsed && setSidebarHovered(false)}
-        className={`hidden lg:flex flex-col fixed inset-y-0 left-0 z-40 bg-[#123B5D] text-white border-r border-[#173E5B] shadow-md transition-all duration-300 select-none ${
-          isCollapsed ? 'w-18' : 'w-64'
+        className={`hidden lg:flex flex-col fixed inset-y-0 left-0 z-50 bg-[#123B5D] text-white border-r border-[#173E5B] shadow-lg transition-all duration-300 select-none ${
+          isCollapsed ? 'w-20' : 'w-64'
         }`}
       >
         {/* Brand Header */}
@@ -759,10 +761,12 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
         </div>
       </aside>
 
-      {/* ── CLEAN WHITE TOP NAVBAR (#FFFFFF) ───────────────────────── */}
-      <header className={`sticky top-0 z-[80] h-14 sm:h-16 px-3 sm:px-6 bg-white dark:bg-navy-950 border-b border-[#E2E8F0] dark:border-navy-800 shadow-[0_1px_2px_rgba(18,59,93,0.04)] transition-all duration-300 ${
-        isCollapsed ? 'lg:pl-22' : 'lg:pl-70'
+      {/* ── MAIN WORKSPACE WRAPPER (Navbar + Page Content) ──────────── */}
+      <div className={`flex-1 flex flex-col transition-all duration-300 min-w-0 ${
+        isCollapsed ? 'lg:pl-20' : 'lg:pl-64'
       }`}>
+      {/* ── CLEAN WHITE TOP NAVBAR (#FFFFFF) ───────────────────────── */}
+      <header className="sticky top-0 z-40 h-14 sm:h-16 px-3 sm:px-6 bg-white dark:bg-navy-950 border-b border-[#E2E8F0] dark:border-navy-800 shadow-sm transition-all duration-300">
         <div className="h-full flex items-center justify-between gap-2 sm:gap-3">
           {/* Left: Sidebar Toggle, Breadcrumb & Global Search */}
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
@@ -1209,11 +1213,10 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
         </div>
       )}
 
-      {/* ── MAIN CONTENT WORKSPACE WRAPPER ─────────────────────────── */}
-      <div className={`transition-all duration-300 min-w-0 ${
-        isCollapsed ? 'lg:pl-18' : 'lg:pl-64'
-      }`}>
+      {/* ── MAIN CONTENT ───────────────────────────────────────────── */}
+      <div className="flex-1 min-w-0">
         {children}
+      </div>
       </div>
 
       {/* ── Universal Modals ────────────────────────────────────────── */}

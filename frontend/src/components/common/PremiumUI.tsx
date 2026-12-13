@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useLanguage } from '../../contexts/LanguageContext';
 import {
   TrendingUp,
   TrendingDown,
@@ -58,6 +59,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   actions,
   showLiveClock = false,
 }) => {
+  const { language } = useLanguage();
   const [now, setNow] = React.useState<Date>(() => new Date());
 
   React.useEffect(() => {
@@ -81,13 +83,13 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
             <h1 className="text-lg sm:text-2xl font-bold text-[#1E293B] dark:text-white tracking-tight leading-tight break-words">
               {title}
             </h1>
-            {amharicTitle && (
+            {amharicTitle && language === 'am' && (
               <span className="text-xs sm:text-sm font-amharic font-semibold text-[#0D9488] dark:text-cyan-400 bg-[#0D9488]/10 px-2.5 py-0.5 rounded-lg border border-[#0D9488]/20 break-words">
                 {amharicTitle}
               </span>
             )}
             {badge && (
-              <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#123B5D] dark:bg-cyan-500/15 text-white dark:text-cyan-300 border border-[#123B5D] dark:border-cyan-500/30 shadow-2xs shrink-0">
+              <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#123B5D] dark:bg-cyan-500/15 text-white dark:text-cyan-300 border border-[#123B5D] dark:border-cyan-500/30 shadow-sm shrink-0">
                 {badge}
               </span>
             )}
@@ -286,33 +288,34 @@ export const StatisticCard: React.FC<StatisticCardProps> = ({
   onClick,
   className = '',
 }) => {
+  const { language } = useLanguage();
   const styles = variantStyles[variant];
 
   return (
     <div
       onClick={onClick}
-      className={`relative flex flex-col justify-between overflow-hidden rounded-2xl bg-white dark:bg-navy-900 p-4 sm:p-5 border border-[#E2E8F0] ${styles.borderColor} shadow-[0_1px_3px_rgba(18,59,93,0.05)] min-h-[128px] sm:min-h-[140px] transition-all duration-200 ${styles.glowHover} ${
+      className={`relative flex flex-col justify-between overflow-hidden rounded-2xl bg-white dark:bg-navy-900 p-4 sm:p-5 border border-[#E2E8F0] ${styles.borderColor} shadow-sm min-h-[128px] sm:min-h-[138px] transition-all duration-200 ${styles.glowHover} ${
         onClick ? 'cursor-pointer active:scale-[0.99] hover:-translate-y-0.5' : ''
       } ${className}`}
     >
       <div>
-        <div className="flex items-start justify-between gap-2 mb-1.5 sm:mb-2">
+        <div className="flex items-start justify-between gap-2 mb-2">
           <div className="min-w-0 flex-1">
             <span className="text-xs font-semibold text-[#64748B] dark:text-slate-300 leading-snug line-clamp-2 block break-words" title={title}>
               {title}
             </span>
-            {amharicTitle && (
+            {amharicTitle && language === 'am' && (
               <span className="text-[10px] sm:text-[11px] font-amharic text-[#94A3B8] dark:text-slate-400 leading-tight block mt-0.5 break-words" title={amharicTitle}>
                 {amharicTitle}
               </span>
             )}
           </div>
-          <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl border flex items-center justify-center shrink-0 ${styles.iconBg} ${styles.iconColor}`}>
-            <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
+          <div className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${styles.iconBg} ${styles.iconColor}`}>
+            <Icon className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="text-xl sm:text-2xl font-bold text-[#1E293B] dark:text-white font-mono tracking-tight leading-none mt-1.5 break-words">
+        <div className="text-2xl sm:text-3xl font-extrabold text-[#123B5D] dark:text-white font-mono tracking-tight leading-none mt-1 break-words">
           {value}
         </div>
       </div>

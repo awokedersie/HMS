@@ -87,6 +87,7 @@ export const AppointmentStatisticsChart: React.FC<AppointmentStatisticsChartProp
                     outerRadius={80}
                     paddingAngle={3}
                     dataKey="value"
+                    isAnimationActive={false}
                   >
                     {normalizedSlices.map((entry) => (
                       <Cell
