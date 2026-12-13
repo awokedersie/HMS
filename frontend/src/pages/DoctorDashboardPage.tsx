@@ -15,6 +15,7 @@ import {
   EmptyState,
   ErrorBanner
 } from '../components/common/PremiumUI';
+import HospitalFooter from '../components/dashboard/HospitalFooter';
 
 interface DoctorDashboardData {
   stats: {
@@ -135,12 +136,13 @@ const DoctorDashboardPage: React.FC = () => {
         subtitle="Patient consultations, incoming lab results, electronic prescriptions, and appointment schedule"
         badge="Attending Physician"
         icon={Stethoscope}
+        showLiveClock={true}
         actions={
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => navigate('/consultation')}
-              className="h-9 px-3.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold shadow-xs transition active:scale-95 flex items-center gap-1.5 cursor-pointer"
+              className="btn-enterprise-primary"
             >
               <Stethoscope className="w-4 h-4" />
               <span>Consultation Desk</span>
@@ -148,16 +150,16 @@ const DoctorDashboardPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowScannerModal(true)}
-              className="h-9 px-3.5 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-600 dark:text-cyan-300 border border-cyan-500/25 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+              className="btn-enterprise-secondary"
             >
-              <QrCode className="w-4 h-4" />
+              <QrCode className="w-4 h-4 text-[#0D9488]" />
               <span>Scan Patient</span>
             </button>
             <button
               type="button"
               onClick={fetchDoctorDashboard}
               disabled={loading}
-              className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 flex items-center justify-center gap-1.5 transition cursor-pointer"
+              className="btn-enterprise-secondary"
               title="Refresh dashboard"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -412,6 +414,8 @@ const DoctorDashboardPage: React.FC = () => {
           continueLabel="Open Clinical Consultation"
         />
       )}
+
+      <HospitalFooter />
     </div>
   );
 };

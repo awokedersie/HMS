@@ -50,29 +50,29 @@ export class ErrorBoundary extends Component<Props, State> {
       }
 
       return (
-        <div className="min-h-screen bg-[#070e1e] text-white flex items-center justify-center p-6">
+        <div className="min-h-screen bg-[#F4F7FA] dark:bg-[#070e1e] text-[#1E293B] dark:text-white flex items-center justify-center p-6">
           <div
             role="alert"
-            className="max-w-lg w-full bg-[#0a1329] rounded-2xl shadow-2xl border border-rose-500/30 p-8 text-center space-y-6 animate-fade-in"
+            className="max-w-lg w-full bg-white dark:bg-[#0a1329] rounded-2xl shadow-xl border border-[#E2E8F0] dark:border-rose-500/30 p-8 text-center space-y-6 animate-fade-in"
           >
-            <div className="w-16 h-16 bg-rose-500/15 border border-rose-500/30 text-rose-400 rounded-2xl flex items-center justify-center mx-auto shadow-sm">
+            <div className="w-16 h-16 bg-red-50 dark:bg-rose-500/15 border border-red-200 dark:border-rose-500/30 text-[#DC2626] dark:text-rose-400 rounded-2xl flex items-center justify-center mx-auto shadow-xs">
               <AlertTriangle className="w-8 h-8" />
             </div>
 
             <div className="space-y-2">
-              <h2 className="text-2xl font-bold text-white">Something went wrong</h2>
-              <p className="text-slate-300 text-sm">
+              <h2 className="text-2xl font-bold text-[#123B5D] dark:text-white">Something went wrong</h2>
+              <p className="text-[#64748B] dark:text-slate-300 text-sm">
                 An unexpected UI exception occurred in the Hospital Management application.
               </p>
             </div>
 
             {this.state.error && (
-              <div className="p-4 bg-[#070e1e] border border-navy-700/80 rounded-xl text-left overflow-auto max-h-40">
-                <p className="text-xs font-mono text-rose-400 font-semibold mb-1">
+              <div className="p-4 bg-[#F4F7FA] dark:bg-[#070e1e] border border-[#E2E8F0] dark:border-navy-700/80 rounded-xl text-left overflow-auto max-h-40">
+                <p className="text-xs font-mono text-[#DC2626] dark:text-rose-400 font-semibold mb-1">
                   {this.state.error.name}: {this.state.error.message}
                 </p>
                 {this.state.errorInfo?.componentStack && (
-                  <pre className="text-[10px] font-mono text-slate-400 whitespace-pre-wrap">
+                  <pre className="text-[10px] font-mono text-[#64748B] dark:text-slate-400 whitespace-pre-wrap">
                     {this.state.errorInfo.componentStack.slice(0, 300)}...
                   </pre>
                 )}
@@ -83,16 +83,16 @@ export class ErrorBoundary extends Component<Props, State> {
               <button
                 type="button"
                 onClick={this.handleReload}
-                className="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white rounded-xl text-sm font-bold transition shadow-md cursor-pointer"
+                className="btn-enterprise-primary"
               >
                 <RefreshCw className="w-4 h-4" /> Reload Page
               </button>
               <button
                 type="button"
                 onClick={this.handleGoHome}
-                className="inline-flex items-center gap-2 px-5 py-2.5 bg-navy-800 hover:bg-navy-700 border border-navy-700 text-slate-200 rounded-xl text-sm font-semibold transition cursor-pointer"
+                className="btn-enterprise-secondary"
               >
-                <Home className="w-4 h-4 text-cyan-400" /> Go to Dashboard
+                <Home className="w-4 h-4 text-[#0D9488]" /> Go to Dashboard
               </button>
             </div>
           </div>
