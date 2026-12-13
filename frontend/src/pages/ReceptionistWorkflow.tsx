@@ -200,6 +200,8 @@ const ReceptionistWorkflow: React.FC = () => {
     waiver_reason: 'CBHI Membership Booklet Verified'
   });
   const [regFormErrors, setRegFormErrors] = useState<Record<string, string>>({});
+  const [regApiError, setRegApiError] = useState('');
+  const [regSuccessNotice, setRegSuccessNotice] = useState('');
 
   useEffect(() => {
     fetchEncounters();
@@ -320,10 +322,13 @@ const ReceptionistWorkflow: React.FC = () => {
 
   const handleRegisterPatient = async (e: React.FormEvent) => {
     e.preventDefault();
+    setRegApiError('');
 
     // Validate form
     if (!validateRegForm()) {
-      showToast('error', 'Please fix the validation errors before submitting');
+      const msg = 'Please fix the validation errors before submitting';
+      setRegApiError(msg);
+      showToast('error', msg);
       return;
     }
 
@@ -355,6 +360,8 @@ const ReceptionistWorkflow: React.FC = () => {
         successMsg += ' 50 ETB Card Invoice created for Cashier clearance.';
       }
 
+      setRegSuccessNotice(successMsg);
+      setTimeout(() => setRegSuccessNotice(''), 6000);
       showToast('success', successMsg);
       setSelectedPatient(patient);
       fetchPatientInvoice(patient.id);
@@ -371,7 +378,13 @@ const ReceptionistWorkflow: React.FC = () => {
       // Also add newly registered patient to the search list
       setPatients(prev => [patient, ...prev.filter(p => p.id !== patient.id)]);
     } catch (err: any) {
-      showToast('error', err.response?.data?.message || err.message || 'Registration failed');
+      const msg =
+        err.response?.data?.message ||
+        err.response?.data?.errors?.[0]?.message ||
+        err.message ||
+        'Registration failed';
+      setRegApiError(msg);
+      showToast('error', msg);
     } finally { setLoading(false); }
   };
 
@@ -440,6 +453,7 @@ const ReceptionistWorkflow: React.FC = () => {
                 setShowRegForm(true);
                 setActiveTab('search');
                 setRegFormErrors({});
+                setRegApiError('');
               }}
               className="h-9 px-3.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold shadow-sm transition active:scale-95 flex items-center gap-1.5 cursor-pointer"
             >
@@ -449,6 +463,17 @@ const ReceptionistWorkflow: React.FC = () => {
           </div>
         }
       />
+
+      {/* Inline Registration Success Banner */}
+      {regSuccessNotice && (
+        <div role="status" className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-emerald-950/60 border border-emerald-500/40 text-emerald-200 text-xs font-semibold">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+            <span>{regSuccessNotice}</span>
+          </div>
+          <button type="button" onClick={() => setRegSuccessNotice('')} className="text-emerald-300 hover:text-white">×</button>
+        </div>
+      )}
 
       {/* Segmented Control Tabs */}
       <WorkflowTabs
@@ -860,22 +885,29 @@ const ReceptionistWorkflow: React.FC = () => {
               <button onClick={() => {
                 setShowRegForm(false);
                 setRegFormErrors({});
+                setRegApiError('');
               }} className="text-muted-foreground hover:text-foreground text-2xl">×</button>
             </div>
+            {regApiError && (
+              <div role="alert" className="mb-3 p-3 bg-rose-950/60 border border-rose-500/40 text-rose-200 rounded-xl flex items-start gap-2 text-xs font-semibold">
+                <AlertCircle className="h-4 w-4 text-rose-400 shrink-0 mt-0.5" />
+                <span>{regApiError}</span>
+              </div>
+            )}
             {Object.keys(regFormErrors).length > 0 && (
-              <div className="p-3 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-xl">
+              <div role="alert" className="mb-3 p-3 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-xl">
                 <div className="flex items-center gap-2 mb-2">
                   <AlertCircle className="h-4 w-4 text-red-600 dark:text-red-400" />
                   <p className="text-xs font-bold text-red-800 dark:text-red-300">Please fix the following errors:</p>
                 </div>
                 <ul className="text-[10px] text-red-700 dark:text-red-400 space-y-1">
-                  {Object.values(regFormErrors).map((error, idx) => (
+                  {Object.values(regFormErrors).filter(Boolean).map((error, idx) => (
                     <li key={idx}>• {error}</li>
                   ))}
                 </ul>
               </div>
             )}
-            <form onSubmit={handleRegisterPatient} className="space-y-4">
+            <form noValidate onSubmit={handleRegisterPatient} className="space-y-4">
               {/* 3 Patient Intake Pathways */}
               <div className="space-y-2">
                 <label className="block text-xs font-bold uppercase tracking-wider text-foreground">

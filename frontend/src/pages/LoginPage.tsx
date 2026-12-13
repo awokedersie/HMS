@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth, User as AuthUser } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { getDashboardRouteForRole } from '../utils/roleRoutes';
@@ -7,16 +7,19 @@ import api from '../services/api';
 import {
   Stethoscope, Eye, EyeOff, AlertCircle, Shield, Building2, User,
   HeartPulse, Receipt, DollarSign, FlaskConical, Pill, Zap, ArrowRight,
-  KeyRound, Lock
+  KeyRound, Lock, CheckCircle2
 } from 'lucide-react';
 
 const LoginPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const navState = (location.state as { registrationSuccess?: string; registeredEmail?: string } | null) || null;
   const { login, logout, setUser } = useAuth();
   const { t, language } = useLanguage();
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(navState?.registeredEmail || '');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [registrationNotice, setRegistrationNotice] = useState(navState?.registrationSuccess || '');
   const [loading, setLoading] = useState(false);
   const [loadingRole, setLoadingRole] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
@@ -34,6 +37,7 @@ const LoginPage: React.FC = () => {
 
   const performLogin = async (loginEmail: string, loginPass: string) => {
     setError('');
+    setRegistrationNotice('');
     setLoading(true);
     try {
       const user = await login(loginEmail, loginPass);
@@ -216,6 +220,13 @@ const LoginPage: React.FC = () => {
                 </p>
               </div>
             </div>
+
+            {registrationNotice && (
+              <div className="flex items-start gap-2.5 p-3.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-700/60 rounded-2xl mb-5" role="status">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0 mt-0.5" />
+                <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">{registrationNotice}</p>
+              </div>
+            )}
 
             {error && (
               <div className="flex items-start gap-2.5 p-3.5 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-2xl mb-5" role="alert">

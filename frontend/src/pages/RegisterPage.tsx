@@ -2,12 +2,15 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Stethoscope, Eye, EyeOff, CheckCircle, AlertCircle } from 'lucide-react';
 import api from '../services/api';
+import { useToast } from '../contexts/ToastContext';
 
 const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
+  const { showToast } = useToast();
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
   const [form, setForm] = useState({
@@ -37,34 +40,57 @@ const RegisterPage: React.FC = () => {
 
   const handleNext = () => {
     const err = validateStep1();
-    if (err) { setError(err); return; }
+    if (err) {
+      setError(err);
+      showToast('error', err);
+      return;
+    }
+    setError('');
     setStep(2);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const err = validateStep2();
-    if (err) { setError(err); return; }
+    if (err) {
+      setError(err);
+      showToast('error', err);
+      return;
+    }
 
     setLoading(true);
     setError('');
+    setSuccessMsg('');
     try {
-      await api.post('/auth/register', {
-        firstName: form.firstName,
-        lastName: form.lastName,
-        email: form.email,
+      const cleanEmail = form.email.trim().toLowerCase();
+      const res = await api.post('/auth/register', {
+        firstName: form.firstName.trim(),
+        lastName: form.lastName.trim(),
+        email: cleanEmail,
         password: form.password,
-        phone: form.phone,
+        phone: form.phone.trim(),
         dateOfBirth: form.dateOfBirth,
         gender: form.gender,
         address: form.address || undefined,
         bloodType: form.bloodType || undefined,
       });
 
-      // Registration successful - redirect to login with message
-      navigate('/login');
+      const okMsg = res.data?.message || 'Registration successful! Your patient account is ready — please sign in.';
+      setSuccessMsg(okMsg);
+      showToast('success', okMsg);
+      navigate('/login', {
+        state: {
+          registrationSuccess: okMsg,
+          registeredEmail: cleanEmail,
+        },
+      });
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Registration failed. Please try again.');
+      const message =
+        err.response?.data?.message ||
+        err.response?.data?.errors?.[0]?.message ||
+        (err.request ? 'Server did not respond. Please check your connection and try again.' : 'Registration failed. Please try again.');
+      setError(message);
+      showToast('error', message);
     } finally {
       setLoading(false);
     }
@@ -106,8 +132,14 @@ const RegisterPage: React.FC = () => {
           </div>
 
           <div className="p-6">
+            {successMsg && (
+              <div role="status" className="flex items-start gap-2 p-3 bg-emerald-50 border border-emerald-200 rounded-xl mb-4">
+                <CheckCircle className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />
+                <p className="text-sm font-medium text-emerald-700">{successMsg}</p>
+              </div>
+            )}
             {error && (
-              <div className="flex items-start gap-2 p-3 bg-red-50 border border-red-200 rounded-xl mb-4">
+              <div role="alert" className="flex items-start gap-2 p-3 bg-red-50 border border-red-200 rounded-xl mb-4">
                 <AlertCircle className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />
                 <p className="text-sm text-red-600">{error}</p>
               </div>
@@ -174,7 +206,7 @@ const RegisterPage: React.FC = () => {
 
             {/* ── Step 2: Personal Info ── */}
             {step === 2 && (
-              <form onSubmit={handleSubmit} className="space-y-4">
+              <form noValidate onSubmit={handleSubmit} className="space-y-4">
                 <h2 className="text-lg font-bold text-gray-900">Personal Information</h2>
                 <div className="grid grid-cols-2 gap-3">
                   <div>

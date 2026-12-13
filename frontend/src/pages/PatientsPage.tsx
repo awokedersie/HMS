@@ -3,7 +3,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useRoleAccess } from '../hooks/useRoleAccess';
 import { usePatients, useCreatePatient, useUpdatePatient, useDeletePatient } from '../hooks/useApi';
 import type { Patient } from '../hooks/useApi';
-import { Plus, Search, Edit, Trash2, X, Eye, Users, QrCode } from 'lucide-react';
+import { Plus, Search, Edit, Trash2, X, Eye, Users, QrCode, AlertCircle, CheckCircle2 } from 'lucide-react';
 import api from '../services/api';
 import PatientQRCode from '../components/PatientQRCode';
 import type { PatientCardData } from '../components/PatientIDCard';
@@ -31,6 +31,8 @@ const PatientsPage: React.FC = () => {
   const [viewing, setViewing] = useState<Patient | null>(null);
   const [viewingQr, setViewingQr] = useState<PatientCardData | null>(null);
   const [showScannerModal, setShowScannerModal] = useState(false);
+  const [modalError, setModalError] = useState('');
+  const [actionSuccess, setActionSuccess] = useState('');
 
   const handlePatientScanVerified = async (result: any) => {
     setShowScannerModal(false);
@@ -97,6 +99,8 @@ const PatientsPage: React.FC = () => {
 
   const openAdd = () => {
     setEditing(null);
+    setModalError('');
+    clearAllErrors();
     setForm({ firstName:'', lastName:'', email:'', phone:'', bloodType:'', dateOfBirth:'',
       address:'', gender:'male', allergies:'', emergencyContactName:'',
       emergencyContactPhone:'', insuranceNumber:'', medicalHistory:'' });
@@ -105,6 +109,8 @@ const PatientsPage: React.FC = () => {
 
   const openEdit = (p: Patient) => {
     setEditing(p);
+    setModalError('');
+    clearAllErrors();
     setForm({
       firstName: p.first_name, lastName: p.last_name, email: p.email || '',
       phone: p.phone || '', bloodType: p.blood_type || '',
@@ -121,8 +127,11 @@ const PatientsPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setModalError('');
 
     if (!validateForm(form)) {
+      const firstErr = Object.values(errors)[0] || 'Please fix the validation errors before submitting';
+      setModalError(firstErr);
       showToast('error', 'Please fix the validation errors before submitting');
       return;
     }
@@ -130,20 +139,30 @@ const PatientsPage: React.FC = () => {
     try {
       if (editing) {
         await updatePatient.mutateAsync(form as Record<string, unknown>);
-        showToast('success', 'Patient updated successfully');
+        const okMsg = `Patient ${form.firstName} ${form.lastName} updated successfully`;
+        setActionSuccess(okMsg);
+        showToast('success', okMsg);
       } else {
         const response = await createPatient.mutateAsync(form as Record<string, unknown>);
         const patient = response.data.data.patient || response.data.data;
         setViewing(patient);
         setViewingQr(response.data.data.qr || null);
         setViewModal(true);
-        showToast('success', 'Patient registered successfully');
+        const okMsg = `Patient ${form.firstName} ${form.lastName} registered successfully`;
+        setActionSuccess(okMsg);
+        showToast('success', okMsg);
       }
+      setTimeout(() => setActionSuccess(''), 5000);
       setShowModal(false);
       clearAllErrors();
       if (location.pathname.endsWith('/new')) navigate('/patients');
     } catch (e: any) {
-      showToast('error', e.response?.data?.message || 'Failed to save patient');
+      const msg =
+        e.response?.data?.message ||
+        e.response?.data?.errors?.[0]?.message ||
+        (e.request ? 'Server did not respond. Please verify connection and try again.' : 'Failed to save patient');
+      setModalError(msg);
+      showToast('error', msg);
     }
   };
 
@@ -151,12 +170,17 @@ const PatientsPage: React.FC = () => {
     if (!window.confirm('Delete this patient? All related records will also be removed.')) return;
     try {
       await deletePatient.mutateAsync(id);
-    } catch (e: any) { alert(e.response?.data?.message || 'Failed to delete patient'); }
+      showToast('success', 'Patient record deleted');
+    } catch (e: any) {
+      showToast('error', e.response?.data?.message || 'Failed to delete patient');
+    }
   };
 
   React.useEffect(() => {
     if (location.pathname.endsWith('/new')) {
       setEditing(null);
+      setModalError('');
+      clearAllErrors();
       setForm({ firstName:'', lastName:'', email:'', phone:'', bloodType:'', dateOfBirth:'',
         address:'', gender:'male', allergies:'', emergencyContactName:'',
         emergencyContactPhone:'', insuranceNumber:'', medicalHistory:'' });
@@ -178,7 +202,7 @@ const PatientsPage: React.FC = () => {
         }
       })
       .catch(error => {
-        if (active) alert(error.response?.data?.message || 'Unable to load patient profile');
+        if (active) showToast('error', error.response?.data?.message || 'Unable to load patient profile');
       });
     return () => { active = false; };
   }, [routePatientId]);
@@ -388,7 +412,13 @@ const PatientsPage: React.FC = () => {
                 clearAllErrors();
               }} className="text-muted-foreground hover:text-foreground"><X className="w-5 h-5" /></button>
             </div>
-            <form onSubmit={handleSubmit} className="p-6 space-y-4">
+            <form noValidate onSubmit={handleSubmit} className="p-6 space-y-4">
+              {modalError && (
+                <div role="alert" className="flex items-start gap-2 p-3 bg-rose-950/60 border border-rose-500/40 text-rose-200 rounded-xl text-xs font-medium">
+                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                  <span>{modalError}</span>
+                </div>
+              )}
               {hasErrors && (
                 <div className="p-3 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-xl">
                   <p className="text-xs font-bold text-red-800 dark:text-red-300 mb-1">Please fix the following errors:</p>
@@ -500,6 +530,12 @@ const PatientsPage: React.FC = () => {
       )}
 
       {/* View Modal */}
+      {actionSuccess && (
+        <div role="status" className="fixed bottom-20 sm:bottom-6 right-6 z-40 flex items-center gap-2 px-4 py-3 bg-emerald-950/95 border border-emerald-500/40 text-emerald-200 rounded-2xl text-xs font-semibold shadow-xl">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span>{actionSuccess}</span>
+        </div>
+      )}
       {viewModal && viewing && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div className="card w-full max-w-lg max-h-[90vh] overflow-y-auto">

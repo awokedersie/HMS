@@ -6,10 +6,17 @@ import api from '../services/api';
 import {
   Users, UserPlus, Search, Trash2, X, Shield, ShieldCheck, Eye, EyeOff, Copy, Check,
   CheckCircle, XCircle, RefreshCw, Building2, Key, Edit,
-  Activity, Server, Database, Lock, AlertCircle, ChevronLeft, ChevronRight,
+  Activity, Server, Database, Lock, ChevronLeft, ChevronRight,
   Bell, Send, Smartphone
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { useToast } from '../contexts/ToastContext';
+import { ErrorBanner } from '../components/common/PremiumUI';
+
+const extractApiError = (err: any, fallback: string) =>
+  err?.response?.data?.message ||
+  err?.response?.data?.errors?.[0]?.message ||
+  (err?.request ? 'Server did not respond. Please check your connection and try again.' : fallback);
 
 interface User {
   id: number;
@@ -73,14 +80,31 @@ interface AdminPageProps {
   initialTab?: 'users' | 'add_user' | 'staff' | 'roles' | 'audit' | 'notifications' | 'system';
 }
 
+const resolveInitialTab = (t?: string): 'users' | 'audit' | 'notifications' => {
+  if (t === 'audit' || t === 'system') return 'audit';
+  if (t === 'notifications') return 'notifications';
+  return 'users';
+};
+
+const resolveInitialUserSubTab = (t?: string): 'directory' | 'add_user' | 'roles' => {
+  if (t === 'add_user' || t === 'staff') return 'add_user';
+  if (t === 'roles') return 'roles';
+  return 'directory';
+};
+
 const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
   const { user: currentUser } = useAuth();
+  const { showToast } = useToast();
   const [searchParams] = useSearchParams();
   const queryTab = searchParams.get('tab') as any;
   const queryRole = searchParams.get('role');
+  const activeRouteTab = initialTab || queryTab;
 
-  const [tab, setTab] = useState<'users' | 'add_user' | 'staff' | 'roles' | 'audit' | 'notifications' | 'system'>(
-    initialTab || (queryTab && ['users', 'add_user', 'staff', 'roles', 'audit', 'notifications', 'system'].includes(queryTab) ? (queryTab === 'staff' ? 'add_user' : queryTab) : 'users')
+  const [tab, setTab] = useState<'users' | 'audit' | 'notifications'>(
+    resolveInitialTab(activeRouteTab)
+  );
+  const [userSubTab, setUserSubTab] = useState<'directory' | 'add_user' | 'roles'>(
+    resolveInitialUserSubTab(activeRouteTab)
   );
 
   // Priority 3: Notifications Outbox State
@@ -168,15 +192,46 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
   const handleCreateFullUser = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
+    setSuccessMsg('');
+
+    const cleanFirst = fullUserForm.firstName.trim();
+    const cleanLast = fullUserForm.lastName.trim();
+    const cleanEmail = fullUserForm.email.trim().toLowerCase();
+
+    if (!cleanFirst || !cleanLast) {
+      const msg = 'First name and last name are required to register a user account.';
+      setFormError(msg);
+      showToast('error', msg);
+      return;
+    }
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      const msg = 'Please enter a valid hospital login email address.';
+      setFormError(msg);
+      showToast('error', msg);
+      return;
+    }
+    if (!fullUserForm.password || fullUserForm.password.length < 6) {
+      const msg = 'Password must be at least 6 characters long.';
+      setFormError(msg);
+      showToast('error', msg);
+      return;
+    }
+    if (!fullUserForm.role) {
+      const msg = 'Please assign a role before provisioning the account.';
+      setFormError(msg);
+      showToast('error', msg);
+      return;
+    }
+
     setSubmittingUser(true);
     try {
       const payload = {
-        email: fullUserForm.email.trim().toLowerCase(),
+        email: cleanEmail,
         password: fullUserForm.password,
         role: fullUserForm.role,
         is_active: fullUserForm.isActive,
-        firstName: fullUserForm.firstName.trim(),
-        lastName: fullUserForm.lastName.trim(),
+        firstName: cleanFirst,
+        lastName: cleanLast,
         phone: fullUserForm.phone || undefined,
         gender: fullUserForm.gender,
         address: fullUserForm.address || undefined,
@@ -190,13 +245,14 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
       };
 
       await api.post('/admin/users', payload);
-      showSuccess(`Account for ${fullUserForm.firstName} ${fullUserForm.lastName} (${formatRoleLabel(fullUserForm.role)}) created successfully!`);
-      
+      const okMessage = `Account for ${cleanFirst} ${cleanLast} (${formatRoleLabel(fullUserForm.role)}) created successfully!`;
+      showSuccess(okMessage);
+
       setCreatedUserCreds({
-        email: fullUserForm.email,
+        email: cleanEmail,
         pass: fullUserForm.password,
         role: fullUserForm.role,
-        name: `${fullUserForm.firstName} ${fullUserForm.lastName}`
+        name: `${cleanFirst} ${cleanLast}`
       });
 
       setFullUserForm({
@@ -220,7 +276,9 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
 
       fetchAll();
     } catch (err: any) {
-      setFormError(err.response?.data?.message || 'Failed to create user account. Please verify all requirements.');
+      const errMessage = extractApiError(err, 'Failed to create user account. Please verify all requirements.');
+      setFormError(errMessage);
+      showToast('error', errMessage);
     } finally {
       setSubmittingUser(false);
     }
@@ -234,8 +292,12 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
     if (queryRole) {
       setRoleFilter(queryRole);
       setTab('users');
+      setUserSubTab('directory');
     } else if (queryTab) {
-      setTab(queryTab === 'staff' ? 'add_user' : queryTab);
+      setTab(resolveInitialTab(queryTab));
+      if (['users', 'add_user', 'staff', 'roles'].includes(queryTab)) {
+        setUserSubTab(resolveInitialUserSubTab(queryTab));
+      }
     }
   }, [queryRole, queryTab]);
 
@@ -261,7 +323,7 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
       showSuccess(res.data?.message || 'Outbox queue processed successfully.');
       fetchNotificationQueue();
     } catch (e: any) {
-      alert(e.response?.data?.message || 'Failed to process outbox queue');
+      showToast('error', extractApiError(e, 'Failed to process outbox queue'));
     } finally {
       setNotifProcessing(false);
     }
@@ -279,7 +341,7 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
         showSuccess('Telegram verification code generated successfully!');
       }
     } catch (e: any) {
-      alert(e.response?.data?.message || 'Failed to generate Telegram code');
+      showToast('error', extractApiError(e, 'Failed to generate Telegram code'));
     }
   };
 
@@ -317,7 +379,8 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
 
   const showSuccess = (msg: string) => {
     setSuccessMsg(msg);
-    setTimeout(() => setSuccessMsg(''), 3500);
+    showToast('success', msg);
+    setTimeout(() => setSuccessMsg(''), 5000);
   };
 
   // ── User Management Functions ──────────────────────────────────────────────
@@ -327,7 +390,7 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
       showSuccess(`Account ${u.email} ${u.is_active ? 'deactivated' : 'activated'} successfully.`);
       fetchAll();
     } catch (e: any) {
-      alert(e.response?.data?.message || 'Failed to update user status');
+      showToast('error', extractApiError(e, 'Failed to update user status'));
     }
   };
 
@@ -338,13 +401,19 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
       showSuccess(`User account ${u.email} deleted.`);
       fetchAll();
     } catch (e: any) {
-      alert(e.response?.data?.message || 'Failed to delete user');
+      showToast('error', extractApiError(e, 'Failed to delete user'));
     }
   };
 
   const handleUserSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
+    if (!editingUser && (!userForm.email.trim().includes('@') || userForm.password.length < 6)) {
+      const msg = 'Valid email and password (min 6 characters) are required.';
+      setFormError(msg);
+      showToast('error', msg);
+      return;
+    }
     try {
       if (editingUser) {
         await api.put(`/admin/users/${editingUser.id}`, {
@@ -360,7 +429,9 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
       setShowUserModal(false);
       fetchAll();
     } catch (err: any) {
-      setFormError(err.response?.data?.message || 'Failed to save user account.');
+      const msg = extractApiError(err, 'Failed to save user account.');
+      setFormError(msg);
+      showToast('error', msg);
     }
   };
 
@@ -373,7 +444,7 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
       setNewPassword('');
       showSuccess(`Password for ${selectedUser.email} reset successfully.`);
     } catch (e: any) {
-      alert(e.response?.data?.message || 'Failed to reset password');
+      showToast('error', extractApiError(e, 'Failed to reset password'));
     }
   };
 
@@ -416,13 +487,20 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
         {/* Priority Quick Action Buttons */}
         <div className="flex flex-wrap items-center gap-2.5">
           <button
-            onClick={() => setTab('add_user')}
+            onClick={() => {
+              setTab('users');
+              setUserSubTab('add_user');
+              setFormError('');
+            }}
             className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-semibold text-xs rounded-xl shadow-xs transition-all cursor-pointer"
           >
-            <UserPlus className="w-4 h-4" /> Add User (Full Requirements)
+            <UserPlus className="w-4 h-4" /> Register New User
           </button>
           <button
-            onClick={() => setTab('roles')}
+            onClick={() => {
+              setTab('users');
+              setUserSubTab('roles');
+            }}
             className="flex items-center gap-2 px-4 py-2.5 bg-navy-800 hover:bg-navy-750 text-slate-200 border border-navy-700 font-semibold text-xs rounded-xl shadow-xs transition-all cursor-pointer"
           >
             <ShieldCheck className="w-4 h-4 text-cyan-400" /> System Roles
@@ -437,12 +515,15 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
         </div>
       </div>
 
-      {/* Success Notification Banner */}
+      {/* Success / Error Notification Banners */}
       {successMsg && (
-        <div className="flex items-center gap-2.5 p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-sm shadow-sm animate-fade-in">
-          <CheckCircle className="w-5 h-5 text-emerald-600 flex-shrink-0" />
+        <div role="status" className="flex items-center gap-2.5 p-4 bg-emerald-950/60 border border-emerald-500/40 text-emerald-200 rounded-2xl text-sm shadow-sm animate-fade-in">
+          <CheckCircle className="w-5 h-5 text-emerald-400 flex-shrink-0" />
           <span className="font-semibold">{successMsg}</span>
         </div>
+      )}
+      {formError && !(tab === 'users' && userSubTab === 'add_user') && !showUserModal && (
+        <ErrorBanner message={formError} onDismiss={() => setFormError('')} />
       )}
 
       {/* ── Priority Metrics KPI Cards ── */}
@@ -483,21 +564,19 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
         </div>
       )}
 
-      {/* ── Priority Tab Navigation Bar ── */}
+      {/* ── Merged Priority Tab Navigation Bar ── */}
       <div className="flex gap-2 border-b border-border overflow-x-auto">
         {[
-          { id: 'users', label: '1. User Management', icon: Users },
-          { id: 'roles', label: '2. Roles & Permissions', icon: ShieldCheck },
-          { id: 'audit', label: '3. Security Audit Logs', icon: Lock },
-          { id: 'notifications', label: '4. Patient Notifications Outbox', icon: Bell },
-          { id: 'system', label: '5. System Health', icon: Server },
+          { id: 'users', label: '1. Users, Roles & Provisioning', icon: Users },
+          { id: 'audit', label: '2. Security Audit & System Health', icon: Lock },
+          { id: 'notifications', label: '3. Patient Notifications Outbox', icon: Bell },
         ].map(t => (
           <button
             key={t.id}
             onClick={() => setTab(t.id as any)}
             className={`flex items-center gap-2 px-5 py-3 text-xs font-bold rounded-t-2xl transition-all whitespace-nowrap cursor-pointer ${
               tab === t.id
-                ? 'bg-blue-600 text-white shadow-md'
+                ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-md'
                 : 'text-muted-foreground hover:bg-muted'
             }`}
           >
@@ -506,9 +585,37 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
         ))}
       </div>
 
-      {/* ── TAB 1: USER DIRECTORY & MANAGEMENT ── */}
+      {/* ── TAB 1: MERGED USERS, PROVISIONING & ROLES ── */}
       {tab === 'users' && (
         <div className="space-y-4">
+          {/* Sub-Navigation Pills for Merged User Management Section */}
+          <div className="flex flex-wrap items-center gap-2 p-1.5 bg-card border border-border rounded-2xl w-full sm:w-fit">
+            {[
+              { id: 'directory', label: 'User Directory', icon: Users },
+              { id: 'add_user', label: 'Register New User', icon: UserPlus },
+              { id: 'roles', label: 'Roles & Permissions', icon: ShieldCheck },
+            ].map(sub => (
+              <button
+                key={sub.id}
+                type="button"
+                onClick={() => {
+                  setUserSubTab(sub.id as any);
+                  setFormError('');
+                }}
+                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  userSubTab === sub.id
+                    ? 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 shadow-2xs'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
+                }`}
+              >
+                <sub.icon className="w-3.5 h-3.5" />
+                <span>{sub.label}</span>
+              </button>
+            ))}
+          </div>
+
+          {userSubTab === 'directory' && (
+            <>
           <div className="flex flex-col sm:flex-row gap-3 justify-between items-center bg-card p-4 rounded-2xl border border-border shadow-sm">
             <div className="flex flex-col sm:flex-row flex-1 gap-3 w-full">
               <div className="relative flex-1">
@@ -634,11 +741,11 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
               </table>
             </div>
           </div>
-        </div>
-      )}
+            </>
+          )}
 
-      {/* ── TAB 2: ADD USER (FULL REQUIREMENTS) ── */}
-      {(tab === 'add_user' || tab === 'staff') && (
+          {/* ── MERGED SUB-TAB: REGISTER / PROVISION USER ── */}
+          {userSubTab === 'add_user' && (
         <div className="max-w-4xl mx-auto space-y-6">
           <div className="bg-white dark:bg-gray-800 rounded-3xl border border-gray-100 dark:border-gray-700 shadow-sm p-6 sm:p-8">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-5 border-b border-gray-100 dark:border-gray-700">
@@ -705,13 +812,12 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
             )}
 
             {formError && (
-              <div className="flex items-start gap-2.5 p-3.5 bg-red-50 border border-red-200 text-red-700 rounded-xl mb-6 text-xs">
-                <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
-                <span>{formError}</span>
+              <div className="mb-6">
+                <ErrorBanner title="Registration Error" message={formError} onDismiss={() => setFormError('')} />
               </div>
             )}
 
-            <form onSubmit={handleCreateFullUser} className="space-y-6">
+            <form noValidate onSubmit={handleCreateFullUser} className="space-y-6">
               {/* Section 1: Personal Identity */}
               <div className="space-y-3">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 flex items-center gap-2">
@@ -873,6 +979,17 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
                 </div>
               </div>
 
+              {/* Inline Feedback Next to Submit */}
+              {formError && (
+                <ErrorBanner title="Submission Failed" message={formError} onDismiss={() => setFormError('')} />
+              )}
+              {successMsg && (
+                <div role="status" className="flex items-center gap-2.5 p-3.5 bg-emerald-950/60 border border-emerald-500/40 text-emerald-200 rounded-xl text-xs font-semibold">
+                  <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span>{successMsg}</span>
+                </div>
+              )}
+
               {/* Submit Buttons */}
               <div className="pt-4 flex flex-col sm:flex-row items-center gap-3">
                 <button
@@ -903,11 +1020,54 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
             </form>
           </div>
         </div>
+          )}
+
+          {/* ── MERGED SUB-TAB: ROLES & PERMISSIONS ── */}
+          {userSubTab === 'roles' && (
+            <RoleDescriptionsPage embedded={true} />
+          )}
+        </div>
       )}
 
-      {/* ── TAB 4: SECURITY AUDIT LOGS ── */}
+      {/* ── TAB 2: MERGED SECURITY AUDIT & SYSTEM HEALTH ── */}
       {tab === 'audit' && (
-        <div className="space-y-4">
+        <div className="space-y-5">
+          {/* System Health Overview Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 p-5 shadow-xs">
+              <div className="flex items-center gap-3 mb-3">
+                <Database className="w-6 h-6 text-blue-600" />
+                <div>
+                  <h4 className="font-bold text-gray-900 dark:text-white text-sm">PostgreSQL Database</h4>
+                  <span className="text-xs text-emerald-600 font-bold">● Connected & Operational</span>
+                </div>
+              </div>
+              <p className="text-xs text-gray-500">Active pool connection handle verified.</p>
+            </div>
+
+            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 p-5 shadow-xs">
+              <div className="flex items-center gap-3 mb-3">
+                <Server className="w-6 h-6 text-purple-600" />
+                <div>
+                  <h4 className="font-bold text-gray-900 dark:text-white text-sm">Express API Microservices</h4>
+                  <span className="text-xs text-emerald-600 font-bold">● Online & Resilient</span>
+                </div>
+              </div>
+              <p className="text-xs text-gray-500">JWT Security & Rate limiting active.</p>
+            </div>
+
+            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 p-5 shadow-xs">
+              <div className="flex items-center gap-3 mb-3">
+                <Activity className="w-6 h-6 text-teal-600" />
+                <div>
+                  <h4 className="font-bold text-gray-900 dark:text-white text-sm">FastAPI ML Services</h4>
+                  <span className="text-xs text-emerald-600 font-bold">● Microservice Ready</span>
+                </div>
+              </div>
+              <p className="text-xs text-gray-500">FastAPI Random Forest & CNN scanner enabled.</p>
+            </div>
+          </div>
+
           <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-xs overflow-hidden">
             <div className="p-4 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between">
               <div>
@@ -1136,49 +1296,6 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
                 </tbody>
               </table>
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── TAB 7: ROLE DESCRIPTIONS & DISTRIBUTION ── */}
-      {tab === 'roles' && (
-        <RoleDescriptionsPage embedded={true} />
-      )}
-
-      {/* ── TAB 6: SYSTEM HEALTH ── */}
-      {tab === 'system' && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 p-5 shadow-xs">
-            <div className="flex items-center gap-3 mb-3">
-              <Database className="w-6 h-6 text-blue-600" />
-              <div>
-                <h4 className="font-bold text-gray-900 dark:text-white text-sm">PostgreSQL Database</h4>
-                <span className="text-xs text-emerald-600 font-bold">● Connected & Operational</span>
-              </div>
-            </div>
-            <p className="text-xs text-gray-500">Active pool connection handle verified.</p>
-          </div>
-
-          <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 p-5 shadow-xs">
-            <div className="flex items-center gap-3 mb-3">
-              <Server className="w-6 h-6 text-purple-600" />
-              <div>
-                <h4 className="font-bold text-gray-900 dark:text-white text-sm">Express API Microservices</h4>
-                <span className="text-xs text-emerald-600 font-bold">● Online & Resilient</span>
-              </div>
-            </div>
-            <p className="text-xs text-gray-500">JWT Security & Rate limiting active.</p>
-          </div>
-
-          <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 p-5 shadow-xs">
-            <div className="flex items-center gap-3 mb-3">
-              <Activity className="w-6 h-6 text-teal-600" />
-              <div>
-                <h4 className="font-bold text-gray-900 dark:text-white text-sm">FastAPI ML Services</h4>
-                <span className="text-xs text-emerald-600 font-bold">● Microservice Ready</span>
-              </div>
-            </div>
-            <p className="text-xs text-gray-500">FastAPI Random Forest & CNN scanner enabled.</p>
           </div>
         </div>
       )}

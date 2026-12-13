@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity, ArrowRight, ClipboardList, FileText, Search, UserPlus,
   Calendar, DollarSign, User, X, Clock,
-  RefreshCw, Users, Filter, QrCode
+  RefreshCw, Users, Filter, QrCode, AlertCircle
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
@@ -140,13 +140,13 @@ const ReceptionPage: React.FC = () => {
   const [invoices, setInvoices] = useState<InvoiceSummary[]>(fallbackInvoices);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
-  
+
   const [activeTab, setActiveTab] = useState<'queue' | 'patients' | 'appointments' | 'billing'>('queue');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [loading, setLoading] = useState(true);
   const [selectedPatientId, setSelectedPatientId] = useState<number | null>(null);
-  
+
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
 
@@ -154,6 +154,7 @@ const ReceptionPage: React.FC = () => {
   const [showRegModal, setShowRegModal] = useState(false);
   const [showApptModal, setShowApptModal] = useState(false);
   const [showScannerModal, setShowScannerModal] = useState(false);
+  const [regError, setRegError] = useState('');
 
   const handlePatientScanVerified = (result: any) => {
     setShowScannerModal(false);
@@ -240,6 +241,15 @@ const ReceptionPage: React.FC = () => {
   // ── Register Patient Handler ───────────────────────────────────────────────
   const handleRegisterPatient = async (e: React.FormEvent) => {
     e.preventDefault();
+    setRegError('');
+
+    if (!regForm.firstName.trim() || !regForm.lastName.trim() || !regForm.dateOfBirth) {
+      const msg = 'First name, last name, and date of birth are required to register a patient.';
+      setRegError(msg);
+      showNotice('error', msg);
+      return;
+    }
+
     setActionBusy('register');
     try {
       const generatedEmail = regForm.email.trim() || `${regForm.firstName.toLowerCase().trim()}.${regForm.lastName.toLowerCase().trim()}.${Date.now() % 1000}@hospital.et`;
@@ -271,11 +281,12 @@ const ReceptionPage: React.FC = () => {
             await api.post(`/encounters/${encId}/send-to-triage`);
             encMessage = ' Patient sent to triage!';
           }
-        } catch (_) {}
+        } catch (_) { }
       }
 
-      showNotice('success', `Patient ${regForm.firstName} ${regForm.lastName} registered successfully!${encMessage}`);
+      showNotice('success', `Patient ${regForm.firstName.trim()} ${regForm.lastName.trim()} registered successfully!${encMessage}`);
       setShowRegModal(false);
+      setRegError('');
       setRegForm({
         firstName: '', lastName: '', dateOfBirth: '', gender: 'male',
         phone: '', email: '', bloodType: 'O+', address: '', allergies: '',
@@ -285,7 +296,11 @@ const ReceptionPage: React.FC = () => {
       await fetchData();
     } catch (err: any) {
       console.error('Registration failed:', err);
-      const msg = err.response?.data?.message || err.response?.data?.errors?.[0]?.message || 'Registration failed';
+      const msg =
+        err.response?.data?.message ||
+        err.response?.data?.errors?.[0]?.message ||
+        (err.request ? 'Server did not respond. Please verify your connection.' : 'Registration failed');
+      setRegError(msg);
       showNotice('error', msg);
     } finally {
       setActionBusy(null);
@@ -498,11 +513,10 @@ const ReceptionPage: React.FC = () => {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
-              className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all ${
-                activeTab === tab.id
-                  ? 'bg-teal-600 text-white shadow-md'
-                  : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 border border-slate-200 dark:border-slate-700'
-              }`}
+              className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all ${activeTab === tab.id
+                ? 'bg-teal-600 text-white shadow-md'
+                : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 border border-slate-200 dark:border-slate-700'
+                }`}
             >
               {tab.icon}
               {tab.label}
@@ -583,11 +597,10 @@ const ReceptionPage: React.FC = () => {
                     return (
                       <div
                         key={item.id}
-                        className={`rounded-xl border p-4 transition-all ${
-                          isSelected
-                            ? 'border-teal-400 bg-teal-50/40 dark:bg-teal-950/20 shadow-sm'
-                            : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300'
-                        }`}
+                        className={`rounded-xl border p-4 transition-all ${isSelected
+                          ? 'border-teal-400 bg-teal-50/40 dark:bg-teal-950/20 shadow-sm'
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300'
+                          }`}
                       >
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                           <div className="cursor-pointer" onClick={() => setSelectedPatientId(item.patient_id)}>
@@ -885,10 +898,17 @@ const ReceptionPage: React.FC = () => {
                 </h3>
                 <p className="text-xs text-slate-500">Create new patient record & initialize intake workflow.</p>
               </div>
-              <button onClick={() => setShowRegModal(false)} className="text-slate-400 hover:text-slate-600"><X className="h-5 w-5" /></button>
+              <button onClick={() => { setShowRegModal(false); setRegError(''); }} className="text-slate-400 hover:text-slate-600"><X className="h-5 w-5" /></button>
             </div>
 
-            <form onSubmit={handleRegisterPatient} className="space-y-4 text-xs">
+            {regError && (
+              <div role="alert" className="flex items-start gap-2 p-3 bg-rose-950/60 border border-rose-500/40 text-rose-200 rounded-xl text-xs font-semibold">
+                <AlertCircle className="h-4 w-4 text-rose-400 shrink-0 mt-0.5" />
+                <span>{regError}</span>
+              </div>
+            )}
+
+            <form noValidate onSubmit={handleRegisterPatient} className="space-y-4 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">First Name *</label>
@@ -936,7 +956,7 @@ const ReceptionPage: React.FC = () => {
                     value={regForm.bloodType} onChange={e => setRegForm({ ...regForm, bloodType: e.target.value })}
                     className="w-full rounded-xl border border-slate-200 dark:border-slate-600 px-3 py-2 text-xs bg-slate-50 dark:bg-slate-900"
                   >
-                    {['A+','A-','B+','B-','AB+','AB-','O+','O-'].map(bt => <option key={bt} value={bt}>{bt}</option>)}
+                    {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map(bt => <option key={bt} value={bt}>{bt}</option>)}
                   </select>
                 </div>
               </div>
