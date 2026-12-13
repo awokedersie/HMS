@@ -407,7 +407,7 @@ const ReportsPage: React.FC = () => {
 
               <div className="flex flex-col sm:flex-row items-end sm:items-center gap-3">
                 {aiBenchmark?.summary?.executionDurationMs && (
-                  <span className="text-xs text-emerald-300 bg-emerald-950/60 border border-emerald-500/40 px-3 py-1.5 rounded-xl font-mono">
+                  <span className="text-xs text-[#16A34A] dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-500/40 px-3 py-1.5 rounded-xl font-mono">
                     ⚡ Evaluated in {aiBenchmark.summary.executionDurationMs}ms
                   </span>
                 )}

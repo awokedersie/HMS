@@ -414,8 +414,8 @@ const PatientsPage: React.FC = () => {
             </div>
             <form noValidate onSubmit={handleSubmit} className="p-6 space-y-4">
               {modalError && (
-                <div role="alert" className="flex items-start gap-2 p-3 bg-rose-950/60 border border-rose-500/40 text-rose-200 rounded-xl text-xs font-medium">
-                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                <div role="alert" className="flex items-start gap-2 p-3 bg-red-50 dark:bg-rose-950/60 border border-red-200 dark:border-rose-500/40 text-[#DC2626] dark:text-rose-200 rounded-xl text-xs font-medium">
+                  <AlertCircle className="w-4 h-4 text-[#DC2626] dark:text-rose-400 shrink-0 mt-0.5" />
                   <span>{modalError}</span>
                 </div>
               )}
@@ -531,8 +531,8 @@ const PatientsPage: React.FC = () => {
 
       {/* View Modal */}
       {actionSuccess && (
-        <div role="status" className="fixed bottom-20 sm:bottom-6 right-6 z-40 flex items-center gap-2 px-4 py-3 bg-emerald-950/95 border border-emerald-500/40 text-emerald-200 rounded-2xl text-xs font-semibold shadow-xl">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+        <div role="status" className="fixed bottom-20 sm:bottom-6 right-6 z-40 flex items-center gap-2 px-4 py-3 bg-emerald-50 dark:bg-emerald-950/95 border border-emerald-200 dark:border-emerald-500/40 text-[#16A34A] dark:text-emerald-200 rounded-2xl text-xs font-semibold shadow-xl">
+          <CheckCircle2 className="w-4 h-4 text-[#16A34A] dark:text-emerald-400 shrink-0" />
           <span>{actionSuccess}</span>
         </div>
       )}

@@ -331,7 +331,7 @@ const CashierDashboard: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowScannerModal(true)}
-              className="h-9 px-3.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-bold rounded-xl shadow-xs transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer"
+              className="btn-enterprise-primary"
             >
               <QrCode className="w-4 h-4" /> Scan Patient QR
             </button>
@@ -339,7 +339,7 @@ const CashierDashboard: React.FC = () => {
             <button
               onClick={fetchDashboardData}
               disabled={loading}
-              className="h-9 px-3.5 bg-navy-800 hover:bg-navy-700 border border-navy-700 text-white text-xs font-bold rounded-xl transition-all disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
+              className="btn-enterprise-secondary"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
             </button>

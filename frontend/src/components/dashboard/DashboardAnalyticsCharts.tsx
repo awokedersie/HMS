@@ -30,7 +30,7 @@ interface DashboardAnalyticsChartsProps {
   patientMonthly: MonthlyIntakeItem[];
 }
 
-const PIE_COLORS = ['#06b6d4', '#3b82f6', '#14b8a6', '#f59e0b', '#8b5cf6', '#ef4444'];
+const PIE_COLORS = ['#0D9488', '#2563EB', '#123B5D', '#16A34A', '#F59E0B', '#DC2626'];
 
 export const DashboardAnalyticsCharts: React.FC<DashboardAnalyticsChartsProps> = ({
   loading,
@@ -47,16 +47,16 @@ export const DashboardAnalyticsCharts: React.FC<DashboardAnalyticsChartsProps> =
         title="Hospital Financial Performance & Revenue Stream"
         subtitle="Consolidated outpatient, pharmacy, lab, and inpatient service receipts (ETB)"
         actions={
-          <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+          <div className="flex items-center gap-1 bg-[#F4F7FA] dark:bg-slate-800 p-1 rounded-xl border border-[#E2E8F0] dark:border-slate-700">
             {(['week', 'month', 'year'] as const).map(period => (
               <button
                 key={period}
                 type="button"
                 onClick={() => onPeriodChange(period)}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition capitalize cursor-pointer ${
+                className={`px-3 py-1 rounded-lg text-xs font-semibold transition capitalize cursor-pointer ${
                   revenuePeriod === period
-                    ? 'bg-cyan-600 text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    ? 'bg-[#123B5D] text-white shadow-2xs'
+                    : 'text-[#64748B] dark:text-slate-400 hover:text-[#1E293B] dark:hover:text-white'
                 }`}
               >
                 {period}
@@ -78,28 +78,28 @@ export const DashboardAnalyticsCharts: React.FC<DashboardAnalyticsChartsProps> =
               <AreaChart data={revenueData} margin={{ top: 10, right: 10, left: -15, bottom: 0 }}>
                 <defs>
                   <linearGradient id="premiumRevenueGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#06b6d4" stopOpacity={0.35} />
-                    <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.0} />
+                    <stop offset="5%" stopColor="#0D9488" stopOpacity={0.28} />
+                    <stop offset="95%" stopColor="#2563EB" stopOpacity={0.0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.3} />
-                <XAxis dataKey="period" tick={{ fontSize: 11, fill: '#94a3b8' }} />
-                <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} tickFormatter={v => `${(v / 1000).toFixed(0)}k`} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                <XAxis dataKey="period" tick={{ fontSize: 11, fill: '#64748B' }} />
+                <YAxis tick={{ fontSize: 11, fill: '#64748B' }} tickFormatter={v => `${(v / 1000).toFixed(0)}k`} />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: '#0f1d38',
-                    borderColor: 'rgba(6, 182, 212, 0.3)',
+                    backgroundColor: '#123B5D',
+                    borderColor: '#173E5B',
                     borderRadius: '12px',
-                    color: '#fff',
+                    color: '#ffffff',
                     fontSize: '12px',
-                    boxShadow: '0 8px 24px rgba(0,0,0,0.4)'
+                    boxShadow: '0 8px 20px rgba(18,59,93,0.18)'
                   }}
                   formatter={(v: any) => [`ETB ${parseFloat(v).toLocaleString()}`, 'Collections']}
                 />
                 <Area
                   type="monotone"
                   dataKey="revenue"
-                  stroke="#06b6d4"
+                  stroke="#0D9488"
                   strokeWidth={2.5}
                   fill="url(#premiumRevenueGrad)"
                 />
@@ -141,8 +141,8 @@ export const DashboardAnalyticsCharts: React.FC<DashboardAnalyticsChartsProps> =
                   </Pie>
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: '#0f1d38',
-                      borderColor: 'rgba(6, 182, 212, 0.3)',
+                      backgroundColor: '#123B5D',
+                      borderColor: '#173E5B',
                       borderRadius: '12px',
                       color: '#fff',
                       fontSize: '12px'
@@ -168,19 +168,19 @@ export const DashboardAnalyticsCharts: React.FC<DashboardAnalyticsChartsProps> =
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={patientMonthly} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.3} />
-                  <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#94a3b8' }} />
-                  <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                  <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#64748B' }} />
+                  <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: '#0f1d38',
-                      borderColor: 'rgba(20, 184, 166, 0.3)',
+                      backgroundColor: '#123B5D',
+                      borderColor: '#173E5B',
                       borderRadius: '12px',
                       color: '#fff',
                       fontSize: '12px'
                     }}
                   />
-                  <Bar dataKey="count" name="Patients" fill="#14b8a6" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="count" name="Patients" fill="#0D9488" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             )}

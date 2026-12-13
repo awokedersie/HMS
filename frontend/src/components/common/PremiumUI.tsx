@@ -32,31 +32,31 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   actions,
 }) => {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-4 border-b border-slate-200 dark:border-navy-800/80 transition-colors">
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-4 border-b border-[#E2E8F0] dark:border-navy-800/80 transition-colors">
       <div className="flex items-start sm:items-center gap-3 sm:gap-3.5 min-w-0">
         {Icon && (
-          <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-cyan-500/20 via-blue-500/10 to-teal-500/20 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shrink-0 shadow-xs mt-0.5 sm:mt-0">
+          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#EAF2F8] dark:bg-navy-800 border border-[#E2E8F0] dark:border-cyan-500/30 flex items-center justify-center text-[#123B5D] dark:text-cyan-400 shrink-0 shadow-2xs mt-0.5 sm:mt-0">
             <Icon className="w-5 h-5 sm:w-6 sm:h-6" />
           </div>
         )}
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap">
-            <h1 className="text-lg sm:text-2xl font-black text-white tracking-tight leading-tight break-words">
+            <h1 className="text-lg sm:text-2xl font-bold text-[#1E293B] dark:text-white tracking-tight leading-tight break-words">
               {title}
             </h1>
             {amharicTitle && (
-              <span className="text-xs sm:text-sm font-amharic font-semibold text-cyan-400 bg-cyan-500/10 px-2.5 py-0.5 rounded-lg border border-cyan-500/20 break-words">
+              <span className="text-xs sm:text-sm font-amharic font-semibold text-[#0D9488] dark:text-cyan-400 bg-[#0D9488]/10 px-2.5 py-0.5 rounded-lg border border-[#0D9488]/20 break-words">
                 {amharicTitle}
               </span>
             )}
             {badge && (
-              <span className="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 shadow-2xs shrink-0">
+              <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#123B5D] dark:bg-cyan-500/15 text-white dark:text-cyan-300 border border-[#123B5D] dark:border-cyan-500/30 shadow-2xs shrink-0">
                 {badge}
               </span>
             )}
           </div>
           {subtitle && (
-            <p className="text-xs sm:text-sm text-slate-300 mt-1 leading-normal break-words">
+            <p className="text-xs sm:text-sm text-[#64748B] dark:text-slate-300 mt-1 leading-normal break-words">
               {subtitle}
             </p>
           )}
@@ -92,29 +92,25 @@ export const WelcomeBanner: React.FC<WelcomeBannerProps> = ({
   metrics,
 }) => {
   return (
-    <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-gradient-to-r from-navy-900 via-navy-850 to-[#071329] p-4 sm:p-6 lg:p-7 text-white border border-cyan-500/25 shadow-xl">
-      {/* Decorative background glow accents */}
-      <div className="absolute top-0 right-0 -mt-8 -mr-8 w-64 h-64 rounded-full bg-cyan-500/10 blur-3xl pointer-events-none" />
-      <div className="absolute bottom-0 left-1/3 -mb-8 w-48 h-48 rounded-full bg-blue-500/10 blur-2xl pointer-events-none" />
-
+    <div className="relative overflow-hidden rounded-2xl bg-[#123B5D] p-4 sm:p-6 text-white border border-[#173E5B] shadow-sm">
       <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1.5 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-cyan-300 break-words">
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#0D9488] text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-white break-words">
               Alem Ketema Enat General Hospital
             </span>
             {departmentName && (
               <>
-                <span className="text-slate-500">•</span>
-                <span className="text-xs text-slate-300 font-semibold break-words">{departmentName}</span>
+                <span className="text-white/40">•</span>
+                <span className="text-xs text-white/85 font-medium break-words">{departmentName}</span>
               </>
             )}
           </div>
-          <h2 className="text-lg sm:text-2xl lg:text-3xl font-black tracking-tight text-white break-words">
-            Welcome back, <span className="text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-blue-200 to-teal-200">{userName}</span>
+          <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-white break-words">
+            Welcome back, <span className="text-teal-200">{userName}</span>
           </h2>
-          <p className="text-xs sm:text-sm text-slate-300 font-medium leading-relaxed max-w-2xl break-words">
-            Active workspace assigned as <span className="text-cyan-300 font-bold capitalize">{roleName}</span>. Real-time clinical telemetry and synchronized queues active.
+          <p className="text-xs sm:text-sm text-white/80 font-normal leading-relaxed max-w-2xl break-words">
+            Active workspace assigned as <span className="text-teal-200 font-semibold capitalize">{roleName}</span>. Real-time clinical telemetry and synchronized queues active.
           </p>
         </div>
 
@@ -125,21 +121,21 @@ export const WelcomeBanner: React.FC<WelcomeBannerProps> = ({
               onClick={onDutyToggle}
               className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                 isOnDuty
-                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 hover:bg-emerald-500/30'
-                  : 'bg-navy-800 text-slate-300 border-navy-700 hover:bg-navy-750'
+                  ? 'bg-[#16A34A]/20 text-emerald-200 border-emerald-400/40 hover:bg-[#16A34A]/30'
+                  : 'bg-[#173E5B] text-white/90 border-white/15 hover:bg-white/10'
               }`}
             >
-              <span className={`w-2.5 h-2.5 rounded-full ${isOnDuty ? 'bg-emerald-400 animate-pulse' : 'bg-slate-400'}`} />
+              <span className={`w-2.5 h-2.5 rounded-full ${isOnDuty ? 'bg-emerald-400 animate-pulse' : 'bg-[#94A3B8]'}`} />
               <span>{dutyLabel}</span>
             </button>
           )}
 
           {metrics && metrics.length > 0 && (
-            <div className="grid grid-cols-3 gap-2 w-full sm:w-auto sm:flex sm:items-center sm:gap-4 sm:divide-x sm:divide-white/10 bg-black/35 backdrop-blur-md p-2.5 sm:px-3.5 sm:py-2 rounded-xl border border-white/10">
+            <div className="grid grid-cols-3 gap-2 w-full sm:w-auto sm:flex sm:items-center sm:gap-4 sm:divide-x sm:divide-white/15 bg-[#173E5B] p-2.5 sm:px-4 sm:py-2.5 rounded-xl border border-white/10">
               {metrics.map((m, idx) => (
                 <div key={idx} className={`text-center sm:text-left ${idx > 0 ? 'sm:pl-4 border-l border-white/10 sm:border-l-0' : ''}`}>
-                  <div className="text-[9px] sm:text-[10px] text-slate-400 uppercase font-bold tracking-wider truncate">{m.label}</div>
-                  <div className="text-xs sm:text-base font-extrabold text-cyan-300 font-mono">{m.value}</div>
+                  <div className="text-[9px] sm:text-[10px] text-white/70 uppercase font-semibold tracking-wider truncate">{m.label}</div>
+                  <div className="text-xs sm:text-base font-bold text-teal-200 font-mono">{m.value}</div>
                 </div>
               ))}
             </div>
@@ -167,53 +163,46 @@ interface StatisticCardProps {
 }
 
 const variantStyles: Record<StatVariant, {
-  cardBg: string;
   iconBg: string;
   iconColor: string;
   borderColor: string;
   glowHover: string;
 }> = {
   cyan: {
-    cardBg: 'from-cyan-500/15 via-navy-900/80 to-navy-950/95',
-    iconBg: 'bg-cyan-500/15 border-cyan-500/30',
-    iconColor: 'text-cyan-400',
-    borderColor: 'border-cyan-500/30',
-    glowHover: 'hover:shadow-[0_12px_28px_-8px_rgba(6,182,212,0.3)] hover:border-cyan-500/50',
+    iconBg: 'bg-[#EAF2F8] dark:bg-cyan-500/15 border-[#E2E8F0] dark:border-cyan-500/30',
+    iconColor: 'text-[#123B5D] dark:text-cyan-400',
+    borderColor: 'dark:border-cyan-500/30',
+    glowHover: 'hover:border-[#0D9488] hover:shadow-md',
   },
   teal: {
-    cardBg: 'from-teal-500/15 via-navy-900/80 to-navy-950/95',
-    iconBg: 'bg-teal-500/15 border-teal-500/30',
-    iconColor: 'text-teal-400',
-    borderColor: 'border-teal-500/30',
-    glowHover: 'hover:shadow-[0_12px_28px_-8px_rgba(20,184,166,0.3)] hover:border-teal-500/50',
+    iconBg: 'bg-[#0D9488]/10 dark:bg-teal-500/15 border-[#0D9488]/20 dark:border-teal-500/30',
+    iconColor: 'text-[#0D9488] dark:text-teal-400',
+    borderColor: 'dark:border-teal-500/30',
+    glowHover: 'hover:border-[#0D9488] hover:shadow-md',
   },
   blue: {
-    cardBg: 'from-blue-500/15 via-navy-900/80 to-navy-950/95',
-    iconBg: 'bg-blue-500/15 border-blue-500/30',
-    iconColor: 'text-blue-400',
-    borderColor: 'border-blue-500/30',
-    glowHover: 'hover:shadow-[0_12px_28px_-8px_rgba(59,130,246,0.3)] hover:border-blue-500/50',
+    iconBg: 'bg-[#2563EB]/10 dark:bg-blue-500/15 border-[#2563EB]/20 dark:border-blue-500/30',
+    iconColor: 'text-[#2563EB] dark:text-blue-400',
+    borderColor: 'dark:border-blue-500/30',
+    glowHover: 'hover:border-[#2563EB] hover:shadow-md',
   },
   purple: {
-    cardBg: 'from-purple-500/15 via-navy-900/80 to-navy-950/95',
-    iconBg: 'bg-purple-500/15 border-purple-500/30',
-    iconColor: 'text-purple-400',
-    borderColor: 'border-purple-500/30',
-    glowHover: 'hover:shadow-[0_12px_28px_-8px_rgba(168,85,247,0.3)] hover:border-purple-500/50',
+    iconBg: 'bg-[#123B5D]/10 dark:bg-purple-500/15 border-[#123B5D]/20 dark:border-purple-500/30',
+    iconColor: 'text-[#123B5D] dark:text-purple-400',
+    borderColor: 'dark:border-purple-500/30',
+    glowHover: 'hover:border-[#123B5D] hover:shadow-md',
   },
   amber: {
-    cardBg: 'from-amber-500/15 via-navy-900/80 to-navy-950/95',
-    iconBg: 'bg-amber-500/15 border-amber-500/30',
-    iconColor: 'text-amber-400',
-    borderColor: 'border-amber-500/30',
-    glowHover: 'hover:shadow-[0_12px_28px_-8px_rgba(245,158,11,0.3)] hover:border-amber-500/50',
+    iconBg: 'bg-amber-50 dark:bg-amber-500/15 border-amber-200 dark:border-amber-500/30',
+    iconColor: 'text-[#D97706] dark:text-amber-400',
+    borderColor: 'dark:border-amber-500/30',
+    glowHover: 'hover:border-[#F59E0B] hover:shadow-md',
   },
   rose: {
-    cardBg: 'from-rose-500/15 via-navy-900/80 to-navy-950/95',
-    iconBg: 'bg-rose-500/15 border-rose-500/30',
-    iconColor: 'text-rose-400',
-    borderColor: 'border-rose-500/30',
-    glowHover: 'hover:shadow-[0_12px_28px_-8px_rgba(244,63,94,0.3)] hover:border-rose-500/50',
+    iconBg: 'bg-red-50 dark:bg-rose-500/15 border-red-200 dark:border-rose-500/30',
+    iconColor: 'text-[#DC2626] dark:text-rose-400',
+    borderColor: 'dark:border-rose-500/30',
+    glowHover: 'hover:border-[#DC2626] hover:shadow-md',
   },
 };
 
@@ -234,42 +223,42 @@ export const StatisticCard: React.FC<StatisticCardProps> = ({
   return (
     <div
       onClick={onClick}
-      className={`relative flex flex-col justify-between overflow-hidden rounded-2xl bg-white dark:bg-navy-900 dark:bg-gradient-to-br ${styles.cardBg} p-3.5 sm:p-5 border border-slate-200 dark:${styles.borderColor} shadow-xs min-h-[128px] sm:min-h-[144px] transition-all duration-200 ${styles.glowHover} ${
+      className={`relative flex flex-col justify-between overflow-hidden rounded-2xl bg-white dark:bg-navy-900 p-4 sm:p-5 border border-[#E2E8F0] ${styles.borderColor} shadow-[0_1px_3px_rgba(18,59,93,0.05)] min-h-[128px] sm:min-h-[140px] transition-all duration-200 ${styles.glowHover} ${
         onClick ? 'cursor-pointer active:scale-[0.99] hover:-translate-y-0.5' : ''
       } ${className}`}
     >
       <div>
         <div className="flex items-start justify-between gap-2 mb-1.5 sm:mb-2">
           <div className="min-w-0 flex-1">
-            <span className="text-xs font-bold text-slate-700 dark:text-slate-200 leading-snug line-clamp-2 block break-words" title={title}>
+            <span className="text-xs font-semibold text-[#64748B] dark:text-slate-300 leading-snug line-clamp-2 block break-words" title={title}>
               {title}
             </span>
             {amharicTitle && (
-              <span className="text-[10px] sm:text-[11px] font-amharic text-slate-500 dark:text-slate-400 leading-tight block mt-0.5 break-words" title={amharicTitle}>
+              <span className="text-[10px] sm:text-[11px] font-amharic text-[#94A3B8] dark:text-slate-400 leading-tight block mt-0.5 break-words" title={amharicTitle}>
                 {amharicTitle}
               </span>
             )}
           </div>
-          <div className={`w-8 h-8 sm:w-10 sm:h-10 rounded-xl border flex items-center justify-center shrink-0 ${styles.iconBg} ${styles.iconColor} shadow-xs`}>
+          <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl border flex items-center justify-center shrink-0 ${styles.iconBg} ${styles.iconColor}`}>
             <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
         </div>
 
-        <div className="text-xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono tracking-tight leading-none mt-1 break-words">
+        <div className="text-xl sm:text-2xl font-bold text-[#1E293B] dark:text-white font-mono tracking-tight leading-none mt-1.5 break-words">
           {value}
         </div>
       </div>
 
       {(change !== undefined || subtitle) && (
-        <div className="mt-2.5 sm:mt-3 pt-2 sm:pt-2.5 border-t border-slate-100 dark:border-white/5 flex flex-wrap items-center justify-between text-xs gap-1 sm:gap-2">
+        <div className="mt-3 pt-2.5 border-t border-[#E2E8F0] dark:border-white/10 flex flex-wrap items-center justify-between text-xs gap-1 sm:gap-2">
           {change !== undefined && (
             <div
-              className={`inline-flex items-center gap-1 font-bold shrink-0 text-[10px] sm:text-xs ${
+              className={`inline-flex items-center gap-1 font-semibold shrink-0 text-[10px] sm:text-xs ${
                 changeType === 'positive'
-                  ? 'text-emerald-600 dark:text-emerald-400'
+                  ? 'text-[#16A34A] dark:text-emerald-400'
                   : changeType === 'negative'
-                  ? 'text-rose-600 dark:text-rose-400'
-                  : 'text-slate-500 dark:text-slate-400'
+                  ? 'text-[#DC2626] dark:text-rose-400'
+                  : 'text-[#64748B] dark:text-slate-400'
               }`}
             >
               {changeType === 'positive' && <TrendingUp className="w-3 h-3 sm:w-3.5 sm:h-3.5" />}
@@ -278,7 +267,7 @@ export const StatisticCard: React.FC<StatisticCardProps> = ({
             </div>
           )}
           {subtitle && (
-            <span className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 leading-tight text-right ml-auto break-words">
+            <span className="text-[10px] sm:text-[11px] text-[#94A3B8] dark:text-slate-400 leading-tight text-right ml-auto break-words">
               {subtitle}
             </span>
           )}
@@ -354,7 +343,7 @@ export const WorkflowTabs: React.FC<WorkflowTabsProps> = ({
   className = '',
 }) => {
   return (
-    <div className={`bg-slate-100/90 dark:bg-navy-950/90 p-1.5 rounded-2xl flex gap-1.5 overflow-x-auto text-xs font-semibold border border-slate-200 dark:border-navy-800/80 ${className}`}>
+    <div className={`bg-[#EAF2F8]/80 dark:bg-navy-950/90 p-1.5 rounded-2xl flex gap-1.5 overflow-x-auto text-xs font-semibold border border-[#E2E8F0] dark:border-navy-800/80 ${className}`}>
       {tabs.map(tab => {
         const isActive = activeTab === tab.id;
         const Icon = tab.icon;
@@ -366,18 +355,18 @@ export const WorkflowTabs: React.FC<WorkflowTabsProps> = ({
             onClick={() => onChange(tab.id)}
             className={`flex-1 min-w-[120px] py-2 px-3 rounded-xl flex items-center justify-center gap-2 transition-all cursor-pointer select-none ${
               isActive
-                ? 'bg-white dark:bg-navy-900 text-cyan-600 dark:text-cyan-300 shadow-xs font-extrabold border border-slate-200/80 dark:border-cyan-500/30'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/50 dark:hover:bg-navy-800/50'
+                ? 'bg-white dark:bg-navy-900 text-[#123B5D] dark:text-cyan-300 shadow-xs font-bold border border-[#E2E8F0] dark:border-cyan-500/30'
+                : 'text-[#64748B] dark:text-slate-400 hover:text-[#123B5D] dark:hover:text-white hover:bg-white/60 dark:hover:bg-navy-800/50'
             }`}
           >
-            {Icon && <Icon className="w-4 h-4 shrink-0" />}
+            {Icon && <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#0D9488] dark:text-cyan-400' : ''}`} />}
             <span className="truncate">{tab.label}</span>
             {tab.count !== undefined && (
               <span
-                className={`px-1.5 py-0.5 rounded-full text-[10px] font-black font-mono leading-tight ${
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold font-mono leading-tight ${
                   isActive
-                    ? 'bg-cyan-500/15 text-cyan-600 dark:text-cyan-300 border border-cyan-500/25'
-                    : 'bg-slate-200/80 dark:bg-navy-800 text-slate-600 dark:text-slate-400'
+                    ? 'bg-[#0D9488]/10 text-[#0D9488] dark:text-cyan-300 border border-[#0D9488]/25'
+                    : 'bg-[#E2E8F0] dark:bg-navy-800 text-[#64748B] dark:text-slate-400'
                 }`}
               >
                 {tab.count}
@@ -570,14 +559,14 @@ export const ChartCard: React.FC<ChartCardProps> = ({
   className = '',
 }) => {
   return (
-    <div className={`rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-800 p-4 sm:p-5 shadow-xs transition-colors ${className}`}>
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100 dark:border-navy-800/80">
+    <div className={`rounded-2xl bg-white dark:bg-navy-900 border border-[#E2E8F0] dark:border-navy-800 p-4 sm:p-5 shadow-[0_1px_3px_rgba(18,59,93,0.05)] transition-colors ${className}`}>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 mb-3 border-b border-[#E2E8F0] dark:border-navy-800/80">
         <div>
-          <h3 className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white tracking-tight">
+          <h3 className="font-bold text-sm sm:text-base text-[#1E293B] dark:text-white tracking-tight">
             {title}
           </h3>
           {subtitle && (
-            <p className="text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>
+            <p className="text-xs text-[#64748B] dark:text-slate-400">{subtitle}</p>
           )}
         </div>
         {actions && <div className="flex items-center gap-2">{actions}</div>}
@@ -605,17 +594,17 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   action,
 }) => {
   return (
-    <div className="rounded-2xl bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-800 p-8 sm:p-12 text-center shadow-xs">
-      <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-navy-800 text-slate-400 flex items-center justify-center mx-auto mb-3">
+    <div className="rounded-2xl bg-white dark:bg-navy-900 border border-[#E2E8F0] dark:border-navy-800 p-8 sm:p-12 text-center shadow-2xs">
+      <div className="w-12 h-12 rounded-2xl bg-[#EAF2F8] dark:bg-navy-800 text-[#123B5D] dark:text-slate-400 flex items-center justify-center mx-auto mb-3">
         <Icon className="w-6 h-6" />
       </div>
-      <h4 className="font-bold text-slate-900 dark:text-white text-sm sm:text-base">{title}</h4>
-      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-sm mx-auto">{description}</p>
+      <h4 className="font-bold text-[#1E293B] dark:text-white text-sm sm:text-base">{title}</h4>
+      <p className="text-xs text-[#64748B] dark:text-slate-400 mt-1 max-w-sm mx-auto">{description}</p>
       {action && (
         <button
           type="button"
           onClick={action.onClick}
-          className="mt-4 px-4 py-2 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white rounded-xl text-xs font-bold shadow-xs transition active:scale-95 cursor-pointer"
+          className="mt-4 px-4 py-2 bg-[#0D9488] hover:bg-[#0f766e] text-white rounded-xl text-xs font-semibold shadow-xs transition active:scale-95 cursor-pointer"
         >
           {action.label}
         </button>
@@ -646,25 +635,25 @@ export const ErrorBanner: React.FC<ErrorBannerProps> = ({
   return (
     <div
       role="alert"
-      className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl border shadow-sm transition-all ${
+      className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl border shadow-2xs transition-all ${
         isWarning
-          ? 'bg-amber-950/50 border-amber-500/40 text-amber-200'
-          : 'bg-rose-950/60 border-rose-500/40 text-rose-200'
+          ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-500/40 text-amber-900 dark:text-amber-200'
+          : 'bg-red-50 dark:bg-rose-950/60 border-red-200 dark:border-rose-500/40 text-red-900 dark:text-rose-200'
       } ${className}`}
     >
       <div className="flex items-start sm:items-center gap-3 min-w-0">
         <div
           className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border ${
             isWarning
-              ? 'bg-amber-500/15 border-amber-500/30 text-amber-400'
-              : 'bg-rose-500/15 border-rose-500/30 text-rose-400'
+              ? 'bg-amber-100 dark:bg-amber-500/15 border-amber-300 dark:border-amber-500/30 text-[#D97706] dark:text-amber-400'
+              : 'bg-red-100 dark:bg-rose-500/15 border-red-300 dark:border-rose-500/30 text-[#DC2626] dark:text-rose-400'
           }`}
         >
           {isWarning ? <AlertTriangle className="w-4 h-4" /> : <AlertCircle className="w-4 h-4" />}
         </div>
         <div className="min-w-0">
           {title && (
-            <p className={`text-xs font-extrabold uppercase tracking-wider ${isWarning ? 'text-amber-300' : 'text-rose-300'}`}>
+            <p className={`text-xs font-bold uppercase tracking-wider ${isWarning ? 'text-[#D97706] dark:text-amber-300' : 'text-[#DC2626] dark:text-rose-300'}`}>
               {title}
             </p>
           )}
@@ -680,8 +669,8 @@ export const ErrorBanner: React.FC<ErrorBannerProps> = ({
               onClick={onRetry}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
                 isWarning
-                  ? 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-500/40 text-amber-200'
-                  : 'bg-rose-500/15 hover:bg-rose-500/25 border-rose-500/40 text-rose-200'
+                  ? 'bg-white dark:bg-amber-500/15 hover:bg-amber-100 border-amber-300 dark:border-amber-500/40 text-amber-900 dark:text-amber-200'
+                  : 'bg-white dark:bg-rose-500/15 hover:bg-red-100 border-red-300 dark:border-rose-500/40 text-red-900 dark:text-rose-200'
               }`}
             >
               <RefreshCw className="w-3.5 h-3.5" />
@@ -693,7 +682,7 @@ export const ErrorBanner: React.FC<ErrorBannerProps> = ({
               type="button"
               onClick={onDismiss}
               aria-label="Dismiss error"
-              className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer"
+              className="p-1.5 rounded-lg text-[#64748B] hover:text-[#1E293B] dark:text-slate-300 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -714,18 +703,18 @@ interface StatusToastProps {
 export const StatusToast: React.FC<StatusToastProps> = ({ type, message, onClose }) => {
   const styles =
     type === 'success'
-      ? 'bg-[#0a1329]/95 border-emerald-500/50 text-emerald-100'
+      ? 'bg-white dark:bg-[#0a1329]/95 border-[#16A34A]/40 text-[#1E293B] dark:text-emerald-100'
       : type === 'warning'
-      ? 'bg-[#0a1329]/95 border-amber-500/50 text-amber-100'
-      : 'bg-[#0a1329]/95 border-rose-500/50 text-rose-100';
+      ? 'bg-white dark:bg-[#0a1329]/95 border-[#F59E0B]/50 text-[#1E293B] dark:text-amber-100'
+      : 'bg-white dark:bg-[#0a1329]/95 border-[#DC2626]/40 text-[#1E293B] dark:text-rose-100';
 
   const iconColor =
-    type === 'success' ? 'text-emerald-400' : type === 'warning' ? 'text-amber-400' : 'text-rose-400';
+    type === 'success' ? 'text-[#16A34A]' : type === 'warning' ? 'text-[#F59E0B]' : 'text-[#DC2626]';
 
   return (
     <div
       role={type === 'error' ? 'alert' : 'status'}
-      className={`fixed top-20 right-4 z-[120] max-w-[calc(100vw-2rem)] sm:max-w-md px-4 py-3 rounded-2xl shadow-2xl border backdrop-blur-md text-xs sm:text-sm font-semibold flex items-center gap-3 transition-all ${styles}`}
+      className={`fixed top-20 right-4 z-[120] max-w-[calc(100vw-2rem)] sm:max-w-md px-4 py-3 rounded-2xl shadow-lg border backdrop-blur-md text-xs sm:text-sm font-semibold flex items-center gap-3 transition-all ${styles}`}
     >
       {type === 'success' ? (
         <CheckCircle2 className={`w-5 h-5 shrink-0 ${iconColor}`} />
@@ -738,7 +727,7 @@ export const StatusToast: React.FC<StatusToastProps> = ({ type, message, onClose
           type="button"
           onClick={onClose}
           aria-label="Close notification"
-          className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer shrink-0"
+          className="p-1 rounded-lg text-[#64748B] hover:text-[#1E293B] dark:text-slate-400 dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 transition cursor-pointer shrink-0"
         >
           <X className="w-4 h-4" />
         </button>

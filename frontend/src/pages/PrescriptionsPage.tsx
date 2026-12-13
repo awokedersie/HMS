@@ -440,7 +440,7 @@ const PrescriptionsPage: React.FC = () => {
             <button
               onClick={() => refetch()}
               title="Refresh queue"
-              className="h-9 px-3 rounded-xl bg-navy-800 hover:bg-navy-700 border border-navy-700 text-slate-200 text-xs font-semibold transition flex items-center justify-center cursor-pointer"
+              className="btn-enterprise-secondary"
             >
               <RefreshCw className="w-4 h-4" />
             </button>
@@ -448,9 +448,9 @@ const PrescriptionsPage: React.FC = () => {
             {(isPharmacist || isAdmin || isDoctor) && (
               <button
                 onClick={openDispensingHistory}
-                className="h-9 px-3.5 text-xs font-bold text-slate-200 bg-navy-800 hover:bg-navy-700 border border-navy-700 rounded-xl transition flex items-center gap-1.5 cursor-pointer"
+                className="btn-enterprise-secondary"
               >
-                <History className="w-4 h-4 text-cyan-400" />
+                <History className="w-4 h-4 text-[#0D9488]" />
                 <span>Dispensing History</span>
               </button>
             )}
@@ -458,7 +458,7 @@ const PrescriptionsPage: React.FC = () => {
             {can('prescriptions:create') && !isPharmacist && (
               <button
                 onClick={openAdd}
-                className="h-9 px-4 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white rounded-xl text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+                className="btn-enterprise-primary"
               >
                 <Plus className="w-4 h-4" />
                 <span>New Prescription</span>

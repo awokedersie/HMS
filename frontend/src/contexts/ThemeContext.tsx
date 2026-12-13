@@ -16,7 +16,7 @@ const DEFAULT_SATURATION = 83.2;
 const DEFAULT_THEME_CONTEXT: ThemeContextType = {
   hue: DEFAULT_HUE,
   saturation: DEFAULT_SATURATION,
-  isDark: true,
+  isDark: false,
   setHue: () => {},
   setSaturation: () => {},
   setIsDark: () => {},
@@ -37,16 +37,16 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   });
 
   const [isDark, setIsDarkState] = useState<boolean>(() => {
-    // Enforce master Midnight Navy theme as the standard default for all sessions
-    const migrated = localStorage.getItem('hms-theme-midnight-v1');
+    // Enterprise Healthcare Light Mode (#F4F7FA / #FFFFFF / #123B5D) as default
+    const migrated = localStorage.getItem('hms-theme-enterprise-v2');
     if (!migrated) {
-      localStorage.setItem('hms-theme-midnight-v1', 'true');
-      localStorage.setItem('hms-theme-dark', 'true');
-      document.documentElement.classList.add('dark');
-      return true;
+      localStorage.setItem('hms-theme-enterprise-v2', 'true');
+      localStorage.setItem('hms-theme-dark', 'false');
+      document.documentElement.classList.remove('dark');
+      return false;
     }
     const saved = localStorage.getItem('hms-theme-dark');
-    return saved !== null ? saved === 'true' : true;
+    return saved !== null ? saved === 'true' : false;
   });
 
   // Apply theme configurations to document element
@@ -80,8 +80,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const resetTheme = () => {
     setHueState(DEFAULT_HUE);
     setSaturationState(DEFAULT_SATURATION);
-    setIsDarkState(true);
-    document.documentElement.classList.add('dark');
+    setIsDarkState(false);
+    document.documentElement.classList.remove('dark');
   };
 
   return (

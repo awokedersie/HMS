@@ -73,50 +73,50 @@ export const NetworkSyncStatus: React.FC = () => {
 
   return (
     <>
-      {/* ── Status Trigger Button (Midnight Navy Styling) ── */}
+      {/* ── Status Trigger Button (Enterprise Light & Dark Safe) ── */}
       <button
         onClick={() => setIsModalOpen(true)}
-        className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-semibold transition-all border ${
+        className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-semibold transition-all border cursor-pointer ${
           !isOnline
-            ? 'bg-amber-500/10 border-amber-500/30 text-amber-400 hover:bg-amber-500/20'
+            ? 'bg-amber-50 dark:bg-amber-500/10 border-amber-300 dark:border-amber-500/30 text-[#D97706] dark:text-amber-400 hover:bg-amber-100'
             : isSyncing
-            ? 'bg-cyan-500/10 border-cyan-500/30 text-cyan-400 animate-pulse'
+            ? 'bg-[#EAF2F8] dark:bg-cyan-500/10 border-[#2563EB]/30 text-[#2563EB] dark:text-cyan-400 animate-pulse'
             : failedCount > 0
-            ? 'bg-rose-500/10 border-rose-500/30 text-rose-400 hover:bg-rose-500/20'
+            ? 'bg-red-50 dark:bg-rose-500/10 border-red-200 dark:border-rose-500/30 text-[#DC2626] dark:text-rose-400 hover:bg-red-100'
             : pendingCount > 0
-            ? 'bg-cyan-500/10 border-cyan-500/30 text-cyan-400 hover:bg-cyan-500/20'
-            : 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400 hover:bg-emerald-500/20'
+            ? 'bg-[#EAF2F8] dark:bg-cyan-500/10 border-[#2563EB]/30 text-[#2563EB] dark:text-cyan-400 hover:bg-[#EAF2F8]'
+            : 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/20 text-[#16A34A] dark:text-emerald-400 hover:bg-emerald-100/70'
         }`}
         title="Network & Offline Synchronization Status"
       >
         {!isOnline ? (
           <>
-            <WifiOff className="w-3.5 h-3.5 text-amber-400" />
+            <WifiOff className="w-3.5 h-3.5 text-[#D97706] dark:text-amber-400" />
             <span className="hidden sm:inline">Offline</span>
             {pendingCount > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full bg-amber-500/20 text-amber-300 text-[10px]">
+              <span className="px-1.5 py-0.2 rounded-full bg-amber-200/70 dark:bg-amber-500/20 text-amber-900 dark:text-amber-300 text-[10px]">
                 {pendingCount}
               </span>
             )}
           </>
         ) : isSyncing ? (
           <>
-            <RefreshCw className="w-3.5 h-3.5 animate-spin text-cyan-400" />
+            <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#2563EB] dark:text-cyan-400" />
             <span className="hidden sm:inline">Syncing...</span>
           </>
         ) : failedCount > 0 ? (
           <>
-            <AlertTriangle className="w-3.5 h-3.5 text-rose-400" />
+            <AlertTriangle className="w-3.5 h-3.5 text-[#DC2626] dark:text-rose-400" />
             <span className="hidden sm:inline">Sync Alert</span>
-            <span className="px-1.5 py-0.2 rounded-full bg-rose-500/20 text-rose-300 text-[10px]">
+            <span className="px-1.5 py-0.2 rounded-full bg-red-200/70 dark:bg-rose-500/20 text-red-800 dark:text-rose-300 text-[10px]">
               {failedCount}
             </span>
           </>
         ) : pendingCount > 0 ? (
           <>
-            <Clock className="w-3.5 h-3.5 text-cyan-400" />
+            <Clock className="w-3.5 h-3.5 text-[#2563EB] dark:text-cyan-400" />
             <span className="hidden sm:inline">Pending</span>
-            <span className="px-1.5 py-0.2 rounded-full bg-cyan-500/20 text-cyan-300 text-[10px]">
+            <span className="px-1.5 py-0.2 rounded-full bg-blue-100 dark:bg-cyan-500/20 text-[#2563EB] dark:text-cyan-300 text-[10px]">
               {pendingCount}
             </span>
           </>

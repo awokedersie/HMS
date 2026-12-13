@@ -410,7 +410,7 @@ const TriageDashboard: React.FC = () => {
               type="button"
               onClick={fetchAllData}
               disabled={loading}
-              className="h-9 px-3 bg-navy-800 hover:bg-navy-700 border border-navy-700 text-slate-200 text-xs font-semibold rounded-xl disabled:opacity-50 flex items-center justify-center gap-1.5 transition cursor-pointer"
+              className="btn-enterprise-secondary"
               title="Refresh patient list"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />

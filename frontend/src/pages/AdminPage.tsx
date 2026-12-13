@@ -492,7 +492,7 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
               setUserSubTab('add_user');
               setFormError('');
             }}
-            className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-semibold text-xs rounded-xl shadow-xs transition-all cursor-pointer"
+            className="btn-enterprise-primary"
           >
             <UserPlus className="w-4 h-4" /> Register New User
           </button>
@@ -501,14 +501,14 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
               setTab('users');
               setUserSubTab('roles');
             }}
-            className="flex items-center gap-2 px-4 py-2.5 bg-navy-800 hover:bg-navy-750 text-slate-200 border border-navy-700 font-semibold text-xs rounded-xl shadow-xs transition-all cursor-pointer"
+            className="btn-enterprise-secondary"
           >
-            <ShieldCheck className="w-4 h-4 text-cyan-400" /> System Roles
+            <ShieldCheck className="w-4 h-4 text-[#0D9488]" /> System Roles
           </button>
           <button
             onClick={fetchAll}
             disabled={loading}
-            className="flex items-center gap-1.5 px-3.5 py-2.5 bg-navy-800 hover:bg-navy-750 border border-navy-700 text-slate-200 text-xs font-medium rounded-xl transition-all disabled:opacity-50 cursor-pointer"
+            className="btn-enterprise-secondary"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
           </button>
@@ -517,8 +517,8 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
 
       {/* Success / Error Notification Banners */}
       {successMsg && (
-        <div role="status" className="flex items-center gap-2.5 p-4 bg-emerald-950/60 border border-emerald-500/40 text-emerald-200 rounded-2xl text-sm shadow-sm animate-fade-in">
-          <CheckCircle className="w-5 h-5 text-emerald-400 flex-shrink-0" />
+        <div role="status" className="flex items-center gap-2.5 p-4 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-500/40 text-[#16A34A] dark:text-emerald-200 rounded-2xl text-sm shadow-xs animate-fade-in">
+          <CheckCircle className="w-5 h-5 text-[#16A34A] dark:text-emerald-400 flex-shrink-0" />
           <span className="font-semibold">{successMsg}</span>
         </div>
       )}
@@ -984,8 +984,8 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
                 <ErrorBanner title="Submission Failed" message={formError} onDismiss={() => setFormError('')} />
               )}
               {successMsg && (
-                <div role="status" className="flex items-center gap-2.5 p-3.5 bg-emerald-950/60 border border-emerald-500/40 text-emerald-200 rounded-xl text-xs font-semibold">
-                  <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+                <div role="status" className="flex items-center gap-2.5 p-3.5 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-500/40 text-[#16A34A] dark:text-emerald-200 rounded-xl text-xs font-semibold">
+                  <CheckCircle className="w-4 h-4 text-[#16A34A] dark:text-emerald-400 shrink-0" />
                   <span>{successMsg}</span>
                 </div>
               )}

@@ -777,9 +777,9 @@ export const PharmacyDashboard: React.FC = () => {
                 });
                 setShowAddMedModal(true);
               }}
-              className="h-9 px-3 bg-navy-800 hover:bg-navy-700 border border-navy-700 text-slate-200 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+              className="btn-enterprise-secondary"
             >
-              <Plus className="w-3.5 h-3.5" />
+              <Plus className="w-3.5 h-3.5 text-[#0D9488]" />
               <span>Add Medication</span>
             </button>
 
@@ -792,10 +792,10 @@ export const PharmacyDashboard: React.FC = () => {
                 fetchControlledSubstances();
                 fetchAlerts();
               }}
-              className="h-9 px-3 rounded-xl bg-navy-800 hover:bg-navy-700 border border-navy-700 text-slate-200 transition flex items-center justify-center cursor-pointer"
+              className="btn-enterprise-secondary"
               title="Refresh All Pharmacy Data"
             >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-cyan-400' : ''}`} />
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[#0D9488]' : ''}`} />
             </button>
           </div>
         }

@@ -406,16 +406,16 @@ const VitalsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowScannerModal(true)}
-              className="h-9 px-3.5 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/25 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+              className="btn-enterprise-secondary"
             >
-              <QrCode className="w-3.5 h-3.5" />
+              <QrCode className="w-3.5 h-3.5 text-[#0D9488]" />
               <span>Scan QR</span>
             </button>
 
             <button
               onClick={fetchVitalsQueue}
               disabled={queueLoading}
-              className="h-9 px-3 bg-navy-800 hover:bg-navy-700 border border-navy-700 text-slate-200 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+              className="btn-enterprise-secondary"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${queueLoading ? 'animate-spin' : ''}`} />
               <span className="hidden xs:inline">Refresh</span>
@@ -424,7 +424,7 @@ const VitalsPage: React.FC = () => {
             {can('vitals:create') && (
               <button
                 onClick={openAddStandalone}
-                className="h-9 px-3.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white rounded-xl text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+                className="btn-enterprise-primary"
               >
                 <Plus className="w-4 h-4" /> Manual Record
               </button>

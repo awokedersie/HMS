@@ -130,11 +130,11 @@ const LoginPage: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-slate-950 flex items-center justify-center px-3 sm:px-6 py-6 sm:py-10 transition-colors">
-      <div className="w-full max-w-5xl bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-2 border border-slate-200 dark:border-slate-800">
+    <div className="min-h-screen bg-[#F4F7FA] dark:bg-slate-950 flex items-center justify-center px-3 sm:px-6 py-6 sm:py-10 transition-colors">
+      <div className="w-full max-w-5xl bg-white dark:bg-slate-900 rounded-2xl shadow-xl overflow-hidden grid grid-cols-1 lg:grid-cols-2 border border-[#E2E8F0] dark:border-slate-800">
 
-        {/* Brand / Illustration panel */}
-        <div className="hidden lg:flex flex-col items-start justify-between p-10 bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 text-white relative overflow-hidden">
+        {/* Brand / Illustration panel (#123B5D Navy + #0D9488 Teal) */}
+        <div className="hidden lg:flex flex-col items-start justify-between p-10 bg-gradient-to-br from-[#123B5D] via-[#173E5B] to-[#0D9488] text-white relative overflow-hidden">
           <div className="relative z-10 space-y-6">
             <div className="flex items-center gap-3">
               <div className="w-14 h-14 bg-emerald-500/20 border border-emerald-400/30 rounded-2xl flex items-center justify-center shadow-lg">
@@ -271,7 +271,7 @@ const LoginPage: React.FC = () => {
               </div>
 
               <button type="submit" disabled={loading}
-                className="w-full py-3 sm:py-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-extrabold rounded-2xl text-sm shadow-xl transition-all disabled:opacity-60 flex items-center justify-center gap-2">
+                className="w-full py-3 sm:py-3.5 bg-[#0D9488] hover:bg-[#0f766e] text-white font-bold rounded-xl text-sm shadow-sm transition-all disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer">
                 {loading && !loadingRole ? (
                   <><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> {t('auth.signing_in', 'Signing in...')}</>
                 ) : t('auth.sign_in', 'Sign In to Dashboard')}

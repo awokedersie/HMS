@@ -5,10 +5,10 @@ import OfflineStatusBanner from './OfflineStatusBanner';
 
 const Layout: React.FC = () => {
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col font-sans transition-colors duration-200">
+    <div className="min-h-screen bg-[#F4F7FA] dark:bg-background text-[#1E293B] dark:text-foreground flex flex-col font-sans transition-colors duration-200">
       <OfflineStatusBanner />
       <GlobalNavigation>
-        <main className="p-2.5 sm:p-4 lg:p-8 min-w-0 max-w-full overflow-x-hidden">
+        <main className="p-3 sm:p-5 lg:p-7 min-w-0 max-w-full overflow-x-hidden">
           <Outlet />
         </main>
       </GlobalNavigation>

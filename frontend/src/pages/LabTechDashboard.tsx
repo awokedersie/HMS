@@ -153,7 +153,7 @@ const LabTechDashboard: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowScannerModal(true)}
-              className="h-9 px-3.5 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/25 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+              className="btn-enterprise-primary"
             >
               <QrCode className="h-4 w-4" />
               <span>Scan Specimen / Wristband</span>
@@ -161,7 +161,7 @@ const LabTechDashboard: React.FC = () => {
             <button
               onClick={fetchTests}
               disabled={loading}
-              className="h-9 px-3 rounded-xl bg-navy-800 hover:bg-navy-700 border border-navy-700 text-slate-200 text-xs font-semibold disabled:opacity-50 flex items-center justify-center gap-1.5 transition cursor-pointer"
+              className="btn-enterprise-secondary"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
               <span className="hidden sm:inline">Refresh</span>

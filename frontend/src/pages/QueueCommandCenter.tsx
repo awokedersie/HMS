@@ -565,8 +565,8 @@ export const QueueCommandCenter: React.FC = () => {
         </div>
       </div>
 
-      {/* ── 1. HERO CALLING BANNER (Exact dark UI matching screenshot) ── */}
-      <div className="bg-[#0b1626] border border-cyan-900/60 rounded-2xl p-6 text-white shadow-2xl relative overflow-hidden">
+      {/* ── 1. HERO CALLING BANNER (#123B5D Enterprise Healthcare Navy) ── */}
+      <div className="bg-[#123B5D] border border-[#173E5B] rounded-2xl p-6 text-white shadow-lg relative overflow-hidden">
         {/* Subtle decorative background gradient circles */}
         <div className="absolute -top-24 -left-24 w-80 h-80 bg-cyan-600/10 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -bottom-24 -right-24 w-80 h-80 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />

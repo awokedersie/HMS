@@ -6,7 +6,7 @@ import api from '../services/api';
 import {
   Users, Stethoscope, Activity,
   Bed, RefreshCw, Building2, Shield,
-  CreditCard, FileText, ArrowUpRight
+  CreditCard, FileText, ArrowUpRight, Calendar
 } from 'lucide-react';
 import {
   DashboardHeader,
@@ -138,25 +138,25 @@ const DashboardPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('/admin/users')}
-                className="h-9 px-3 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/25 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shrink-0"
+                className="btn-enterprise-secondary"
               >
-                <Shield className="w-4 h-4" />
+                <Shield className="w-4 h-4 text-[#0D9488]" />
                 <span>Staff Directory</span>
               </button>
             )}
             <button
               type="button"
               onClick={() => navigate('/reports')}
-              className="h-9 px-3 rounded-xl bg-navy-800 hover:bg-navy-700 text-slate-200 border border-navy-700 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer shrink-0"
+              className="btn-enterprise-secondary"
             >
-              <FileText className="w-4 h-4" />
+              <FileText className="w-4 h-4 text-[#2563EB]" />
               <span>Analytics</span>
             </button>
             <button
               type="button"
               onClick={fetchDashboardData}
               disabled={loading}
-              className="h-9 px-3 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white text-xs font-bold shadow-xs transition active:scale-95 disabled:opacity-50 flex items-center gap-1.5 cursor-pointer shrink-0"
+              className="btn-enterprise-primary"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               <span>Refresh</span>
@@ -187,27 +187,32 @@ const DashboardPage: React.FC = () => {
         />
       )}
 
-      {/* ── 3. Luminous Gradient Statistic Cards ─────────────────────── */}
-      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-7 gap-3 sm:gap-4">
+      {/* ── 3. Enterprise KPI Statistic Cards ────────────────────────── */}
+      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
         <StatisticCard
           title="Total Patients"
           amharicTitle="ጠቅላላ ታካሚዎች"
           value={adminStats?.totalPatients ?? stats?.totalPatients ?? '—'}
           icon={Users}
           variant="cyan"
-          change="+14% mo"
-          changeType="positive"
           subtitle="Hospital Census"
           onClick={() => navigate('/patients')}
         />
         <StatisticCard
-          title="Medical Doctors"
+          title="Today's Appointments"
+          amharicTitle="የዛሬ ቀጠሮዎች"
+          value={stats?.todayAppointments ?? '—'}
+          icon={Calendar}
+          variant="blue"
+          subtitle="Scheduled Bookings"
+          onClick={() => navigate('/appointments')}
+        />
+        <StatisticCard
+          title="Available Doctors"
           amharicTitle="ሀኪሞች"
           value={adminStats?.totalDoctors ?? stats?.activeDoctors ?? '—'}
           icon={Stethoscope}
-          variant="blue"
-          change="Full Roster"
-          changeType="neutral"
+          variant="teal"
           subtitle="Clinicians On Call"
           onClick={() => navigate('/doctors')}
         />
@@ -226,9 +231,7 @@ const DashboardPage: React.FC = () => {
           value={stats?.currentAdmissions ?? '—'}
           icon={Activity}
           variant="teal"
-          change="Inpatient"
-          changeType="neutral"
-          subtitle="Ward Census"
+          subtitle="Inpatient Census"
           onClick={() => navigate('/admissions')}
         />
         <StatisticCard
@@ -241,13 +244,13 @@ const DashboardPage: React.FC = () => {
           onClick={() => navigate('/beds')}
         />
         <StatisticCard
-          title="Staff on Duty"
-          amharicTitle="ሰራተኞች"
-          value={adminStats?.activeUsers ?? '—'}
+          title="Pending Invoices"
+          amharicTitle="ክፍያ የሚጠባበቁ"
+          value={stats?.pendingInvoices ?? '—'}
           icon={Shield}
-          variant="cyan"
-          subtitle="Authenticated"
-          onClick={() => navigate('/user-management')}
+          variant="rose"
+          subtitle="Billing Queue"
+          onClick={() => navigate('/invoices')}
         />
         <StatisticCard
           title="Today's Revenue"
@@ -255,7 +258,7 @@ const DashboardPage: React.FC = () => {
           value={stats?.todayRevenue != null ? `ETB ${Number(stats.todayRevenue).toLocaleString()}` : 'ETB 0'}
           icon={CreditCard}
           variant="teal"
-          change="TeleBirr/Cash"
+          change="TeleBirr / Cash"
           changeType="positive"
           subtitle="Reconciled"
           onClick={() => navigate('/finance-reports')}
@@ -264,9 +267,9 @@ const DashboardPage: React.FC = () => {
 
       {/* ── 4. Lazy-Loaded Clinical & Financial Telemetry Charts ──── */}
       <Suspense fallback={
-        <div className="h-72 rounded-2xl bg-slate-900/40 border border-slate-800/80 animate-pulse flex flex-col items-center justify-center p-6 space-y-3">
-          <div className="w-8 h-8 rounded-full border-2 border-cyan-500 border-t-transparent animate-spin" />
-          <p className="text-xs text-slate-400 font-medium">Hydrating visual analytics telemetry...</p>
+        <div className="h-72 rounded-2xl bg-white dark:bg-slate-900/40 border border-[#E2E8F0] dark:border-slate-800/80 animate-pulse flex flex-col items-center justify-center p-6 space-y-3">
+          <div className="w-8 h-8 rounded-full border-2 border-[#0D9488] border-t-transparent animate-spin" />
+          <p className="text-xs text-[#64748B] dark:text-slate-400 font-medium">Loading analytics charts...</p>
         </div>
       }>
         <DashboardAnalyticsCharts
@@ -304,9 +307,9 @@ const DashboardPage: React.FC = () => {
                     <span className="font-bold text-slate-800 dark:text-slate-200 truncate">{d.disease_name}</span>
                     <span className="font-mono font-bold text-cyan-600 dark:text-cyan-400">{d.count} cases</span>
                   </div>
-                  <div className="w-full bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
+                  <div className="w-full bg-[#E2E8F0] dark:bg-slate-700 h-2 rounded-full overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-blue-600 transition-all duration-500"
+                      className="h-full rounded-full bg-[#0D9488] transition-all duration-500"
                       style={{ width: `${pct}%` }}
                     />
                   </div>

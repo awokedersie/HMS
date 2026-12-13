@@ -466,12 +466,12 @@ const ReceptionistWorkflow: React.FC = () => {
 
       {/* Inline Registration Success Banner */}
       {regSuccessNotice && (
-        <div role="status" className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-emerald-950/60 border border-emerald-500/40 text-emerald-200 text-xs font-semibold">
+        <div role="status" className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-500/40 text-[#16A34A] dark:text-emerald-200 text-xs font-semibold">
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+            <CheckCircle2 className="h-4 w-4 text-[#16A34A] dark:text-emerald-400 shrink-0" />
             <span>{regSuccessNotice}</span>
           </div>
-          <button type="button" onClick={() => setRegSuccessNotice('')} className="text-emerald-300 hover:text-white">×</button>
+          <button type="button" onClick={() => setRegSuccessNotice('')} className="text-[#16A34A] hover:text-emerald-800 dark:text-emerald-300 dark:hover:text-white">×</button>
         </div>
       )}
 
@@ -889,8 +889,8 @@ const ReceptionistWorkflow: React.FC = () => {
               }} className="text-muted-foreground hover:text-foreground text-2xl">×</button>
             </div>
             {regApiError && (
-              <div role="alert" className="mb-3 p-3 bg-rose-950/60 border border-rose-500/40 text-rose-200 rounded-xl flex items-start gap-2 text-xs font-semibold">
-                <AlertCircle className="h-4 w-4 text-rose-400 shrink-0 mt-0.5" />
+              <div role="alert" className="mb-3 p-3 bg-red-50 dark:bg-rose-950/60 border border-red-200 dark:border-rose-500/40 text-[#DC2626] dark:text-rose-200 rounded-xl flex items-start gap-2 text-xs font-semibold">
+                <AlertCircle className="h-4 w-4 text-[#DC2626] dark:text-rose-400 shrink-0 mt-0.5" />
                 <span>{regApiError}</span>
               </div>
             )}

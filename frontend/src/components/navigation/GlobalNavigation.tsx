@@ -27,7 +27,7 @@ import api from '../../services/api';
 import {
   LayoutDashboard, Users, User, Stethoscope, Calendar, Clock, LogOut, Menu, X,
   Activity, Pill, FlaskConical, Bed, FileText, Shield, ShieldCheck,
-  BarChart2, CreditCard, Settings, Bell,
+  BarChart2, CreditCard, Bell,
   Palette, Sun, Moon, RefreshCw,
   UserCheck, Building2, Receipt, Package, Scan,
   ChevronLeft, ChevronRight, ChevronDown, Search, Printer,
@@ -258,7 +258,7 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
     name: 'Smart Patient Queue',
     href: '/queue-management',
     icon: Radio,
-    group: 'Daily Workbench',
+    group: 'Main',
     translationKey: 'nav.queue_management'
   };
 
@@ -267,19 +267,19 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
     name: 'Patient QR Scanner',
     href: '/qr-scanner',
     icon: Scan,
-    group: 'Daily Workbench',
+    group: 'Medical Services',
     translationKey: 'nav.qr_scanner'
   };
 
   const allBoardItems: NavItem[] = [
-    { id: 'board_birth_certs', name: 'Birth Records & Certs', href: '/board/birth-certificates', icon: Baby, group: 'Duty & Account', translationKey: 'nav.birth_certs' },
-    { id: 'board_death_certs', name: 'Death Records & Certs', href: '/board/death-certificates', icon: FileText, group: 'Duty & Account', translationKey: 'nav.death_certs' },
-    { id: 'board_scholarships', name: 'Medical Scholarships', href: '/board/scholarships', icon: GraduationCap, group: 'Duty & Account', translationKey: 'nav.scholarships' },
-    { id: 'board_specializations', name: 'Clinical Specializations', href: '/board/specializations', icon: Stethoscope, group: 'Duty & Account', translationKey: 'nav.specializations' },
-    { id: 'board_training', name: 'Training & Development', href: '/board/training', icon: BookOpen, group: 'Duty & Account', translationKey: 'nav.training' },
-    { id: 'board_members', name: 'Hospital Board Members', href: '/board/members', icon: Users, group: 'Duty & Account', translationKey: 'nav.board_members' },
-    { id: 'board_meetings', name: 'Board Governance Meetings', href: '/board/meetings', icon: Calendar, group: 'Duty & Account', translationKey: 'nav.board_meetings' },
-    { id: 'board_reports', name: 'Executive Board Reports', href: '/board/reports', icon: BarChart2, group: 'Duty & Account', translationKey: 'nav.board_reports' }
+    { id: 'board_birth_certs', name: 'Birth Records & Certs', href: '/board/birth-certificates', icon: Baby, group: 'Administration', translationKey: 'nav.birth_certs' },
+    { id: 'board_death_certs', name: 'Death Records & Certs', href: '/board/death-certificates', icon: FileText, group: 'Administration', translationKey: 'nav.death_certs' },
+    { id: 'board_scholarships', name: 'Medical Scholarships', href: '/board/scholarships', icon: GraduationCap, group: 'Administration', translationKey: 'nav.scholarships' },
+    { id: 'board_specializations', name: 'Clinical Specializations', href: '/board/specializations', icon: Stethoscope, group: 'Administration', translationKey: 'nav.specializations' },
+    { id: 'board_training', name: 'Training & Development', href: '/board/training', icon: BookOpen, group: 'Administration', translationKey: 'nav.training' },
+    { id: 'board_members', name: 'Hospital Board Members', href: '/board/members', icon: Users, group: 'Administration', translationKey: 'nav.board_members' },
+    { id: 'board_meetings', name: 'Board Governance Meetings', href: '/board/meetings', icon: Calendar, group: 'Administration', translationKey: 'nav.board_meetings' },
+    { id: 'board_reports', name: 'Executive Board Reports', href: '/board/reports', icon: BarChart2, group: 'Administration', translationKey: 'nav.board_reports' }
   ];
 
   const INSTITUTIONAL_AFFAIRS_ITEM: NavItem = {
@@ -287,136 +287,136 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
     name: 'Institutional Affairs',
     href: '/board',
     icon: Landmark,
-    group: 'Duty & Account',
+    group: 'Administration',
     translationKey: 'nav.institutional_affairs',
     children: allBoardItems
   };
 
   const allUserMgmtItems: NavItem[] = [
-    { id: 'user_management', name: 'Staff User Directory', href: '/admin/users', icon: Users, group: 'Records & Schedule', permission: 'users:view', translationKey: 'nav.users' },
-    { id: 'role_descriptions', name: 'Staff Roles & Access', href: '/admin/roles', icon: ShieldCheck, group: 'Records & Schedule', permission: 'roles:view', translationKey: 'nav.roles' }
+    { id: 'user_management', name: 'Staff User Directory', href: '/admin/users', icon: Users, group: 'System Management', permission: 'users:view', translationKey: 'nav.users' },
+    { id: 'role_descriptions', name: 'Staff Roles & Access', href: '/admin/roles', icon: ShieldCheck, group: 'System Management', permission: 'roles:view', translationKey: 'nav.roles' }
   ];
 
   const getNavigationByRole = (role: string): NavItem[] => {
     switch (role) {
       case 'receptionist':
         return [
-          { id: 'reception_dashboard', name: 'Dashboard', href: '/reception', icon: LayoutDashboard, group: 'Daily Workbench', translationKey: 'nav.dashboard' },
-          { id: 'reception_workflow', name: 'Reception & Intake Desk', href: '/reception-workflow', icon: UserCheck, group: 'Daily Workbench', translationKey: 'nav.reception' },
-          QR_SCANNER_NAV_ITEM,
+          { id: 'reception_dashboard', name: 'Dashboard', href: '/reception', icon: LayoutDashboard, group: 'Main', translationKey: 'nav.dashboard' },
+          { id: 'patients', name: 'Patient Directory', href: '/patients', icon: Users, group: 'Main', permission: 'patients:view', translationKey: 'nav.patients' },
+          { id: 'appointments', name: 'Appointments Schedule', href: '/appointments', icon: Calendar, group: 'Main', permission: 'appointments:view', translationKey: 'nav.appointments' },
           QUEUE_NAV_ITEM,
-          { id: 'patients', name: 'Patient Directory', href: '/patients', icon: Users, group: 'Records & Schedule', permission: 'patients:view', translationKey: 'nav.patients' },
-          { id: 'appointments', name: 'Appointments Schedule', href: '/appointments', icon: Calendar, group: 'Records & Schedule', permission: 'appointments:view', translationKey: 'nav.appointments' }
+          { id: 'reception_workflow', name: 'Reception & Intake Desk', href: '/reception-workflow', icon: UserCheck, group: 'Clinical Services', translationKey: 'nav.reception' },
+          QR_SCANNER_NAV_ITEM
         ];
 
       case 'nurse':
         return [
-          { id: 'nurse_dashboard', name: 'Dashboard', href: '/nurse', icon: LayoutDashboard, group: 'Daily Workbench', translationKey: 'nav.dashboard' },
-          QR_SCANNER_NAV_ITEM,
-          { id: 'vitals', name: 'Vital Signs & Triage', href: '/vitals', icon: Activity, group: 'Daily Workbench', permission: 'vitals:view', translationKey: 'nav.vitals' },
+          { id: 'nurse_dashboard', name: 'Dashboard', href: '/nurse', icon: LayoutDashboard, group: 'Main', translationKey: 'nav.dashboard' },
+          { id: 'patients', name: 'Patient Directory', href: '/patients', icon: Users, group: 'Main', permission: 'patients:view', translationKey: 'nav.patients' },
           QUEUE_NAV_ITEM,
-          { id: 'patients', name: 'Patient Directory', href: '/patients', icon: Users, group: 'Records & Schedule', permission: 'patients:view', translationKey: 'nav.patients' },
-          { id: 'beds', name: 'Ward & Bed Management', href: '/beds', icon: Bed, group: 'Records & Schedule', permission: 'beds:view', translationKey: 'nav.beds' },
-          { id: 'admissions', name: 'Inpatient Admissions', href: '/admissions', icon: Bed, group: 'Records & Schedule', permission: 'admissions:view', translationKey: 'nav.admissions' },
-          { id: 'shifts', name: 'Staff Shifts & Roster', href: '/shifts', icon: Clock, group: 'Duty & Account', translationKey: 'nav.shifts' }
+          { id: 'vitals', name: 'Vital Signs & Triage', href: '/vitals', icon: Activity, group: 'Clinical Services', permission: 'vitals:view', translationKey: 'nav.vitals' },
+          { id: 'admissions', name: 'Inpatient Admissions', href: '/admissions', icon: Bed, group: 'Clinical Services', permission: 'admissions:view', translationKey: 'nav.admissions' },
+          { id: 'beds', name: 'Ward & Bed Management', href: '/beds', icon: Bed, group: 'Clinical Services', permission: 'beds:view', translationKey: 'nav.beds' },
+          QR_SCANNER_NAV_ITEM,
+          { id: 'shifts', name: 'Staff Shifts & Roster', href: '/shifts', icon: Clock, group: 'Administration', translationKey: 'nav.shifts' }
         ];
 
       case 'doctor':
         return [
-          { id: 'doctor_dashboard', name: 'Dashboard', href: '/doctor', icon: LayoutDashboard, group: 'Daily Workbench', translationKey: 'nav.dashboard' },
-          { id: 'consultation', name: 'Clinical Consultations', href: '/consultation', icon: Stethoscope, group: 'Daily Workbench', translationKey: 'nav.consultations' },
-          QR_SCANNER_NAV_ITEM,
+          { id: 'doctor_dashboard', name: 'Dashboard', href: '/doctor', icon: LayoutDashboard, group: 'Main', translationKey: 'nav.dashboard' },
+          { id: 'patients', name: 'Patient Directory', href: '/patients', icon: Users, group: 'Main', permission: 'patients:view', translationKey: 'nav.patients' },
+          { id: 'appointments', name: 'Appointments Schedule', href: '/appointments', icon: Calendar, group: 'Main', permission: 'appointments:view', translationKey: 'nav.appointments' },
           QUEUE_NAV_ITEM,
-          { id: 'vitals', name: 'Vital Signs & Triage', href: '/vitals', icon: Activity, group: 'Daily Workbench', permission: 'vitals:view', translationKey: 'nav.vitals' },
-          { id: 'patients', name: 'Patient Directory', href: '/patients', icon: Users, group: 'Records & Schedule', permission: 'patients:view', translationKey: 'nav.patients' },
-          { id: 'prescriptions', name: 'Prescriptions', href: '/prescriptions', icon: Pill, group: 'Records & Schedule', permission: 'prescriptions:view', translationKey: 'nav.prescriptions' },
-          { id: 'lab_tests', name: 'Laboratory Orders', href: '/lab-tests', icon: FlaskConical, group: 'Records & Schedule', permission: 'lab_tests:view', translationKey: 'nav.lab_tests' },
-          { id: 'radiology', name: 'Radiology & Imaging', href: '/radiology', icon: Scan, group: 'Records & Schedule', permission: 'radiology:view', translationKey: 'nav.radiology' },
-          { id: 'appointments', name: 'Appointments Schedule', href: '/appointments', icon: Calendar, group: 'Records & Schedule', permission: 'appointments:view', translationKey: 'nav.appointments' },
-          { id: 'shifts', name: 'Staff Shifts & Roster', href: '/shifts', icon: Clock, group: 'Duty & Account', translationKey: 'nav.shifts' }
+          { id: 'consultation', name: 'Clinical Consultations', href: '/consultation', icon: Stethoscope, group: 'Clinical Services', translationKey: 'nav.consultations' },
+          { id: 'vitals', name: 'Vital Signs & Triage', href: '/vitals', icon: Activity, group: 'Clinical Services', permission: 'vitals:view', translationKey: 'nav.vitals' },
+          { id: 'prescriptions', name: 'Prescriptions', href: '/prescriptions', icon: Pill, group: 'Medical Services', permission: 'prescriptions:view', translationKey: 'nav.prescriptions' },
+          { id: 'lab_tests', name: 'Laboratory Orders', href: '/lab-tests', icon: FlaskConical, group: 'Medical Services', permission: 'lab_tests:view', translationKey: 'nav.lab_tests' },
+          { id: 'radiology', name: 'Radiology & Imaging', href: '/radiology', icon: Scan, group: 'Medical Services', permission: 'radiology:view', translationKey: 'nav.radiology' },
+          QR_SCANNER_NAV_ITEM,
+          { id: 'shifts', name: 'Staff Shifts & Roster', href: '/shifts', icon: Clock, group: 'Administration', translationKey: 'nav.shifts' }
         ];
 
       case 'lab_technician':
         return [
-          { id: 'lab_dashboard', name: 'Dashboard', href: '/lab-dashboard', icon: LayoutDashboard, group: 'Daily Workbench', translationKey: 'nav.dashboard' },
+          { id: 'lab_dashboard', name: 'Dashboard', href: '/lab-dashboard', icon: LayoutDashboard, group: 'Main', translationKey: 'nav.dashboard' },
+          { id: 'patients', name: 'Patient Directory', href: '/patients', icon: Users, group: 'Main', permission: 'patients:view', translationKey: 'nav.patients' },
+          { id: 'lab_tests', name: 'Laboratory Orders', href: '/lab-tests', icon: FlaskConical, group: 'Medical Services', permission: 'lab_tests:view', translationKey: 'nav.lab_tests' },
           QR_SCANNER_NAV_ITEM,
-          { id: 'lab_tests', name: 'Laboratory Orders', href: '/lab-tests', icon: FlaskConical, group: 'Records & Schedule', permission: 'lab_tests:view', translationKey: 'nav.lab_tests' },
-          { id: 'patients', name: 'Patient Directory', href: '/patients', icon: Users, group: 'Records & Schedule', permission: 'patients:view', translationKey: 'nav.patients' },
-          { id: 'shifts', name: 'Staff Shifts & Roster', href: '/shifts', icon: Clock, group: 'Duty & Account', translationKey: 'nav.shifts' }
+          { id: 'shifts', name: 'Staff Shifts & Roster', href: '/shifts', icon: Clock, group: 'Administration', translationKey: 'nav.shifts' }
         ];
 
       case 'pharmacist':
         return [
-          { id: 'pharmacy_dashboard', name: 'Dashboard', href: '/pharmacy', icon: LayoutDashboard, group: 'Daily Workbench', translationKey: 'nav.dashboard' },
-          QR_SCANNER_NAV_ITEM,
+          { id: 'pharmacy_dashboard', name: 'Dashboard', href: '/pharmacy', icon: LayoutDashboard, group: 'Main', translationKey: 'nav.dashboard' },
           QUEUE_NAV_ITEM,
-          { id: 'prescriptions', name: 'Prescriptions', href: '/prescriptions', icon: Pill, group: 'Records & Schedule', permission: 'prescriptions:view', translationKey: 'nav.prescriptions' },
-          { id: 'medicines', name: 'Pharmaceutical Catalog', href: '/medicines', icon: Pill, group: 'Records & Schedule', permission: 'medicines:view', translationKey: 'nav.medicines' },
-          { id: 'inventory', name: 'Stock & Inventory', href: '/inventory', icon: Package, group: 'Records & Schedule', permission: 'inventory:view', translationKey: 'nav.inventory' },
-          { id: 'shifts', name: 'Staff Shifts & Roster', href: '/shifts', icon: Clock, group: 'Duty & Account', translationKey: 'nav.shifts' }
+          { id: 'prescriptions', name: 'Prescriptions', href: '/prescriptions', icon: Pill, group: 'Medical Services', permission: 'prescriptions:view', translationKey: 'nav.prescriptions' },
+          { id: 'medicines', name: 'Pharmaceutical Catalog', href: '/medicines', icon: Pill, group: 'Medical Services', permission: 'medicines:view', translationKey: 'nav.medicines' },
+          { id: 'inventory', name: 'Stock & Inventory', href: '/inventory', icon: Package, group: 'Medical Services', permission: 'inventory:view', translationKey: 'nav.inventory' },
+          QR_SCANNER_NAV_ITEM,
+          { id: 'shifts', name: 'Staff Shifts & Roster', href: '/shifts', icon: Clock, group: 'Administration', translationKey: 'nav.shifts' }
         ];
 
       case 'cashier':
         return [
-          { id: 'cashier_dashboard', name: 'Dashboard', href: '/cashier', icon: LayoutDashboard, group: 'Daily Workbench', translationKey: 'nav.dashboard' },
-          { id: 'cashier_pos', name: 'Cashier POS & Register', href: '/cashier-workflow', icon: Receipt, group: 'Daily Workbench', translationKey: 'nav.cashier' },
+          { id: 'cashier_dashboard', name: 'Dashboard', href: '/cashier', icon: LayoutDashboard, group: 'Main', translationKey: 'nav.dashboard' },
           QR_SCANNER_NAV_ITEM,
-          { id: 'invoices', name: 'Patient Invoices', href: '/invoices', icon: FileText, group: 'Records & Schedule', permission: 'invoices:view', translationKey: 'nav.invoices' },
-          { id: 'payments', name: 'Payment Transactions', href: '/payments', icon: CreditCard, group: 'Records & Schedule', permission: 'payments:view', translationKey: 'nav.payments' },
-          { id: 'finance_reports', name: 'Financial Reports', href: '/finance-reports', icon: BarChart2, group: 'Duty & Account', permission: 'finance_reports:view', translationKey: 'nav.finance_reports' }
+          { id: 'cashier_pos', name: 'Cashier POS & Register', href: '/cashier-workflow', icon: Receipt, group: 'Administration', translationKey: 'nav.cashier' },
+          { id: 'invoices', name: 'Patient Invoices', href: '/invoices', icon: FileText, group: 'Administration', permission: 'invoices:view', translationKey: 'nav.invoices' },
+          { id: 'payments', name: 'Payment Transactions', href: '/payments', icon: CreditCard, group: 'Administration', permission: 'payments:view', translationKey: 'nav.payments' },
+          { id: 'finance_reports', name: 'Financial Reports', href: '/finance-reports', icon: BarChart2, group: 'Administration', permission: 'finance_reports:view', translationKey: 'nav.finance_reports' }
         ];
 
       case 'hospital_manager':
         return [
-          { id: 'dashboard', name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, group: 'Daily Workbench', translationKey: 'nav.dashboard' },
-          QR_SCANNER_NAV_ITEM,
+          { id: 'dashboard', name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, group: 'Main', translationKey: 'nav.dashboard' },
           QUEUE_NAV_ITEM,
-          { id: 'shifts', name: 'Staff Shifts & Rosters', href: '/shifts', icon: Clock, group: 'Records & Schedule', translationKey: 'nav.shifts' },
-          { id: 'departments_admin', name: 'Hospital Departments', href: '/departments-admin', icon: Building2, group: 'Records & Schedule', permission: 'admin:departments', translationKey: 'nav.departments' },
-          { id: 'admissions', name: 'Inpatient Admissions', href: '/admissions', icon: Bed, group: 'Records & Schedule', permission: 'admissions:view', translationKey: 'nav.admissions' },
-          { id: 'beds', name: 'Ward & Bed Management', href: '/beds', icon: Bed, group: 'Records & Schedule', permission: 'beds:view', translationKey: 'nav.beds' },
+          { id: 'admissions', name: 'Inpatient Admissions', href: '/admissions', icon: Bed, group: 'Clinical Services', permission: 'admissions:view', translationKey: 'nav.admissions' },
+          { id: 'beds', name: 'Ward & Bed Management', href: '/beds', icon: Bed, group: 'Clinical Services', permission: 'beds:view', translationKey: 'nav.beds' },
+          QR_SCANNER_NAV_ITEM,
+          { id: 'shifts', name: 'Staff Shifts & Rosters', href: '/shifts', icon: Clock, group: 'Administration', translationKey: 'nav.shifts' },
+          { id: 'departments_admin', name: 'Hospital Departments', href: '/departments-admin', icon: Building2, group: 'Administration', permission: 'admin:departments', translationKey: 'nav.departments' },
           INSTITUTIONAL_AFFAIRS_ITEM,
-          { id: 'reports', name: 'Operational Analytics', href: '/reports', icon: BarChart2, group: 'Duty & Account', permission: 'reports:view', translationKey: 'nav.reports' },
-          { id: 'finance_reports', name: 'Financial Reports', href: '/finance-reports', icon: BarChart2, group: 'Duty & Account', permission: 'finance_reports:view', translationKey: 'nav.finance_reports' }
+          { id: 'reports', name: 'Operational Analytics', href: '/reports', icon: BarChart2, group: 'Administration', permission: 'reports:view', translationKey: 'nav.reports' },
+          { id: 'finance_reports', name: 'Financial Reports', href: '/finance-reports', icon: BarChart2, group: 'Administration', permission: 'finance_reports:view', translationKey: 'nav.finance_reports' }
         ];
 
       case 'admin':
         return [
-          { id: 'dashboard', name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, group: 'Daily Workbench', translationKey: 'nav.dashboard' },
-          QR_SCANNER_NAV_ITEM,
+          { id: 'dashboard', name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, group: 'Main', translationKey: 'nav.dashboard' },
           QUEUE_NAV_ITEM,
-          ...allUserMgmtItems,
-          { id: 'shifts', name: 'Staff Shifts & Rosters', href: '/shifts', icon: Clock, group: 'Records & Schedule', translationKey: 'nav.shifts' },
-          { id: 'departments_admin', name: 'Hospital Departments', href: '/departments-admin', icon: Building2, group: 'Records & Schedule', permission: 'admin:departments', translationKey: 'nav.departments' },
-          { id: 'services_admin', name: 'Clinical Services', href: '/services-admin', icon: Package, group: 'Records & Schedule', permission: 'admin:departments', translationKey: 'nav.services' },
+          QR_SCANNER_NAV_ITEM,
+          { id: 'shifts', name: 'Staff Shifts & Rosters', href: '/shifts', icon: Clock, group: 'Administration', translationKey: 'nav.shifts' },
+          { id: 'departments_admin', name: 'Hospital Departments', href: '/departments-admin', icon: Building2, group: 'Administration', permission: 'admin:departments', translationKey: 'nav.departments' },
+          { id: 'services_admin', name: 'Clinical Services', href: '/services-admin', icon: Package, group: 'Administration', permission: 'admin:departments', translationKey: 'nav.services' },
           INSTITUTIONAL_AFFAIRS_ITEM,
-          { id: 'reports', name: 'Operational Analytics', href: '/reports', icon: BarChart2, group: 'Duty & Account', permission: 'reports:view', translationKey: 'nav.reports' },
-          { id: 'finance_reports', name: 'Financial Reports', href: '/finance-reports', icon: BarChart2, group: 'Duty & Account', permission: 'finance_reports:view', translationKey: 'nav.finance_reports' }
+          { id: 'reports', name: 'Operational Analytics', href: '/reports', icon: BarChart2, group: 'Administration', permission: 'reports:view', translationKey: 'nav.reports' },
+          { id: 'finance_reports', name: 'Financial Reports', href: '/finance-reports', icon: BarChart2, group: 'Administration', permission: 'finance_reports:view', translationKey: 'nav.finance_reports' },
+          ...allUserMgmtItems
         ];
 
       case 'super_admin':
         return [
-          { id: 'dashboard', name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, group: 'Daily Workbench', translationKey: 'nav.dashboard' },
-          QR_SCANNER_NAV_ITEM,
+          { id: 'dashboard', name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, group: 'Main', translationKey: 'nav.dashboard' },
           QUEUE_NAV_ITEM,
-          ...allUserMgmtItems,
-          { id: 'shifts', name: 'Staff Shifts & Rosters', href: '/shifts', icon: Clock, group: 'Records & Schedule', translationKey: 'nav.shifts' },
-          { id: 'departments_admin', name: 'Hospital Departments', href: '/departments-admin', icon: Building2, group: 'Records & Schedule', permission: 'admin:departments', translationKey: 'nav.departments' },
-          { id: 'services_admin', name: 'Clinical Services', href: '/services-admin', icon: Package, group: 'Records & Schedule', permission: 'admin:departments', translationKey: 'nav.services' },
+          QR_SCANNER_NAV_ITEM,
+          { id: 'shifts', name: 'Staff Shifts & Rosters', href: '/shifts', icon: Clock, group: 'Administration', translationKey: 'nav.shifts' },
+          { id: 'departments_admin', name: 'Hospital Departments', href: '/departments-admin', icon: Building2, group: 'Administration', permission: 'admin:departments', translationKey: 'nav.departments' },
+          { id: 'services_admin', name: 'Clinical Services', href: '/services-admin', icon: Package, group: 'Administration', permission: 'admin:departments', translationKey: 'nav.services' },
           INSTITUTIONAL_AFFAIRS_ITEM,
-          { id: 'audit', name: 'Audit Trail & Security', href: '/audit', icon: Shield, group: 'Duty & Account', permission: 'audit:view', translationKey: 'nav.audit' },
-          { id: 'qr_audit', name: 'Patient QR & Safety Audit', href: '/admin/qr-audit', icon: ShieldCheck, group: 'Duty & Account', translationKey: 'nav.qr_audit' },
-          { id: 'reports', name: 'Operational Analytics', href: '/reports', icon: BarChart2, group: 'Duty & Account', permission: 'reports:view', translationKey: 'nav.reports' },
-          { id: 'finance_reports', name: 'Financial Reports', href: '/finance-reports', icon: BarChart2, group: 'Duty & Account', permission: 'finance_reports:view', translationKey: 'nav.finance_reports' }
+          { id: 'reports', name: 'Operational Analytics', href: '/reports', icon: BarChart2, group: 'Administration', permission: 'reports:view', translationKey: 'nav.reports' },
+          { id: 'finance_reports', name: 'Financial Reports', href: '/finance-reports', icon: BarChart2, group: 'Administration', permission: 'finance_reports:view', translationKey: 'nav.finance_reports' },
+          ...allUserMgmtItems,
+          { id: 'audit', name: 'Audit Trail & Security', href: '/audit', icon: Shield, group: 'System Management', permission: 'audit:view', translationKey: 'nav.audit' },
+          { id: 'qr_audit', name: 'Patient QR & Safety Audit', href: '/admin/qr-audit', icon: ShieldCheck, group: 'System Management', translationKey: 'nav.qr_audit' }
         ];
 
       case 'patient':
       default:
         return [
-          { id: 'patient_portal', name: 'Dashboard', href: '/patient-portal', icon: LayoutDashboard, group: 'Daily Workbench', translationKey: 'nav.patient_portal' },
-          { id: 'appointments', name: 'Appointments Schedule', href: '/appointments', icon: Calendar, group: 'Records & Schedule', permission: 'appointments:view', translationKey: 'nav.appointments' },
-          { id: 'prescriptions', name: 'Prescriptions', href: '/prescriptions', icon: Pill, group: 'Records & Schedule', permission: 'prescriptions:view', translationKey: 'nav.prescriptions' },
-          { id: 'invoices', name: 'Patient Invoices', href: '/invoices', icon: FileText, group: 'Records & Schedule', permission: 'invoices:view', translationKey: 'nav.invoices' }
+          { id: 'patient_portal', name: 'Dashboard', href: '/patient-portal', icon: LayoutDashboard, group: 'Main', translationKey: 'nav.patient_portal' },
+          { id: 'appointments', name: 'Appointments Schedule', href: '/appointments', icon: Calendar, group: 'Main', permission: 'appointments:view', translationKey: 'nav.appointments' },
+          { id: 'prescriptions', name: 'Prescriptions', href: '/prescriptions', icon: Pill, group: 'Medical Services', permission: 'prescriptions:view', translationKey: 'nav.prescriptions' },
+          { id: 'invoices', name: 'Patient Invoices', href: '/invoices', icon: FileText, group: 'Administration', permission: 'invoices:view', translationKey: 'nav.invoices' }
         ];
     }
   };
@@ -453,172 +453,262 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
 
   const isCollapsed = sidebarCollapsed && !sidebarHovered;
 
+  const groupedNavItems = React.useMemo(() => {
+    const order = ['Main', 'Clinical Services', 'Medical Services', 'Administration', 'System Management'];
+    const groups: Array<{ group: string; items: NavItem[] }> = [];
+    const map = new Map<string, NavItem[]>();
+    for (const item of navItems) {
+      const g = item.group || 'Main';
+      if (!map.has(g)) map.set(g, []);
+      map.get(g)!.push(item);
+    }
+    for (const g of order) {
+      const list = map.get(g);
+      if (list && list.length > 0) {
+        groups.push({ group: g, items: list });
+        map.delete(g);
+      }
+    }
+    map.forEach((list, g) => {
+      if (list.length > 0) groups.push({ group: g, items: list });
+    });
+    return groups;
+  }, [navItems]);
+
+  const breadcrumbTrail = React.useMemo(() => {
+    const segments = location.pathname.split('/').filter(Boolean);
+    const labelMap: Record<string, string> = {
+      dashboard: 'Dashboard',
+      patients: 'Patients',
+      doctors: 'Medical Doctors',
+      appointments: 'Appointments',
+      vitals: 'Vital Signs',
+      prescriptions: 'Prescriptions',
+      'lab-tests': 'Laboratory',
+      'lab-dashboard': 'Laboratory Dashboard',
+      admissions: 'Inpatient (IPD)',
+      beds: 'Beds & Wards',
+      invoices: 'Billing & Invoices',
+      payments: 'Payments',
+      reception: 'Reception',
+      'reception-workflow': 'Reception & Intake',
+      triage: 'Triage Desk',
+      nurse: 'Triage & Nursing',
+      doctor: 'Doctor Dashboard',
+      consultation: 'Doctor Consultation',
+      pharmacy: 'Pharmacy',
+      medicines: 'Medicines',
+      inventory: 'Inventory',
+      cashier: 'Cashier',
+      'cashier-workflow': 'Cashier POS',
+      'finance-reports': 'Financial Reports',
+      reports: 'Analytics & Reports',
+      insurance: 'Insurance',
+      shifts: 'Staff Shifts',
+      'departments-admin': 'Departments',
+      'services-admin': 'Clinical Services',
+      'queue-management': 'Patient Queue',
+      'qr-scanner': 'QR Scanner',
+      admin: 'System Management',
+      users: 'User Management',
+      roles: 'Roles & Permissions',
+      'qr-audit': 'QR Safety Audit',
+      audit: 'Security Audit Logs',
+      board: 'Institutional Affairs',
+      'birth-certificates': 'Birth Records',
+      'death-certificates': 'Death Records',
+      scholarships: 'Medical Scholarships',
+      specializations: 'Clinical Specializations',
+      training: 'Training & Development',
+      members: 'Board Members',
+      meetings: 'Board Meetings',
+      'patient-portal': 'Patient Portal',
+    };
+    if (segments.length === 0) return [{ label: 'Dashboard', path: '/' }];
+    return segments.map((seg, idx) => ({
+      label: labelMap[seg] || seg.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+      path: '/' + segments.slice(0, idx + 1).join('/')
+    }));
+  }, [location.pathname]);
+
   const renderNavLinks = (isDrawer = false) => {
     return (
-      <nav className="p-3 space-y-1">
-        {navItems.map(item => {
-          const Icon = item.icon;
-          const hasChildren = !!(item.children && item.children.length > 0);
+      <nav className="px-3 py-2 space-y-4">
+        {groupedNavItems.map(({ group, items }) => (
+          <div key={group} className="space-y-1">
+            {(!isCollapsed || isDrawer) ? (
+              <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-white/55 select-none">
+                {group}
+              </div>
+            ) : (
+              <div className="mx-2 my-1.5 h-px bg-white/15" />
+            )}
 
-          if (hasChildren && item.children) {
-            const visibleChildren = item.children.filter(child => !child.permission || can(child.permission));
-            if (visibleChildren.length === 0) return null;
+            {items.map(item => {
+              const Icon = item.icon;
+              const hasChildren = !!(item.children && item.children.length > 0);
 
-            const hasActiveChild = visibleChildren.some(
-              child => location.pathname === child.href || (child.href !== '/' && location.pathname.startsWith(child.href))
-            );
-            const isExpanded = !!expandedMenus[item.id];
+              if (hasChildren && item.children) {
+                const visibleChildren = item.children.filter(child => !child.permission || can(child.permission));
+                if (visibleChildren.length === 0) return null;
 
-            return (
-              <div key={item.id} className="relative group">
-                <button
-                  type="button"
-                  onClick={() => setExpandedMenus(prev => ({ ...prev, [item.id]: !prev[item.id] }))}
-                  aria-expanded={isExpanded}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${
-                    hasActiveChild
-                      ? 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 shadow-xs'
-                      : 'text-slate-300 hover:text-white hover:bg-navy-800/70 border border-transparent'
+                const hasActiveChild = visibleChildren.some(
+                  child => location.pathname === child.href || (child.href !== '/' && location.pathname.startsWith(child.href))
+                );
+                const isExpanded = !!expandedMenus[item.id];
+
+                return (
+                  <div key={item.id} className="relative group">
+                    <button
+                      type="button"
+                      onClick={() => setExpandedMenus(prev => ({ ...prev, [item.id]: !prev[item.id] }))}
+                      aria-expanded={isExpanded}
+                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-semibold text-xs transition-all cursor-pointer ${
+                        hasActiveChild
+                          ? 'bg-[#0D9488] text-white shadow-sm'
+                          : 'text-white/85 hover:text-white hover:bg-[#173E5B]'
+                      }`}
+                      title={isCollapsed && !isDrawer ? item.name : undefined}
+                    >
+                      <Icon className="w-4 h-4 shrink-0 text-white transition-transform group-hover:scale-105" />
+                      {(!isCollapsed || isDrawer) && (
+                        <>
+                          <span className="truncate flex-1 text-left">{item.name}</span>
+                          <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-white/15 text-white">
+                            {visibleChildren.length}
+                          </span>
+                          <ChevronDown className={`w-3.5 h-3.5 shrink-0 text-white/80 transition-transform duration-200 ${isExpanded ? 'rotate-180 text-white' : ''}`} />
+                        </>
+                      )}
+                    </button>
+
+                    {/* Nested Submenus (Expanded Desktop Sidebar or Mobile Drawer) */}
+                    {isExpanded && (!isCollapsed || isDrawer) && (
+                      <div className="mt-1 ml-3.5 pl-2.5 border-l border-white/20 space-y-1">
+                        {visibleChildren.map(child => {
+                          const ChildIcon = child.icon;
+                          const isChildActive = location.pathname === child.href || (child.href !== '/' && location.pathname.startsWith(child.href));
+                          return (
+                            <Link
+                              key={child.id}
+                              to={child.href}
+                              onClick={() => isDrawer && setSidebarOpen(false)}
+                              className={`flex items-center gap-2.5 px-2.5 py-2 rounded-xl font-medium text-[11px] transition-all cursor-pointer ${
+                                isChildActive
+                                  ? 'bg-[#0D9488] text-white font-semibold shadow-2xs'
+                                  : 'text-white/80 hover:text-white hover:bg-[#173E5B]'
+                              }`}
+                            >
+                              <ChildIcon className="w-3.5 h-3.5 shrink-0 text-white" />
+                              <span className="truncate">{child.name}</span>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {/* Hover Flyout Submenu when Desktop Sidebar is Collapsed */}
+                    {isCollapsed && !isDrawer && (
+                      <div className="hidden group-hover:flex flex-col absolute left-full top-0 ml-2 w-60 p-2 bg-[#123B5D] text-white rounded-2xl shadow-2xl border border-[#173E5B] z-50 space-y-1">
+                        <div className="px-2.5 py-1.5 text-[11px] font-bold text-white border-b border-white/15 mb-0.5">
+                          {item.name}
+                        </div>
+                        {visibleChildren.map(child => {
+                          const ChildIcon = child.icon;
+                          const isChildActive = location.pathname === child.href || (child.href !== '/' && location.pathname.startsWith(child.href));
+                          return (
+                            <Link
+                              key={child.id}
+                              to={child.href}
+                              className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                                isChildActive
+                                  ? 'bg-[#0D9488] text-white'
+                                  : 'text-white/85 hover:text-white hover:bg-[#173E5B]'
+                              }`}
+                            >
+                              <ChildIcon className="w-3.5 h-3.5 shrink-0 text-white" />
+                              <span className="truncate">{child.name}</span>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              }
+
+              const isActive = location.pathname === item.href || (item.href !== '/' && location.pathname.startsWith(item.href));
+              const badgeCount = getWorkloadBadge(item.id, item.href);
+
+              return (
+                <Link
+                  key={item.id}
+                  to={item.href}
+                  onClick={() => isDrawer && setSidebarOpen(false)}
+                  className={`flex items-center gap-3 px-3 py-2.5 rounded-xl font-semibold text-xs transition-all relative group cursor-pointer ${
+                    isActive
+                      ? 'bg-[#0D9488] text-white shadow-sm'
+                      : 'text-white/85 hover:text-white hover:bg-[#173E5B]'
                   }`}
                   title={isCollapsed && !isDrawer ? item.name : undefined}
                 >
-                  <Icon className={`w-4 h-4 shrink-0 transition-transform ${hasActiveChild ? 'text-cyan-400 scale-110' : 'group-hover:text-cyan-400 group-hover:scale-105'}`} />
+                  <Icon className="w-4 h-4 shrink-0 text-white transition-transform group-hover:scale-105" />
                   {(!isCollapsed || isDrawer) && (
-                    <>
-                      <span className="truncate flex-1 text-left">{item.name}</span>
-                      <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-navy-900/90 text-slate-400 border border-navy-700/70">
-                        {visibleChildren.length}
-                      </span>
-                      <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${isExpanded ? 'rotate-180 text-cyan-400' : 'text-slate-400'}`} />
-                    </>
+                    <span className="truncate">{item.name}</span>
                   )}
-                </button>
-
-                {/* Nested Submenus (Expanded Desktop Sidebar or Mobile Drawer) */}
-                {isExpanded && (!isCollapsed || isDrawer) && (
-                  <div className="mt-1 ml-3.5 pl-2.5 border-l border-navy-800 space-y-1">
-                    {visibleChildren.map(child => {
-                      const ChildIcon = child.icon;
-                      const isChildActive = location.pathname === child.href || (child.href !== '/' && location.pathname.startsWith(child.href));
-                      return (
-                        <Link
-                          key={child.id}
-                          to={child.href}
-                          onClick={() => isDrawer && setSidebarOpen(false)}
-                          className={`flex items-center gap-2.5 px-2.5 py-2 rounded-xl font-semibold text-[11px] transition-all cursor-pointer ${
-                            isChildActive
-                              ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 shadow-2xs'
-                              : 'text-slate-400 hover:text-white hover:bg-navy-800/70 border border-transparent'
-                          }`}
-                        >
-                          <ChildIcon className={`w-3.5 h-3.5 shrink-0 ${isChildActive ? 'text-cyan-400' : 'text-slate-400'}`} />
-                          <span className="truncate">{child.name}</span>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {/* Hover Flyout Submenu when Desktop Sidebar is Collapsed */}
-                {isCollapsed && !isDrawer && (
-                  <div className="hidden group-hover:flex flex-col absolute left-full top-0 ml-2 w-60 p-2 bg-navy-900 text-white rounded-2xl shadow-2xl border border-navy-700 z-50 space-y-1">
-                    <div className="px-2.5 py-1.5 text-[11px] font-extrabold text-cyan-300 border-b border-navy-800 mb-0.5">
-                      {item.name}
-                    </div>
-                    {visibleChildren.map(child => {
-                      const ChildIcon = child.icon;
-                      const isChildActive = location.pathname === child.href || (child.href !== '/' && location.pathname.startsWith(child.href));
-                      return (
-                        <Link
-                          key={child.id}
-                          to={child.href}
-                          className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                            isChildActive
-                              ? 'bg-cyan-500/20 text-cyan-300'
-                              : 'text-slate-300 hover:text-white hover:bg-navy-800'
-                          }`}
-                        >
-                          <ChildIcon className="w-3.5 h-3.5 shrink-0 text-cyan-400" />
-                          <span className="truncate">{child.name}</span>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            );
-          }
-
-          const isActive = location.pathname === item.href || (item.href !== '/' && location.pathname.startsWith(item.href));
-          const badgeCount = getWorkloadBadge(item.id, item.href);
-
-          return (
-            <Link
-              key={item.id}
-              to={item.href}
-              onClick={() => isDrawer && setSidebarOpen(false)}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl font-bold text-xs transition-all relative group cursor-pointer ${
-                isActive
-                  ? 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 shadow-xs'
-                  : 'text-slate-400 hover:text-white hover:bg-navy-800/70 border border-transparent'
-              }`}
-              title={isCollapsed && !isDrawer ? item.name : undefined}
-            >
-              <Icon className={`w-4 h-4 shrink-0 transition-transform ${isActive ? 'text-cyan-400 scale-110' : 'group-hover:text-cyan-400 group-hover:scale-105'}`} />
-              {(!isCollapsed || isDrawer) && (
-                <span className="truncate">{item.name}</span>
-              )}
-              {badgeCount !== null && (
-                <span className={`ml-auto px-1.5 py-0.5 rounded-full text-[10px] font-black shrink-0 ${
-                  isActive
-                    ? 'bg-cyan-500 text-white'
-                    : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                }`}>
-                  {badgeCount}
-                </span>
-              )}
-
-              {/* Collapsed Tooltip */}
-              {isCollapsed && !isDrawer && (
-                <div className="hidden group-hover:flex absolute left-full ml-3 px-3 py-1.5 bg-navy-900 text-white text-xs font-bold rounded-xl shadow-2xl border border-navy-700 whitespace-nowrap z-50 pointer-events-none items-center gap-2">
-                  <span>{item.name}</span>
                   {badgeCount !== null && (
-                    <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-cyan-500 text-white font-mono">
+                    <span className={`ml-auto px-1.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                      isActive
+                        ? 'bg-white text-[#123B5D]'
+                        : 'bg-[#0D9488] text-white'
+                    }`}>
                       {badgeCount}
                     </span>
                   )}
-                </div>
-              )}
-            </Link>
-          );
-        })}
+
+                  {/* Collapsed Tooltip */}
+                  {isCollapsed && !isDrawer && (
+                    <div className="hidden group-hover:flex absolute left-full ml-3 px-3 py-1.5 bg-[#173E5B] text-white text-xs font-bold rounded-xl shadow-2xl border border-white/15 whitespace-nowrap z-50 pointer-events-none items-center gap-2">
+                      <span>{item.name}</span>
+                      {badgeCount !== null && (
+                        <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-[#0D9488] text-white font-mono">
+                          {badgeCount}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </Link>
+              );
+            })}
+          </div>
+        ))}
       </nav>
     );
   };
 
   return (
     <>
-      {/* ── DESKTOP COLLAPSIBLE SIDEBAR (>= lg) ────────────────────── */}
+      {/* ── DESKTOP COLLAPSIBLE SIDEBAR (>= lg) (#123B5D Navy + #0D9488 Teal Active) ── */}
       <aside
         onMouseEnter={() => sidebarCollapsed && setSidebarHovered(true)}
         onMouseLeave={() => sidebarCollapsed && setSidebarHovered(false)}
-        className={`hidden lg:flex flex-col fixed inset-y-0 left-0 z-40 bg-navy-950/95 backdrop-blur-md border-r border-navy-800/80 transition-all duration-300 select-none ${
+        className={`hidden lg:flex flex-col fixed inset-y-0 left-0 z-40 bg-[#123B5D] text-white border-r border-[#173E5B] shadow-md transition-all duration-300 select-none ${
           isCollapsed ? 'w-18' : 'w-64'
         }`}
       >
         {/* Brand Header */}
-        <div className="h-16 px-4 flex items-center justify-between border-b border-navy-800/80 shrink-0">
+        <div className="h-16 px-4 flex items-center justify-between border-b border-white/10 shrink-0">
           <Link to="/" className="flex items-center gap-3 min-w-0 group">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-600 via-blue-600 to-indigo-600 flex items-center justify-center text-white font-black text-sm shadow-md group-hover:scale-105 transition-transform shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[#0D9488] flex items-center justify-center text-white font-black text-sm shadow-sm group-hover:scale-105 transition-transform shrink-0">
               AKEH
             </div>
             {!isCollapsed && (
               <div className="min-w-0 leading-tight">
-                <span className="block font-black text-xs text-white truncate">
-                  {language === 'am' ? 'ዓለም ከተማ ሆስፒታል' : 'Alem Ketema Hospital'}
+                <span className="block font-bold text-xs text-white truncate">
+                  {language === 'am' ? 'ዓለም ከተማ ሆስፒታል' : 'Alem Ketema Enat'}
                 </span>
-                <span className="block text-[10px] font-bold text-cyan-400 capitalize truncate">
-                  {formatRoleName(user?.role)}
+                <span className="block text-[10px] font-medium text-teal-200 truncate">
+                  General Hospital HMS
                 </span>
               </div>
             )}
@@ -630,12 +720,31 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
           {renderNavLinks(false)}
         </div>
 
-        {/* Sidebar Footer with Collapse Toggle */}
-        <div className="p-3 border-t border-navy-800/80 shrink-0">
+        {/* Sidebar Bottom User Profile & Collapse Section */}
+        <div className="p-3 border-t border-white/10 bg-[#173E5B]/60 space-y-2 shrink-0">
+          <div className={`flex items-center gap-2.5 ${isCollapsed ? 'justify-center' : 'px-1.5 py-1'}`}>
+            <ProfileAvatar
+              userId={user?.id || 0}
+              hasPhoto={!!user?.profilePhotoUpdatedAt}
+              photoVersion={user?.profilePhotoUpdatedAt}
+              initials={(user?.firstName?.[0] || 'U').toUpperCase()}
+              className="w-8 h-8 rounded-xl bg-[#0D9488] text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs"
+            />
+            {!isCollapsed && (
+              <div className="min-w-0 flex-1 leading-tight">
+                <span className="block text-xs font-bold text-white truncate">
+                  {user?.firstName} {user?.lastName}
+                </span>
+                <span className="block text-[10px] text-teal-200 font-semibold truncate">
+                  {formatRoleName(user?.role)}
+                </span>
+              </div>
+            )}
+          </div>
           <button
             type="button"
             onClick={() => setSidebarCollapsed(prev => !prev)}
-            className="w-full flex items-center justify-center gap-2 p-2 rounded-xl text-slate-400 hover:text-slate-100 hover:bg-navy-800/60 transition cursor-pointer text-xs font-semibold"
+            className="w-full flex items-center justify-center gap-2 p-2 rounded-xl text-white/80 hover:text-white hover:bg-white/10 transition cursor-pointer text-xs font-semibold"
             title={sidebarCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
           >
             {sidebarCollapsed ? (
@@ -643,66 +752,91 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
             ) : (
               <>
                 <ChevronLeft className="w-4 h-4" />
-                <span className="truncate">{language === 'am' ? 'ማሳነሻ' : 'Collapse'}</span>
+                <span className="truncate">{language === 'am' ? 'ማሳነሻ' : 'Collapse Sidebar'}</span>
               </>
             )}
           </button>
         </div>
       </aside>
 
-      {/* ── TOP NAVIGATION BAR (All screen sizes) ───────────────────── */}
-      <header className={`sticky top-0 z-[80] h-14 sm:h-16 px-2.5 sm:px-6 bg-navy-950/98 backdrop-blur-md border-b border-navy-800/80 shadow-md transition-all duration-300 ${
+      {/* ── CLEAN WHITE TOP NAVBAR (#FFFFFF) ───────────────────────── */}
+      <header className={`sticky top-0 z-[80] h-14 sm:h-16 px-3 sm:px-6 bg-white dark:bg-navy-950 border-b border-[#E2E8F0] dark:border-navy-800 shadow-[0_1px_2px_rgba(18,59,93,0.04)] transition-all duration-300 ${
         isCollapsed ? 'lg:pl-22' : 'lg:pl-70'
       }`}>
         <div className="h-full flex items-center justify-between gap-2 sm:gap-3">
-          {/* Left: Mobile Hamburger & Hospital Logo */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          {/* Left: Sidebar Toggle, Breadcrumb & Global Search */}
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="lg:hidden flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-navy-900 border border-navy-700/80 text-cyan-400 active:scale-95 transition cursor-pointer"
+              className="lg:hidden flex items-center justify-center w-9 h-9 rounded-xl bg-[#F4F7FA] hover:bg-[#EAF2F8] border border-[#E2E8F0] text-[#123B5D] transition cursor-pointer shrink-0"
               aria-label="Open Navigation Menu"
             >
-              <Menu className="w-5 h-5 text-cyan-400" />
+              <Menu className="w-5 h-5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed(prev => !prev)}
+              className="hidden lg:flex items-center justify-center w-9 h-9 rounded-xl bg-[#F4F7FA] dark:bg-navy-900 hover:bg-[#EAF2F8] dark:hover:bg-navy-800 border border-[#E2E8F0] dark:border-navy-700 text-[#123B5D] dark:text-slate-200 transition cursor-pointer shrink-0"
+              aria-label="Toggle Sidebar"
+              title="Toggle Sidebar"
+            >
+              <Menu className="w-4 h-4" />
             </button>
 
             {/* Mobile Logo Brand */}
-            <Link to="/" className="lg:hidden flex items-center gap-1.5 sm:gap-2 select-none shrink-0">
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-cyan-600 via-blue-600 to-indigo-600 flex items-center justify-center text-white font-black text-xs shadow-xs shrink-0">
+            <Link to="/" className="lg:hidden flex items-center gap-2 select-none shrink-0">
+              <div className="w-8 h-8 rounded-xl bg-[#123B5D] flex items-center justify-center text-white font-black text-xs shadow-xs shrink-0">
                 AKEH
               </div>
-              <span className="hidden min-[380px]:inline-block font-extrabold text-xs text-white truncate max-w-[75px] min-[420px]:max-w-[120px] sm:max-w-none">
+              <span className="hidden min-[380px]:inline-block font-bold text-xs text-[#123B5D] dark:text-white truncate max-w-[90px] sm:max-w-none">
                 Alem Ketema
               </span>
             </Link>
 
+            {/* Breadcrumb Navigation (>= md) */}
+            <nav aria-label="Breadcrumb" className="hidden xl:flex items-center gap-1.5 text-xs font-medium text-[#64748B] dark:text-slate-400 truncate max-w-xs">
+              <Link to="/" className="hover:text-[#123B5D] dark:hover:text-white transition-colors">
+                AKEH
+              </Link>
+              {breadcrumbTrail.map((crumb, idx) => (
+                <React.Fragment key={crumb.path}>
+                  <ChevronRight className="w-3.5 h-3.5 text-[#94A3B8] shrink-0" />
+                  <span className={idx === breadcrumbTrail.length - 1 ? 'font-bold text-[#123B5D] dark:text-white truncate' : 'truncate'}>
+                    {crumb.label}
+                  </span>
+                </React.Fragment>
+              ))}
+            </nav>
+
             {/* Desktop Patient Search & QR Scanner Pill (>= sm) */}
-            <div className="hidden sm:flex items-center rounded-xl border border-navy-700/80 bg-navy-900/60 p-0.5 shadow-2xs hover:border-cyan-500/50 transition">
+            <div className="hidden sm:flex items-center rounded-xl border border-[#E2E8F0] dark:border-navy-700 bg-[#F4F7FA] dark:bg-navy-900 p-0.5 hover:border-[#0D9488] transition">
               <button
                 type="button"
                 onClick={() => setQuickSearchOpen(true)}
-                className="flex items-center gap-2 px-2.5 py-1 text-slate-300 hover:text-cyan-400 text-xs transition rounded-lg cursor-pointer"
+                className="flex items-center gap-2 px-2.5 py-1 text-[#64748B] dark:text-slate-300 hover:text-[#123B5D] dark:hover:text-white text-xs transition rounded-lg cursor-pointer"
                 title="Search patient by Name, Phone, or MRN (Ctrl + K)"
               >
-                <Search className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                <span className="truncate max-w-[130px] sm:max-w-xs font-semibold">
-                  {language === 'am' ? 'ታካሚ ፈልግ...' : 'Find patient...'}
+                <Search className="w-3.5 h-3.5 text-[#0D9488] shrink-0" />
+                <span className="truncate max-w-[120px] sm:max-w-[160px] font-medium">
+                  {language === 'am' ? 'ታካሚ ፈልግ...' : 'Search patient...'}
                 </span>
-                <kbd className="hidden md:inline-block font-mono text-[10px] bg-navy-800 px-1.5 py-0.5 rounded border border-navy-700 text-slate-400">
+                <kbd className="hidden md:inline-block font-mono text-[10px] bg-white dark:bg-navy-800 px-1.5 py-0.5 rounded border border-[#E2E8F0] dark:border-navy-700 text-[#64748B]">
                   Ctrl+K
                 </kbd>
               </button>
 
               {canScanPatientQr && (
                 <>
-                  <div className="h-4 w-px bg-navy-700 mx-0.5" />
+                  <div className="h-4 w-px bg-[#E2E8F0] dark:bg-navy-700 mx-0.5" />
                   <button
                     type="button"
                     onClick={() => setPatientScannerOpen(true)}
-                    className="flex items-center gap-1 px-2 py-1 text-xs font-bold text-teal-400 hover:bg-teal-950/40 rounded-lg transition cursor-pointer"
+                    className="flex items-center gap-1 px-2 py-1 text-xs font-semibold text-[#0D9488] hover:bg-[#EAF2F8] dark:hover:bg-teal-950/40 rounded-lg transition cursor-pointer"
                     title="Scan Patient QR Wristband"
                   >
-                    <Scan className="h-3.5 w-3.5 text-teal-400" />
+                    <Scan className="h-3.5 w-3.5" />
                     <span className="hidden md:inline">Scan QR</span>
                   </button>
                 </>
@@ -711,12 +845,12 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
           </div>
 
           {/* Right Action Icons */}
-          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {/* Mobile Search Button (< sm) */}
             <button
               type="button"
               onClick={() => setQuickSearchOpen(true)}
-              className="sm:hidden flex items-center justify-center w-8 h-8 rounded-xl border border-navy-700/80 bg-navy-900/60 text-cyan-400 hover:bg-navy-800 transition cursor-pointer shrink-0"
+              className="sm:hidden flex items-center justify-center w-8 h-8 rounded-xl border border-[#E2E8F0] dark:border-navy-700 bg-[#F4F7FA] dark:bg-navy-900 text-[#123B5D] dark:text-cyan-400 hover:bg-[#EAF2F8] transition cursor-pointer shrink-0"
               title="Search patient"
             >
               <Search className="w-4 h-4" />
@@ -727,14 +861,14 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
               <button
                 type="button"
                 onClick={() => setDutyModalOpen(true)}
-                className={`hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border transition cursor-pointer shrink-0 ${
+                className={`hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border transition cursor-pointer shrink-0 ${
                   dutyStatus?.isOnDuty
-                    ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                    : 'bg-navy-800 text-slate-400 border-navy-700'
+                    ? 'bg-emerald-50 dark:bg-emerald-500/10 text-[#16A34A] dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/30'
+                    : 'bg-[#F4F7FA] dark:bg-navy-800 text-[#64748B] dark:text-slate-400 border-[#E2E8F0] dark:border-navy-700'
                 }`}
                 title="Click to view duty details and clock in / out"
               >
-                <span className={`w-2 h-2 rounded-full ${dutyStatus?.isOnDuty ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
+                <span className={`w-2 h-2 rounded-full ${dutyStatus?.isOnDuty ? 'bg-[#16A34A] animate-pulse' : 'bg-[#94A3B8]'}`} />
                 <span>
                   {dutyStatus?.isOnDuty
                     ? (dutyStatus?.shiftLabel || 'On Duty')
@@ -743,95 +877,69 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
               </button>
             )}
 
-            {/* Staff Role Badge (>= lg) */}
-            <div className="hidden lg:flex items-center gap-2 pl-2 pr-3 h-9 rounded-xl bg-navy-900 border border-navy-700/80 shadow-2xs">
-              <ProfileAvatar
-                userId={user?.id || 0}
-                hasPhoto={!!user?.profilePhotoUpdatedAt}
-                photoVersion={user?.profilePhotoUpdatedAt}
-                initials={(user?.firstName?.[0] || 'U').toUpperCase()}
-                className="w-6 h-6 rounded-lg bg-gradient-to-tr from-cyan-600 to-blue-600 text-white flex items-center justify-center font-bold text-[11px] shrink-0"
-              />
-              <div className="text-left leading-tight min-w-0">
-                <span className="block text-xs font-bold text-white truncate max-w-[120px]">
-                  {user?.firstName} {user?.lastName}
-                </span>
-                <span className="block text-[9px] font-extrabold uppercase tracking-wider text-cyan-400">
-                  {formatRoleName(user?.role)}
-                </span>
-              </div>
-            </div>
-
             {/* Network & Offline Synchronization Status */}
             <NetworkSyncStatus />
 
-            {/* Theme Customizer (Visible across mobile, tablet, and desktop) */}
+            {/* Theme Customizer */}
             <div className="relative shrink-0" data-theme-panel>
               <button
                 type="button"
                 onClick={() => setThemeOpen(!themeOpen)}
                 className={`h-8 w-8 sm:h-9 sm:w-9 rounded-xl flex items-center justify-center transition cursor-pointer shrink-0 border ${
                   themeOpen
-                    ? 'bg-cyan-500/15 border-cyan-500/50 text-cyan-300 shadow-xs ring-2 ring-cyan-500/20'
-                    : 'bg-navy-900 hover:bg-navy-800 border-navy-700/80 hover:border-cyan-500/40 text-cyan-400'
+                    ? 'bg-[#EAF2F8] dark:bg-cyan-500/15 border-[#2563EB]/40 text-[#123B5D] dark:text-cyan-300'
+                    : 'bg-[#F4F7FA] dark:bg-navy-900 hover:bg-[#EAF2F8] dark:hover:bg-navy-800 border-[#E2E8F0] dark:border-navy-700 text-[#123B5D] dark:text-cyan-400'
                 }`}
                 title="Customize Theme Accent & Appearance"
                 aria-label="Customize Theme Accent & Appearance"
               >
-                <Palette className="w-4 h-4 text-cyan-400" />
+                <Palette className="w-4 h-4" />
               </button>
 
               {themeOpen && (
-                <div
-                  className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-1.5rem)] bg-[#0a1329] rounded-2xl shadow-2xl border border-cyan-500/30 p-4 z-[90] text-white"
-                  style={{ backgroundColor: '#0a1329' }}
-                >
-                  <div className="flex items-center justify-between pb-2 border-b border-navy-800 mb-3">
-                    <span className="text-xs font-bold text-white flex items-center gap-1.5">
-                      <Palette className="w-4 h-4 text-cyan-400" /> Theme Accent & Mode
+                <div className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-1.5rem)] bg-white dark:bg-[#0a1329] rounded-2xl shadow-xl border border-[#E2E8F0] dark:border-cyan-500/30 p-4 z-[90] text-[#1E293B] dark:text-white">
+                  <div className="flex items-center justify-between pb-2 border-b border-[#E2E8F0] dark:border-navy-800 mb-3">
+                    <span className="text-xs font-bold flex items-center gap-1.5">
+                      <Palette className="w-4 h-4 text-[#0D9488]" /> Theme Appearance
                     </span>
                     <button
                       type="button"
                       onClick={resetTheme}
-                      className="text-[11px] font-semibold text-slate-400 hover:text-cyan-400 flex items-center gap-1 cursor-pointer transition-colors"
+                      className="text-[11px] font-semibold text-[#64748B] hover:text-[#123B5D] dark:text-slate-400 dark:hover:text-cyan-400 flex items-center gap-1 cursor-pointer transition-colors"
                     >
-                      <RefreshCw className="w-3 h-3 text-cyan-400" /> Reset
+                      <RefreshCw className="w-3 h-3" /> Reset
                     </button>
                   </div>
                   <div className="space-y-3">
-                    <div className="flex items-center justify-between p-2 rounded-xl bg-navy-950/60 border border-navy-800">
+                    <div className="flex items-center justify-between p-2 rounded-xl bg-[#F4F7FA] dark:bg-navy-950/60 border border-[#E2E8F0] dark:border-navy-800">
                       <div className="flex items-center gap-2">
-                        {isDark ? <Moon className="w-4 h-4 text-cyan-400" /> : <Sun className="w-4 h-4 text-amber-400" />}
-                        <span className="text-xs text-slate-200 font-bold">
-                          {isDark ? 'Dark Mode (Active)' : 'Light Mode (Active)'}
+                        {isDark ? <Moon className="w-4 h-4 text-cyan-400" /> : <Sun className="w-4 h-4 text-[#F59E0B]" />}
+                        <span className="text-xs font-bold">
+                          {isDark ? 'Dark Mode' : 'Enterprise Light'}
                         </span>
                       </div>
                       <button
                         type="button"
                         onClick={() => setIsDark(!isDark)}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 ${
-                          isDark
-                            ? 'bg-cyan-500/15 border-cyan-500/40 text-cyan-300'
-                            : 'bg-amber-500/15 border-amber-500/40 text-amber-400'
-                        }`}
+                        className="px-2.5 py-1 rounded-lg text-xs font-bold border border-[#E2E8F0] dark:border-navy-700 bg-white dark:bg-navy-900 hover:bg-[#EAF2F8] transition cursor-pointer flex items-center gap-1.5"
                       >
                         {isDark ? (
                           <>
-                            <Sun className="w-3.5 h-3.5 text-amber-400" />
-                            <span>Light</span>
+                            <Sun className="w-3.5 h-3.5 text-amber-500" />
+                            <span>Switch Light</span>
                           </>
                         ) : (
                           <>
-                            <Moon className="w-3.5 h-3.5 text-cyan-400" />
-                            <span>Dark</span>
+                            <Moon className="w-3.5 h-3.5 text-[#123B5D]" />
+                            <span>Switch Dark</span>
                           </>
                         )}
                       </button>
                     </div>
                     <div>
                       <div className="flex justify-between items-center mb-1">
-                        <span className="text-xs text-slate-300 font-medium">Color Hue</span>
-                        <span className="text-xs font-mono font-bold text-cyan-300">{Math.round(hue)}°</span>
+                        <span className="text-xs text-[#64748B] dark:text-slate-300 font-medium">Color Hue</span>
+                        <span className="text-xs font-mono font-bold text-[#0D9488]">{Math.round(hue)}°</span>
                       </div>
                       <input
                         type="range"
@@ -839,13 +947,13 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
                         max="360"
                         value={hue}
                         onChange={(e) => setHue(parseInt(e.target.value))}
-                        className="w-full h-2 bg-navy-800 rounded-lg appearance-none cursor-pointer accent-cyan-400"
+                        className="w-full h-2 bg-[#E2E8F0] dark:bg-navy-800 rounded-lg appearance-none cursor-pointer accent-[#0D9488]"
                       />
                     </div>
                     <div>
                       <div className="flex justify-between items-center mb-1">
-                        <span className="text-xs text-slate-300 font-medium">Saturation</span>
-                        <span className="text-xs font-mono font-bold text-cyan-300">{Math.round(saturation)}%</span>
+                        <span className="text-xs text-[#64748B] dark:text-slate-300 font-medium">Saturation</span>
+                        <span className="text-xs font-mono font-bold text-[#0D9488]">{Math.round(saturation)}%</span>
                       </div>
                       <input
                         type="range"
@@ -853,7 +961,7 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
                         max="100"
                         value={saturation}
                         onChange={(e) => setSaturation(parseInt(e.target.value))}
-                        className="w-full h-2 bg-navy-800 rounded-lg appearance-none cursor-pointer accent-cyan-400"
+                        className="w-full h-2 bg-[#E2E8F0] dark:bg-navy-800 rounded-lg appearance-none cursor-pointer accent-[#0D9488]"
                       />
                     </div>
                   </div>
@@ -868,40 +976,39 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
                 onClick={() => setNotifOpen(!notifOpen)}
                 className={`relative h-8 w-8 sm:h-9 sm:w-9 rounded-xl flex items-center justify-center transition cursor-pointer shrink-0 border ${
                   notifOpen
-                    ? 'bg-cyan-500/15 border-cyan-500/50 text-cyan-300 shadow-xs'
-                    : 'bg-navy-900 hover:bg-navy-800 border-navy-700/80 hover:border-cyan-500/40 text-slate-200'
+                    ? 'bg-[#EAF2F8] dark:bg-cyan-500/15 border-[#2563EB]/40 text-[#123B5D] dark:text-cyan-300'
+                    : 'bg-[#F4F7FA] dark:bg-navy-900 hover:bg-[#EAF2F8] dark:hover:bg-navy-800 border-[#E2E8F0] dark:border-navy-700 text-[#123B5D] dark:text-slate-200'
                 }`}
                 aria-label="Notifications"
                 title="Notifications"
               >
-                <Bell className="w-4 h-4 text-cyan-400" />
+                <Bell className="w-4 h-4" />
                 {unreadCount > 0 && (
-                  <span className="absolute -top-1 -right-1 w-4 h-4 bg-rose-500 text-white text-[10px] rounded-full flex items-center justify-center font-bold leading-none animate-pulse">
+                  <span className="absolute -top-1 -right-1 w-4 h-4 bg-[#DC2626] text-white text-[10px] rounded-full flex items-center justify-center font-bold leading-none">
                     {unreadCount > 9 ? '9+' : unreadCount}
                   </span>
                 )}
               </button>
 
               {notifOpen && (
-                <div
-                  className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-1.5rem)] bg-[#0a1329] rounded-2xl shadow-2xl border border-cyan-500/30 z-[90] overflow-hidden text-white"
-                  style={{ backgroundColor: '#0a1329' }}
-                >
-                  <div className="flex items-center justify-between px-4 py-3 border-b border-navy-800">
-                    <span className="text-xs font-bold text-white">Notifications</span>
+                <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-1.5rem)] bg-white dark:bg-[#0a1329] rounded-2xl shadow-xl border border-[#E2E8F0] dark:border-cyan-500/30 z-[90] overflow-hidden text-[#1E293B] dark:text-white">
+                  <div className="flex items-center justify-between px-4 py-3 border-b border-[#E2E8F0] dark:border-navy-800 bg-[#F4F7FA] dark:bg-navy-900/60">
+                    <span className="text-xs font-bold text-[#123B5D] dark:text-white">Notifications</span>
                     {unreadCount > 0 && (
-                      <button onClick={markAllRead} className="text-[11px] text-cyan-400 hover:underline cursor-pointer">Mark all read</button>
+                      <button onClick={markAllRead} className="text-[11px] font-semibold text-[#0D9488] hover:underline cursor-pointer">
+                        Mark all read
+                      </button>
                     )}
                   </div>
-                  <div className="max-h-72 overflow-y-auto divide-y divide-navy-800/80">
+                  <div className="max-h-72 overflow-y-auto divide-y divide-[#E2E8F0] dark:divide-navy-800/80">
                     {notifications.length === 0 ? (
-                      <p className="text-xs text-slate-400 text-center py-6">No notifications</p>
+                      <p className="text-xs text-[#64748B] dark:text-slate-400 text-center py-6">No notifications</p>
                     ) : (
                       notifications.map(n => (
-                        <div key={n.id} className={`p-3 text-xs ${!n.is_read ? 'bg-cyan-950/30' : ''}`}>
-                          <p className="font-bold text-white">{n.title}</p>
-                          <p className="text-slate-300 mt-0.5 line-clamp-2">{n.message}</p>
-                          <span className="text-[10px] text-slate-400 mt-1 block">{new Date(n.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                        <div key={n.id} className={`p-3 text-xs ${!n.is_read ? 'bg-[#EAF2F8]/60 dark:bg-cyan-950/30' : ''}`}>
+                          <p className="font-bold text-[#1E293B] dark:text-white">{n.title}</p>
+                          <p className="text-[#64748B] dark:text-slate-300 mt-0.5 line-clamp-2">{n.message}</p>
+                          <span className="text-[10px] text-[#94A3B8] mt-1 block">{new Date(n.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                         </div>
                       ))
                     )}
@@ -910,31 +1017,43 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
               )}
             </div>
 
-            {/* Account Settings Cog */}
+            {/* User Profile Pill & Dropdown */}
             <div className="relative shrink-0" data-settings-panel>
               <button
                 type="button"
                 onClick={() => setSettingsOpen(prev => !prev)}
-                className={`h-8 w-8 sm:h-9 sm:w-9 rounded-xl border transition flex items-center justify-center cursor-pointer shrink-0 ${
+                className={`flex items-center gap-2 pl-1.5 pr-2 sm:pr-3 h-9 rounded-xl border transition cursor-pointer shrink-0 ${
                   settingsOpen
-                    ? 'bg-cyan-500/15 border-cyan-500/50 text-cyan-300 shadow-xs ring-2 ring-cyan-500/20'
-                    : 'bg-navy-900 hover:bg-navy-800 border-navy-700/80 hover:border-cyan-500/40 text-cyan-400'
+                    ? 'bg-[#EAF2F8] dark:bg-cyan-500/15 border-[#0D9488] text-[#123B5D] dark:text-white'
+                    : 'bg-[#F4F7FA] dark:bg-navy-900 hover:bg-[#EAF2F8] dark:hover:bg-navy-800 border-[#E2E8F0] dark:border-navy-700 text-[#1E293B] dark:text-white'
                 }`}
-                title="Account Settings"
+                title="Account & Settings"
                 aria-label="Account Settings"
               >
-                <Settings className={`w-4 h-4 text-cyan-400 transition-transform duration-200 ${settingsOpen ? 'rotate-90' : ''}`} />
+                <ProfileAvatar
+                  userId={user?.id || 0}
+                  hasPhoto={!!user?.profilePhotoUpdatedAt}
+                  photoVersion={user?.profilePhotoUpdatedAt}
+                  initials={(user?.firstName?.[0] || 'U').toUpperCase()}
+                  className="w-6 h-6 rounded-lg bg-[#123B5D] text-white flex items-center justify-center font-bold text-[11px] shrink-0"
+                />
+                <div className="hidden lg:block text-left leading-tight min-w-0">
+                  <span className="block text-xs font-bold text-[#1E293B] dark:text-white truncate max-w-[110px]">
+                    {user?.firstName} {user?.lastName}
+                  </span>
+                  <span className="block text-[9px] font-bold uppercase tracking-wider text-[#0D9488]">
+                    {formatRoleName(user?.role)}
+                  </span>
+                </div>
+                <ChevronDown className={`hidden sm:block w-3.5 h-3.5 text-[#64748B] transition-transform duration-200 ${settingsOpen ? 'rotate-180' : ''}`} />
               </button>
 
-              {/* Settings Dropdown Popover */}
+              {/* Settings & Profile Dropdown Popover */}
               {settingsOpen && (
-                <div
-                  className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-1.5rem)] bg-[#0a1329] border border-cyan-500/30 rounded-2xl shadow-2xl p-2 z-[90] text-white"
-                  style={{ backgroundColor: '#0a1329' }}
-                >
-                  <div className="px-3 py-2.5 border-b border-navy-800 mb-1">
-                    <p className="text-xs font-bold text-white truncate">{user?.firstName} {user?.lastName}</p>
-                    <p className="text-[10px] text-cyan-400/80 truncate">{user?.email}</p>
+                <div className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-1.5rem)] bg-white dark:bg-[#0a1329] border border-[#E2E8F0] dark:border-cyan-500/30 rounded-2xl shadow-xl p-2 z-[90] text-[#1E293B] dark:text-white">
+                  <div className="px-3 py-2.5 border-b border-[#E2E8F0] dark:border-navy-800 mb-1">
+                    <p className="text-xs font-bold truncate">{user?.firstName} {user?.lastName}</p>
+                    <p className="text-[10px] text-[#64748B] dark:text-cyan-400/80 truncate">{user?.email}</p>
                     <span className={`mt-1.5 text-[9px] px-2 py-0.5 rounded-full font-bold uppercase inline-block ${getRoleColor(user?.role || 'patient')}`}>
                       {formatRoleName(user?.role)}
                     </span>
@@ -943,38 +1062,38 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
                   <button
                     type="button"
                     onClick={() => { setSettingsOpen(false); navigate(getDashboardRouteForRole(user?.role)); }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-100 hover:text-white hover:bg-navy-800/80 text-left cursor-pointer transition-colors"
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold hover:bg-[#EAF2F8] dark:hover:bg-navy-800/80 text-left cursor-pointer transition-colors"
                   >
-                    <User className="w-4 h-4 text-cyan-400 shrink-0" />
+                    <User className="w-4 h-4 text-[#123B5D] dark:text-cyan-400 shrink-0" />
                     <span>Dashboard & Profile</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => { setSettingsOpen(false); setDutyModalOpen(true); }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-100 hover:text-white hover:bg-navy-800/80 text-left cursor-pointer transition-colors"
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold hover:bg-[#EAF2F8] dark:hover:bg-navy-800/80 text-left cursor-pointer transition-colors"
                   >
-                    <Clock className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <Clock className="w-4 h-4 text-[#0D9488] shrink-0" />
                     <span>{language === 'am' ? 'የተረኝነት ሁኔታ' : 'Duty Clock In / Out'}</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => { setSettingsOpen(false); setPrinterModalOpen(true); }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-100 hover:text-white hover:bg-navy-800/80 text-left cursor-pointer transition-colors"
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold hover:bg-[#EAF2F8] dark:hover:bg-navy-800/80 text-left cursor-pointer transition-colors"
                   >
-                    <Printer className="w-4 h-4 text-cyan-400 shrink-0" />
+                    <Printer className="w-4 h-4 text-[#2563EB] dark:text-cyan-400 shrink-0" />
                     <span>{language === 'am' ? 'የፕሪንተር ማስተካከያ' : 'Thermal Printer Setup'}</span>
                   </button>
 
-                  <div className="h-px bg-navy-800/80 my-1" />
+                  <div className="h-px bg-[#E2E8F0] dark:bg-navy-800/80 my-1" />
 
                   <button
                     type="button"
                     onClick={() => { setSettingsOpen(false); logout(); navigate('/login'); }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-400 hover:text-rose-300 hover:bg-rose-950/40 text-left cursor-pointer transition-colors"
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[#DC2626] hover:bg-red-50 dark:hover:bg-rose-950/40 text-left cursor-pointer transition-colors"
                   >
-                    <LogOut className="w-4 h-4 text-rose-400 shrink-0" />
+                    <LogOut className="w-4 h-4 shrink-0" />
                     <span>{language === 'am' ? 'ውጣ' : 'Sign Out'}</span>
                   </button>
                 </div>
@@ -984,143 +1103,105 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
         </div>
       </header>
 
-      {/* ── MOBILE SLIDE-OVER NAVIGATION DRAWER (< lg) ──────────────── */}
+      {/* ── MOBILE SLIDE-OVER NAVIGATION DRAWER (< lg) (#123B5D) ──────── */}
       {sidebarOpen && (
         <div className="fixed inset-0 z-[95] lg:hidden flex">
-          {/* Backdrop */}
           <div
-            className="fixed inset-0 bg-black/70 backdrop-blur-xs transition-opacity"
+            className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs transition-opacity"
             onClick={() => setSidebarOpen(false)}
           />
 
-          {/* Drawer Content */}
-          <div className="relative w-72 max-w-[85vw] bg-navy-950 h-full flex flex-col shadow-2xl border-r border-navy-800 z-10">
-            {/* Drawer Header */}
-            <div className="h-16 px-4 flex items-center justify-between border-b border-navy-800 shrink-0">
+          <div className="relative w-72 max-w-[85vw] bg-[#123B5D] text-white h-full flex flex-col shadow-2xl border-r border-[#173E5B] z-10">
+            <div className="h-16 px-4 flex items-center justify-between border-b border-white/10 shrink-0">
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-cyan-600 via-blue-600 to-indigo-600 flex items-center justify-center text-white font-black text-xs shadow-xs">
+                <div className="w-8 h-8 rounded-xl bg-[#0D9488] flex items-center justify-center text-white font-black text-xs shadow-xs">
                   AKEH
                 </div>
-                <span className="font-extrabold text-sm text-white truncate">
-                  {language === 'am' ? 'ዓለም ከተማ ሆስፒታል' : 'Alem Ketema Hospital'}
+                <span className="font-bold text-sm text-white truncate">
+                  {language === 'am' ? 'ዓለም ከተማ ሆስፒታል' : 'Alem Ketema Enat'}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setSidebarOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-white cursor-pointer"
+                className="p-1.5 rounded-lg text-white/75 hover:text-white cursor-pointer"
                 aria-label="Close Navigation Menu"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Drawer User Card */}
-            <div className="px-4 py-3 border-b border-navy-800 bg-navy-900/60 flex items-center gap-3 shrink-0">
+            <div className="px-4 py-3 border-b border-white/10 bg-[#173E5B]/70 flex items-center gap-3 shrink-0">
               <ProfileAvatar
                 userId={user?.id || 0}
                 hasPhoto={!!user?.profilePhotoUpdatedAt}
                 photoVersion={user?.profilePhotoUpdatedAt}
                 initials={(user?.firstName?.[0] || 'U').toUpperCase()}
-                className="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-600 to-blue-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs"
+                className="w-9 h-9 rounded-xl bg-[#0D9488] text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs"
               />
               <div className="min-w-0 flex-1 leading-tight">
-                <span className="block text-xs font-extrabold text-white truncate">
+                <span className="block text-xs font-bold text-white truncate">
                   {user?.firstName} {user?.lastName}
                 </span>
-                <span className="block text-[10px] text-cyan-400 font-bold uppercase tracking-wider truncate">
+                <span className="block text-[10px] text-teal-200 font-semibold uppercase tracking-wider truncate">
                   {formatRoleName(user?.role)}
                 </span>
               </div>
             </div>
 
-            {/* Quick Actions in Drawer */}
-            <div className="p-3 border-b border-navy-800 flex items-center gap-2 shrink-0">
+            <div className="p-3 border-b border-white/10 flex items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => { setSidebarOpen(false); setQuickSearchOpen(true); }}
-                className="flex-1 py-2 px-3 bg-navy-900 hover:bg-navy-800 rounded-xl text-xs font-bold text-slate-200 border border-navy-700/80 flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                className="flex-1 py-2 px-3 bg-[#173E5B] hover:bg-white/15 rounded-xl text-xs font-semibold text-white border border-white/15 flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
               >
-                <Search className="w-3.5 h-3.5 text-cyan-400" />
+                <Search className="w-3.5 h-3.5 text-teal-300" />
                 <span>Search</span>
               </button>
               {canScanPatientQr && (
                 <button
                   type="button"
                   onClick={() => { setSidebarOpen(false); setPatientScannerOpen(true); }}
-                  className="flex-1 py-2 px-3 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                  className="flex-1 py-2 px-3 bg-[#0D9488] hover:bg-[#0f766e] text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                 >
-                  <Scan className="w-3.5 h-3.5 text-teal-400" />
+                  <Scan className="w-3.5 h-3.5" />
                   <span>Scan QR</span>
                 </button>
               )}
             </div>
 
-            {/* Navigation Links */}
             <div className="flex-1 overflow-y-auto py-2">
               {renderNavLinks(true)}
             </div>
 
-            {/* Drawer Theme & Appearance Quick Switcher */}
-            <div className="p-3 border-t border-navy-800/80 bg-navy-900/40 space-y-2 shrink-0">
+            <div className="p-3 border-t border-white/10 bg-[#173E5B]/50 space-y-2 shrink-0">
               <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-300 font-bold flex items-center gap-1.5">
-                  <Palette className="w-3.5 h-3.5 text-cyan-400" />
-                  <span>Theme & Mode</span>
+                <span className="text-white/90 font-semibold flex items-center gap-1.5">
+                  <Palette className="w-3.5 h-3.5 text-teal-300" />
+                  <span>Appearance</span>
                 </span>
                 <button
                   type="button"
                   onClick={() => setIsDark(!isDark)}
-                  className="px-2.5 py-1 rounded-lg bg-navy-950 border border-navy-700 text-xs font-bold flex items-center gap-1.5 text-slate-200 hover:text-cyan-400 cursor-pointer transition-colors"
+                  className="px-2.5 py-1 rounded-lg bg-[#123B5D] border border-white/20 text-xs font-bold flex items-center gap-1.5 text-white cursor-pointer"
                 >
-                  {isDark ? (
-                    <>
-                      <Sun className="w-3.5 h-3.5 text-amber-400" />
-                      <span>Light</span>
-                    </>
-                  ) : (
-                    <>
-                      <Moon className="w-3.5 h-3.5 text-cyan-400" />
-                      <span>Dark</span>
-                    </>
-                  )}
+                  {isDark ? <><Sun className="w-3.5 h-3.5 text-amber-300" /><span>Light</span></> : <><Moon className="w-3.5 h-3.5 text-teal-200" /><span>Dark</span></>}
                 </button>
               </div>
-
-              {/* Thermal Printer Setup Shortcut in Drawer */}
               <button
                 type="button"
                 onClick={() => { setSidebarOpen(false); setPrinterModalOpen(true); }}
-                className="w-full py-1.5 px-3 rounded-xl border border-navy-800 bg-navy-950/70 text-xs font-semibold text-slate-300 hover:text-cyan-400 flex items-center gap-2 cursor-pointer transition-colors"
+                className="w-full py-1.5 px-3 rounded-xl border border-white/15 bg-white/5 text-xs font-semibold text-white hover:bg-white/10 flex items-center gap-2 cursor-pointer transition-colors"
               >
-                <Printer className="w-3.5 h-3.5 text-cyan-400" />
+                <Printer className="w-3.5 h-3.5 text-teal-300" />
                 <span>Thermal Printer Setup</span>
               </button>
-            </div>
-
-            {/* Drawer Footer with Duty & Logout */}
-            <div className="p-3 border-t border-navy-800 space-y-2 shrink-0">
-              {['doctor', 'nurse', 'lab_technician', 'pharmacist', 'cashier'].includes(user?.role || '') && (
-                <button
-                  type="button"
-                  onClick={() => { setSidebarOpen(false); setDutyModalOpen(true); }}
-                  className="w-full py-2 px-3 rounded-xl border border-navy-700 bg-navy-900 text-xs font-bold flex items-center justify-between cursor-pointer text-slate-200 hover:border-cyan-500/40 transition-colors"
-                >
-                  <span className="flex items-center gap-2">
-                    <span className={`w-2 h-2 rounded-full ${dutyStatus?.isOnDuty ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
-                    <span>Duty Shift Status</span>
-                  </span>
-                  <span className="text-[11px] text-cyan-400 font-extrabold">
-                    {dutyStatus?.isOnDuty ? 'On Duty' : 'Off Duty'}
-                  </span>
-                </button>
-              )}
               <button
                 type="button"
                 onClick={() => { setSidebarOpen(false); logout(); navigate('/login'); }}
-                className="w-full py-2 px-3 rounded-xl bg-rose-950/40 border border-rose-900/40 text-rose-300 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer hover:bg-rose-900/50 transition-colors"
+                className="w-full py-2 px-3 rounded-xl bg-[#DC2626]/90 hover:bg-[#DC2626] text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors"
               >
-                <LogOut className="w-4 h-4 text-rose-400" />
+                <LogOut className="w-4 h-4" />
                 <span>{language === 'am' ? 'ውጣ' : 'Sign Out'}</span>
               </button>
             </div>

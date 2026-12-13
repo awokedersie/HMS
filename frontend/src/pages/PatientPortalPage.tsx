@@ -119,14 +119,14 @@ const PatientPortalPage: React.FC = () => {
           <div className="flex items-center gap-2 flex-wrap">
             <button
               onClick={printHealthSummary}
-              className="h-9 px-3.5 rounded-xl bg-navy-800 hover:bg-navy-700 border border-navy-700 text-slate-200 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+              className="btn-enterprise-secondary"
             >
-              <Printer className="h-4 w-4 text-cyan-400" /> Print
+              <Printer className="h-4 w-4 text-[#0D9488]" /> Print
             </button>
             <button
               onClick={loadPortal}
               disabled={loading}
-              className="h-9 px-3.5 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white text-xs font-bold transition shadow-xs disabled:opacity-60 flex items-center gap-1.5 cursor-pointer"
+              className="btn-enterprise-primary"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
             </button>
@@ -145,10 +145,10 @@ const PatientPortalPage: React.FC = () => {
 
       {/* Allergies Warning Strip (If any) */}
       {patient?.allergies && (
-        <div className="rounded-2xl border border-amber-500/40 bg-amber-950/40 p-4 text-xs text-amber-200 flex items-start gap-3 shadow-xs">
-          <AlertTriangle className="h-5 w-5 text-amber-400 shrink-0 mt-0.5" />
+        <div className="rounded-2xl border border-amber-200 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-950/40 p-4 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-3 shadow-2xs">
+          <AlertTriangle className="h-5 w-5 text-[#F59E0B] shrink-0 mt-0.5" />
           <div>
-            <p className="font-bold uppercase tracking-wider text-[11px] text-amber-300">
+            <p className="font-bold uppercase tracking-wider text-[11px] text-[#D97706] dark:text-amber-300">
               Clinical Allergy Advisory:
             </p>
             <p className="font-medium mt-0.5">{patient.allergies}</p>
@@ -193,7 +193,7 @@ const PatientPortalPage: React.FC = () => {
       </div>
 
       {/* ── Navigation Tabs ── */}
-      <div className="flex items-center gap-2 border-b border-navy-800 overflow-x-auto pb-2">
+      <div className="flex items-center gap-2 border-b border-[#E2E8F0] dark:border-navy-800 overflow-x-auto pb-2">
         {[
           { key: 'overview', label: 'Overview', icon: Activity },
           { key: 'appointments', label: 'Appointments', icon: CalendarDays },
@@ -208,10 +208,10 @@ const PatientPortalPage: React.FC = () => {
             <button
               key={tab.key}
               onClick={() => setActiveTab(tab.key as TabKey)}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold transition whitespace-nowrap cursor-pointer ${
                 isActive
-                  ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 shadow-xs'
-                  : 'text-slate-400 hover:text-white hover:bg-navy-800/70'
+                  ? 'bg-[#0D9488] text-white shadow-xs'
+                  : 'text-[#64748B] dark:text-slate-400 hover:text-[#123B5D] dark:hover:text-white hover:bg-[#EAF2F8] dark:hover:bg-navy-800/70'
               }`}
             >
               <Icon className="h-4 w-4" />
@@ -271,9 +271,8 @@ const PatientPortalPage: React.FC = () => {
                       <p className="font-bold text-xs text-slate-900 dark:text-white">{item.medication_name}</p>
                       <p className="text-[11px] text-slate-500 mt-0.5">{item.dosage} · {item.frequency}</p>
                     </div>
-                    <span className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase ${
-                      item.is_dispensed ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
-                    }`}>
+                    <span className={`text-[10px] font-extrabold px-2.5 py-0.5 rounded-full uppercase ${item.is_dispensed ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
+                      }`}>
                       {item.is_dispensed ? '✓ Dispensed' : '⏳ Ready at Pharmacy'}
                     </span>
                   </div>
@@ -300,9 +299,8 @@ const PatientPortalPage: React.FC = () => {
                   <div key={item.id} className="p-3.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/50">
                     <div className="flex items-center justify-between">
                       <p className="font-bold text-xs text-slate-900 dark:text-white">{item.test_name}</p>
-                      <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase ${
-                        item.is_abnormal ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'
-                      }`}>
+                      <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase ${item.is_abnormal ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'
+                        }`}>
                         {item.status}
                       </span>
                     </div>
@@ -393,9 +391,8 @@ const PatientPortalPage: React.FC = () => {
                       <p className="font-bold text-sm text-slate-900 dark:text-white">{item.test_name}</p>
                       <p className="text-xs text-slate-500">Requested: {new Date(item.requested_date).toLocaleDateString()} · {item.test_type || 'Biochemistry'}</p>
                     </div>
-                    <span className={`text-xs font-extrabold px-2.5 py-1 rounded-full uppercase ${
-                      item.is_abnormal ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'
-                    }`}>
+                    <span className={`text-xs font-extrabold px-2.5 py-1 rounded-full uppercase ${item.is_abnormal ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'
+                      }`}>
                       {item.status}
                     </span>
                   </div>
@@ -438,9 +435,8 @@ const PatientPortalPage: React.FC = () => {
                     )}
                     <p className="text-[11px] text-slate-400 mt-1">Prescribed: {new Date(item.prescribed_date).toLocaleDateString()}</p>
                   </div>
-                  <span className={`text-xs font-bold px-3 py-1 rounded-full uppercase ${
-                    item.is_dispensed ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
-                  }`}>
+                  <span className={`text-xs font-bold px-3 py-1 rounded-full uppercase ${item.is_dispensed ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
+                    }`}>
                     {item.is_dispensed ? '✓ Dispensed' : '⏳ Pending Dispensation'}
                   </span>
                 </div>
@@ -468,9 +464,8 @@ const PatientPortalPage: React.FC = () => {
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="font-mono font-bold text-xs text-slate-900 dark:text-white">{item.total_amount} ETB</span>
-                    <span className={`text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full ${
-                      item.status === 'paid' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                    }`}>
+                    <span className={`text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full ${item.status === 'paid' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                      }`}>
                       {item.status}
                     </span>
                   </div>

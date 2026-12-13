@@ -27,33 +27,46 @@ body.font-amharic,
     --blue-800: var(--theme-hue) var(--theme-saturation) 37%;
     --blue-900: var(--theme-hue) var(--theme-saturation) 28%;
 
-    /* Master Midnight Navy color palette (Healthcare SaaS Master Theme) */
-    --background: 222 55% 7%;      /* #070e1e - Deep rich midnight healthcare navy */
-    --foreground: 210 40% 98%;     /* #f8fafc */
-    --card: 222 45% 13%;            /* #0f1d38 - Elevated navy card */
-    --card-foreground: 210 40% 98%;
-    --popover: 222 45% 13%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 187 92% 43%;         /* #06b6d4 - Luminous healthcare cyan */
-    --primary-foreground: 222 55% 7%;
-    --secondary: 222 60% 10%;       /* #0a1329 - Sidebar / navigation navy */
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217 24% 56%;
-    --muted-foreground: 217 24% 65%;
-    --accent: 173 80% 42%;          /* #14b8a6 - Clinical medical teal */
-    --accent-foreground: 210 40% 98%;
-    --destructive: 0 72% 51%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 222 35% 20%;          /* #1c2d54 subtle navy border */
-    --input: 222 35% 20%;
-    --ring: 187 92% 43%;
-    --success: 152 76% 36%;
-    --success-foreground: 210 40% 98%;
-    --warning: 38 92% 50%;
-    --warning-foreground: 210 40% 98%;
-    --error: 0 72% 51%;
-    --error-foreground: 210 40% 98%;
-    --radius: 0.75rem;
+    /* Enterprise Light Healthcare System Palette */
+    --background: 210 33% 97%;      /* #F4F7FA - Clean light slate background */
+    --foreground: 215 28% 17%;      /* #1E293B - Primary dark slate text */
+    --card: 0 0% 100%;              /* #FFFFFF - Crisp white cards */
+    --card-foreground: 215 28% 17%; /* #1E293B */
+    --popover: 0 0% 100%;           /* #FFFFFF */
+    --popover-foreground: 215 28% 17%;
+    --primary: 175 84% 32%;         /* #0D9488 - Secondary medical teal */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 210 47% 95%;       /* #EAF2F8 - Subtle blue-gray hover/secondary surface */
+    --secondary-foreground: 207 67% 22%; /* #123B5D - Primary Navy Blue */
+    --muted: 210 33% 95%;           /* Soft light neutral surface */
+    --muted-foreground: 215 16% 47%; /* #64748B - Secondary slate text */
+    --accent: 210 47% 95%;          /* #EAF2F8 - Hover background */
+    --accent-foreground: 207 67% 22%; /* #123B5D */
+    --destructive: 0 72% 51%;       /* #DC2626 - Danger / Emergency */
+    --destructive-foreground: 0 0% 100%;
+    --border: 214 32% 91%;          /* #E2E8F0 - Crisp subtle border */
+    --input: 214 32% 91%;           /* #E2E8F0 */
+    --ring: 175 84% 32%;            /* #0D9488 focus ring */
+    --success: 142 76% 36%;         /* #16A34A */
+    --success-foreground: 0 0% 100%;
+    --warning: 38 92% 50%;          /* #F59E0B */
+    --warning-foreground: 0 0% 100%;
+    --error: 0 72% 51%;             /* #DC2626 */
+    --error-foreground: 0 0% 100%;
+    --radius: 0.75rem;              /* 12px consistent border radius */
+
+    /* Brand Hex Tokens */
+    --hms-navy: #123B5D;
+    --hms-navy-dark: #173E5B;
+    --hms-teal: #0D9488;
+    --hms-blue: #2563EB;
+    --hms-bg: #F4F7FA;
+    --hms-card: #FFFFFF;
+    --hms-hover: #EAF2F8;
+    --hms-text: #1E293B;
+    --hms-text-secondary: #64748B;
+    --hms-text-muted: #94A3B8;
+    --hms-border: #E2E8F0;
   }
 
   .dark {
@@ -86,8 +99,10 @@ body.font-amharic,
   html {
     overflow-y: scroll;
     scrollbar-gutter: stable;
-    color-scheme: dark;
+    color-scheme: light;
     background-color: hsl(var(--background));
+    font-family: 'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
   }
   html.dark {
     color-scheme: dark;
@@ -108,7 +123,7 @@ body.font-amharic,
     background-color: hsl(var(--background));
   }
   select, input, textarea {
-    color: #111827;
+    color: #1E293B;
   }
   .dark select, .dark input, .dark textarea {
     color: hsl(var(--foreground));
@@ -302,32 +317,34 @@ body.font-amharic,
 @layer components {
   /* Enterprise Data Table */
   .enterprise-table-container {
-    @apply w-full overflow-hidden rounded-2xl border border-border bg-card shadow-sm;
+    @apply w-full overflow-hidden rounded-2xl border border-[#E2E8F0] dark:border-border bg-white dark:bg-card;
+    box-shadow: 0 1px 3px 0 rgba(18, 59, 93, 0.05), 0 1px 2px -1px rgba(18, 59, 93, 0.04);
   }
   .enterprise-table {
     @apply w-full text-left border-collapse text-xs sm:text-sm;
   }
   .enterprise-th {
-    @apply px-4 py-3 bg-muted/30 text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground border-b border-border select-none;
+    @apply px-4 py-3 bg-[#F4F7FA] dark:bg-muted/30 text-[11px] font-bold uppercase tracking-wider text-[#64748B] dark:text-muted-foreground border-b border-[#E2E8F0] dark:border-border select-none;
   }
   .enterprise-td {
-    @apply px-4 py-3.5 border-b border-border text-foreground font-medium;
+    @apply px-4 py-3.5 border-b border-[#E2E8F0] dark:border-border text-[#1E293B] dark:text-foreground font-medium;
   }
   .enterprise-tr {
-    @apply hover:bg-muted/50 transition-colors;
+    @apply hover:bg-[#EAF2F8]/60 dark:hover:bg-muted/40 transition-colors;
   }
 
   /* Enterprise Interactive Buttons */
   .btn-enterprise-primary {
-    @apply h-9 px-4 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 cursor-pointer;
+    @apply h-10 px-4 rounded-xl bg-[#0D9488] hover:bg-[#0f766e] text-white font-semibold text-xs shadow-sm transition active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 cursor-pointer;
   }
   .btn-enterprise-secondary {
-    @apply h-9 px-4 rounded-xl bg-secondary hover:bg-secondary/80 text-secondary-foreground border border-border font-semibold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 cursor-pointer;
+    @apply h-10 px-4 rounded-xl bg-white dark:bg-secondary hover:bg-[#EAF2F8] dark:hover:bg-secondary/80 text-[#123B5D] dark:text-secondary-foreground border border-[#E2E8F0] dark:border-border font-semibold text-xs shadow-sm transition active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 cursor-pointer;
   }
 
   /* Consistent Card Styling */
   .card {
-    @apply bg-card text-card-foreground rounded-2xl border border-border shadow-sm;
+    @apply bg-white dark:bg-card text-[#1E293B] dark:text-card-foreground rounded-2xl border border-[#E2E8F0] dark:border-border;
+    box-shadow: 0 1px 3px 0 rgba(18, 59, 93, 0.05), 0 1px 2px -1px rgba(18, 59, 93, 0.04);
   }
   .card-header {
     @apply flex flex-col space-y-1.5 p-6;
