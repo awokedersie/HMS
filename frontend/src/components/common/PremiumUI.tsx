@@ -21,7 +21,33 @@ interface DashboardHeaderProps {
   badge?: string;
   icon?: React.ElementType;
   actions?: React.ReactNode;
+  showLiveClock?: boolean;
 }
+
+const formatAddisDateTime = (now: Date) => {
+  try {
+    const dateStr = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Africa/Addis_Ababa',
+      weekday: 'short',
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    }).format(now);
+    const timeStr = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Africa/Addis_Ababa',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: true,
+    }).format(now);
+    return { dateStr, timeStr };
+  } catch {
+    return {
+      dateStr: now.toDateString(),
+      timeStr: now.toLocaleTimeString(),
+    };
+  }
+};
 
 export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   title,
@@ -30,7 +56,18 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   badge,
   icon: Icon,
   actions,
+  showLiveClock = false,
 }) => {
+  const [now, setNow] = React.useState<Date>(() => new Date());
+
+  React.useEffect(() => {
+    if (!showLiveClock) return;
+    const timer = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(timer);
+  }, [showLiveClock]);
+
+  const { dateStr, timeStr } = showLiveClock ? formatAddisDateTime(now) : { dateStr: '', timeStr: '' };
+
   return (
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-4 border-b border-[#E2E8F0] dark:border-navy-800/80 transition-colors">
       <div className="flex items-start sm:items-center gap-3 sm:gap-3.5 min-w-0">
@@ -62,8 +99,21 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           )}
         </div>
       </div>
-      {actions && (
-        <div className="w-full sm:w-auto flex flex-wrap items-center gap-2 pt-1 sm:pt-0 shrink-0">
+      {(actions || showLiveClock) && (
+        <div className="w-full sm:w-auto flex flex-wrap items-center gap-2.5 pt-1 sm:pt-0 shrink-0">
+          {showLiveClock && (
+            <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-white dark:bg-navy-900 border border-[#E2E8F0] dark:border-navy-700 shadow-2xs">
+              <Clock className="w-4 h-4 text-[#0D9488] shrink-0" />
+              <div className="leading-tight text-left">
+                <div className="text-[11px] font-semibold text-[#64748B] dark:text-slate-400">
+                  {dateStr}
+                </div>
+                <div className="text-xs font-bold font-mono text-[#123B5D] dark:text-white">
+                  {timeStr} <span className="text-[10px] font-sans text-[#94A3B8]">EAT</span>
+                </div>
+              </div>
+            </div>
+          )}
           {actions}
         </div>
       )}
@@ -147,7 +197,7 @@ export const WelcomeBanner: React.FC<WelcomeBannerProps> = ({
 };
 
 /* ─── 3. StatisticCard ───────────────────────────────────────────────────── */
-export type StatVariant = 'cyan' | 'teal' | 'blue' | 'purple' | 'amber' | 'rose';
+export type StatVariant = 'navy' | 'cyan' | 'teal' | 'blue' | 'green' | 'purple' | 'orange' | 'amber' | 'rose';
 
 interface StatisticCardProps {
   title: string;
@@ -168,6 +218,12 @@ const variantStyles: Record<StatVariant, {
   borderColor: string;
   glowHover: string;
 }> = {
+  navy: {
+    iconBg: 'bg-[#123B5D]/10 dark:bg-cyan-500/15 border-[#123B5D]/20 dark:border-cyan-500/30',
+    iconColor: 'text-[#123B5D] dark:text-cyan-400',
+    borderColor: 'dark:border-cyan-500/30',
+    glowHover: 'hover:border-[#123B5D] hover:shadow-md',
+  },
   cyan: {
     iconBg: 'bg-[#EAF2F8] dark:bg-cyan-500/15 border-[#E2E8F0] dark:border-cyan-500/30',
     iconColor: 'text-[#123B5D] dark:text-cyan-400',
@@ -186,11 +242,23 @@ const variantStyles: Record<StatVariant, {
     borderColor: 'dark:border-blue-500/30',
     glowHover: 'hover:border-[#2563EB] hover:shadow-md',
   },
+  green: {
+    iconBg: 'bg-[#16A34A]/10 dark:bg-emerald-500/15 border-[#16A34A]/20 dark:border-emerald-500/30',
+    iconColor: 'text-[#16A34A] dark:text-emerald-400',
+    borderColor: 'dark:border-emerald-500/30',
+    glowHover: 'hover:border-[#16A34A] hover:shadow-md',
+  },
   purple: {
-    iconBg: 'bg-[#123B5D]/10 dark:bg-purple-500/15 border-[#123B5D]/20 dark:border-purple-500/30',
-    iconColor: 'text-[#123B5D] dark:text-purple-400',
+    iconBg: 'bg-purple-50 dark:bg-purple-500/15 border-purple-200 dark:border-purple-500/30',
+    iconColor: 'text-purple-700 dark:text-purple-400',
     borderColor: 'dark:border-purple-500/30',
-    glowHover: 'hover:border-[#123B5D] hover:shadow-md',
+    glowHover: 'hover:border-purple-500 hover:shadow-md',
+  },
+  orange: {
+    iconBg: 'bg-amber-50 dark:bg-amber-500/15 border-amber-200 dark:border-amber-500/30',
+    iconColor: 'text-[#F59E0B] dark:text-amber-400',
+    borderColor: 'dark:border-amber-500/30',
+    glowHover: 'hover:border-[#F59E0B] hover:shadow-md',
   },
   amber: {
     iconBg: 'bg-amber-50 dark:bg-amber-500/15 border-amber-200 dark:border-amber-500/30',

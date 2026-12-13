@@ -1,20 +1,35 @@
-import React, { useState, useEffect, Suspense, lazy } from 'react';
+import React, { useState, useEffect, Suspense, lazy, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { getDashboardRouteForRole } from '../utils/roleRoutes';
 import api from '../services/api';
 import {
-  Users, Stethoscope, Activity,
-  Bed, RefreshCw, Building2, Shield,
-  CreditCard, FileText, ArrowUpRight, Calendar
+  Users,
+  CalendarDays,
+  Hourglass,
+  Building2,
+  Stethoscope,
+  FlaskConical,
+  Pill,
+  Wallet,
+  RefreshCw,
+  Shield,
+  FileText,
+  ArrowUpRight,
 } from 'lucide-react';
 import {
   DashboardHeader,
-  WelcomeBanner,
   StatisticCard,
   ChartCard,
-  ErrorBanner
+  ErrorBanner,
 } from '../components/common/PremiumUI';
+import type { RevenuePeriod, RevenuePoint } from '../components/dashboard/RevenueChart';
+import type { RegistrationPoint } from '../components/dashboard/PatientRegistrationChart';
+import type { AppointmentStatusSlice } from '../components/dashboard/AppointmentStatisticsChart';
+import EmergencyAlertCard, { EmergencyAlertItem } from '../components/dashboard/EmergencyAlertCard';
+import SmartPatientQueue, { SmartQueueRow } from '../components/dashboard/SmartPatientQueue';
+import RecentActivities, { HospitalActivityItem } from '../components/dashboard/RecentActivities';
+import HospitalFooter from '../components/dashboard/HospitalFooter';
 
 const DashboardAnalyticsCharts = lazy(() => import('../components/dashboard/DashboardAnalyticsCharts'));
 
@@ -28,6 +43,15 @@ interface DashboardStats {
   todayRevenue: number;
 }
 
+interface OpdMetrics {
+  inTriage: number;
+  waitingForDoctors: number;
+  inConsultation: number;
+  availableDoctors: number;
+  labPending: number;
+  pharmacyPending: number;
+}
+
 interface AdminStats {
   totalUsers: number;
   activeUsers: number;
@@ -39,60 +63,160 @@ interface AdminStats {
 const DashboardPage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
+
   const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [opdMetrics, setOpdMetrics] = useState<OpdMetrics | null>(null);
   const [adminStats, setAdminStats] = useState<AdminStats | null>(null);
-  const [revenueData, setRevenueData] = useState<any[]>([]);
-  const [appointmentData, setAppointmentData] = useState<any[]>([]);
+  const [revenueData, setRevenueData] = useState<RevenuePoint[]>([]);
+  const [revenuePeriod, setRevenuePeriod] = useState<RevenuePeriod>('month');
+  const [revenueLoading, setRevenueLoading] = useState(false);
+
+  const [appointmentData, setAppointmentData] = useState<AppointmentStatusSlice[]>([]);
+  const [patientDaily, setPatientDaily] = useState<RegistrationPoint[]>([]);
+  const [patientWeekly, setPatientWeekly] = useState<RegistrationPoint[]>([]);
+  const [patientMonthly, setPatientMonthly] = useState<Array<{ month?: string; label?: string; count: number | string }>>([]);
   const [diseaseData, setDiseaseData] = useState<any[]>([]);
-  const [patientMonthly, setPatientMonthly] = useState<any[]>([]);
+
+  const [emergencyAlerts, setEmergencyAlerts] = useState<EmergencyAlertItem[]>([]);
+  const [queueRows, setQueueRows] = useState<SmartQueueRow[]>([]);
+  const [activities, setActivities] = useState<HospitalActivityItem[]>([]);
+
   const [loading, setLoading] = useState(true);
-  const [revenuePeriod, setRevenuePeriod] = useState<'week' | 'month' | 'year'>('month');
+  const [queueLoading, setQueueLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const isAdminRole = user?.role === 'super_admin' || user?.role === 'admin';
+  const canSeeAdminSummary = user?.role === 'super_admin' || user?.role === 'admin' || user?.role === 'hospital_manager';
 
-  const fetchDashboardData = async () => {
+  const fetchRevenueSeries = useCallback(async (period: RevenuePeriod) => {
+    setRevenueLoading(true);
+    try {
+      const res = await api.get(`/reports/revenue?period=${period}`);
+      setRevenueData(res.data?.data?.chart || []);
+    } catch {
+      // Keep previous series cleanly on transient error
+    } finally {
+      setRevenueLoading(false);
+    }
+  }, []);
+
+  const fetchQueueOnly = useCallback(async () => {
+    setQueueLoading(true);
+    try {
+      const res = await api.get('/opd');
+      setQueueRows(res.data?.data?.queue || []);
+    } catch {
+      // Preserve last loaded queue
+    } finally {
+      setQueueLoading(false);
+    }
+  }, []);
+
+  const fetchDashboardData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [statsRes, adminRes, revenueRes, apptRes, diseaseRes, patientRes] = await Promise.allSettled([
+      const [
+        statsRes,
+        opdMetricsRes,
+        adminRes,
+        apptRes,
+        patientRes,
+        diseaseRes,
+        emergencyRes,
+        queueRes,
+        activitiesRes,
+      ] = await Promise.allSettled([
         api.get('/reports/dashboard-stats'),
-        isAdminRole ? api.get('/admin/stats') : Promise.resolve(null as any),
-        api.get(`/reports/revenue?period=${revenuePeriod}`),
+        api.get('/opd/dashboard-metrics'),
+        canSeeAdminSummary ? api.get('/admin/stats') : Promise.resolve(null as any),
         api.get('/reports/appointments'),
-        api.get('/reports/diseases'),
         api.get('/reports/patients'),
+        api.get('/reports/diseases'),
+        api.get('/emergency/active'),
+        api.get('/opd'),
+        api.get('/reports/recent-activities'),
       ]);
 
-      if (statsRes.status === 'fulfilled') setStats(statsRes.value.data.data);
-      if (adminRes.status === 'fulfilled' && adminRes.value?.data?.data) setAdminStats(adminRes.value.data.data);
-      if (revenueRes.status === 'fulfilled') setRevenueData(revenueRes.value.data.data.chart || []);
+      if (statsRes.status === 'fulfilled') {
+        setStats(statsRes.value.data?.data || null);
+      }
+
+      if (opdMetricsRes.status === 'fulfilled') {
+        const d = opdMetricsRes.value.data?.data;
+        if (d) {
+          setOpdMetrics({
+            inTriage: Number(d.kpis?.inTriage ?? 0),
+            waitingForDoctors: Number(d.kpis?.waitingForDoctors ?? 0),
+            inConsultation: Number(d.kpis?.inConsultation ?? 0),
+            availableDoctors: Number(d.kpis?.availableDoctors ?? 0),
+            labPending: Number(d.workstationQueues?.laboratory ?? 0),
+            pharmacyPending: Number(d.workstationQueues?.pharmacy ?? 0),
+          });
+        }
+      }
+
+      if (adminRes.status === 'fulfilled' && adminRes.value?.data?.data) {
+        setAdminStats(adminRes.value.data.data);
+      }
+
       if (apptRes.status === 'fulfilled') {
         setAppointmentData(
-          (apptRes.value.data.data.byStatus || []).map((d: any) => ({
-            name: d.status.charAt(0).toUpperCase() + d.status.slice(1),
-            value: parseInt(d.count) || 0
+          (apptRes.value.data?.data?.byStatus || []).map((d: any) => ({
+            name: String(d.status || 'pending').charAt(0).toUpperCase() + String(d.status || 'pending').slice(1),
+            value: parseInt(d.count, 10) || 0,
           }))
         );
       }
-      if (diseaseRes.status === 'fulfilled') setDiseaseData(diseaseRes.value.data.data.topDiseases || []);
-      if (patientRes.status === 'fulfilled') setPatientMonthly(patientRes.value.data.data.monthly || []);
 
-      if (statsRes.status === 'rejected' && revenueRes.status === 'rejected' && apptRes.status === 'rejected') {
-        setError('Unable to load hospital telemetry metrics. Please check your connection and retry.');
+      if (patientRes.status === 'fulfilled') {
+        const pData = patientRes.value.data?.data || {};
+        setPatientDaily(pData.daily || []);
+        setPatientWeekly(pData.weekly || []);
+        setPatientMonthly(pData.monthly || []);
+      }
+
+      if (diseaseRes.status === 'fulfilled') {
+        setDiseaseData(diseaseRes.value.data?.data?.topDiseases || []);
+      }
+
+      if (emergencyRes.status === 'fulfilled') {
+        const eData = emergencyRes.value.data?.data;
+        const list = Array.isArray(eData) ? eData : eData?.alerts || [];
+        setEmergencyAlerts(list);
+      }
+
+      if (queueRes.status === 'fulfilled') {
+        setQueueRows(queueRes.value.data?.data?.queue || []);
+      }
+
+      if (activitiesRes.status === 'fulfilled') {
+        setActivities(activitiesRes.value.data?.data?.activities || []);
+      }
+
+      if (
+        statsRes.status === 'rejected' &&
+        opdMetricsRes.status === 'rejected' &&
+        apptRes.status === 'rejected'
+      ) {
+        setError('Unable to load hospital telemetry metrics. Please verify your connection and retry.');
       }
     } catch {
-      setError('Unable to load telemetry metrics. Showing active clinical state.');
+      setError('Unable to load telemetry metrics. Please try refreshing.');
     } finally {
       setLoading(false);
     }
-  };
+  }, [canSeeAdminSummary]);
 
   useEffect(() => {
     fetchDashboardData();
-  }, [revenuePeriod]);
+  }, [fetchDashboardData]);
 
-  // Route role-guarded users to their primary role dashboard
+  useEffect(() => {
+    fetchRevenueSeries(revenuePeriod);
+  }, [revenuePeriod, fetchRevenueSeries]);
+
+  // Route role-guarded users to their primary role workbench
   useEffect(() => {
     if (!user) return;
     const target = getDashboardRouteForRole(user.role);
@@ -101,37 +225,26 @@ const DashboardPage: React.FC = () => {
     }
   }, [user, navigate]);
 
-  const roleHeaderConfig =
+  const userFullName = `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || user?.email || 'Administrator';
+  const roleBadge =
     user?.role === 'super_admin'
-      ? {
-          title: 'Hospital Executive Command Center',
-          amharicTitle: 'የሆስፒታል አመራር ማዕከል',
-          subtitle: 'Real-time clinical census, revenue intelligence, and cross-department telemetry',
-          badge: 'Super Admin',
-        }
+      ? 'Super Admin'
       : user?.role === 'admin'
-      ? {
-          title: 'Hospital Administration Dashboard',
-          amharicTitle: 'የሲስተም አስተዳደር ማዕከል',
-          subtitle: 'Staff accounts, department capacity, operational analytics, and service controls',
-          badge: 'System Admin',
-        }
-      : {
-          title: 'Medical Director Operations Dashboard',
-          amharicTitle: 'የሜዲካል ዳይሬክተር ማዕከል',
-          subtitle: 'Department capacity, inpatient admissions, board governance, and financial telemetry',
-          badge: 'Medical Director',
-        };
+      ? 'Hospital Admin'
+      : 'Medical Director';
+
+  const patientsInOpd = (opdMetrics?.waitingForDoctors ?? 0) + (opdMetrics?.inConsultation ?? 0);
 
   return (
     <div className="space-y-6">
-      {/* ── 1. Master Healthcare SaaS Header ─────────────────────────── */}
+      {/* ── 1. Dashboard Page Header with Live Africa/Addis_Ababa Clock ── */}
       <DashboardHeader
-        title={roleHeaderConfig.title}
-        amharicTitle={roleHeaderConfig.amharicTitle}
-        subtitle={roleHeaderConfig.subtitle}
-        badge={roleHeaderConfig.badge}
+        title="Hospital Dashboard"
+        amharicTitle="የሆስፒታል ዳሽቦርድ"
+        subtitle={`Welcome back, ${userFullName} – Alem Ketema Enat General Hospital.`}
+        badge={roleBadge}
         icon={Building2}
+        showLiveClock={true}
         actions={
           <div className="flex items-center gap-2 flex-wrap">
             {isAdminRole && (
@@ -141,7 +254,7 @@ const DashboardPage: React.FC = () => {
                 className="btn-enterprise-secondary"
               >
                 <Shield className="w-4 h-4 text-[#0D9488]" />
-                <span>Staff Directory</span>
+                <span>Users & Access</span>
               </button>
             )}
             <button
@@ -150,11 +263,14 @@ const DashboardPage: React.FC = () => {
               className="btn-enterprise-secondary"
             >
               <FileText className="w-4 h-4 text-[#2563EB]" />
-              <span>Analytics</span>
+              <span>Reports</span>
             </button>
             <button
               type="button"
-              onClick={fetchDashboardData}
+              onClick={() => {
+                fetchDashboardData();
+                fetchRevenueSeries(revenuePeriod);
+              }}
               disabled={loading}
               className="btn-enterprise-primary"
             >
@@ -163,18 +279,6 @@ const DashboardPage: React.FC = () => {
             </button>
           </div>
         }
-      />
-
-      {/* ── 2. Luminous Welcome Banner ───────────────────────────────── */}
-      <WelcomeBanner
-        userName={`${user?.firstName || 'Staff'} ${user?.lastName || ''}`}
-        roleName={user?.role === 'hospital_manager' ? 'Medical Director' : (user?.role?.replace(/_/g, ' ') || 'Executive')}
-        departmentName="North Shewa Healthcare Network"
-        metrics={[
-          { label: 'Active Beds', value: stats?.availableBeds ?? '—' },
-          { label: 'Admissions', value: stats?.currentAdmissions ?? '—' },
-          { label: 'Revenue (ETB)', value: stats?.todayRevenue != null ? Number(stats.todayRevenue).toLocaleString() : '0' }
-        ]}
       />
 
       {error && (
@@ -187,127 +291,162 @@ const DashboardPage: React.FC = () => {
         />
       )}
 
-      {/* ── 3. Enterprise KPI Statistic Cards ────────────────────────── */}
-      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+      {/* ── 2. Eight Real-Data Hospital Statistic Cards ─────────────────── */}
+      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-4 gap-4">
         <StatisticCard
           title="Total Patients"
           amharicTitle="ጠቅላላ ታካሚዎች"
-          value={adminStats?.totalPatients ?? stats?.totalPatients ?? '—'}
+          value={loading ? '—' : (adminStats?.totalPatients ?? stats?.totalPatients ?? 0).toLocaleString()}
           icon={Users}
-          variant="cyan"
-          subtitle="Hospital Census"
+          variant="navy"
+          subtitle="Registered in registry"
           onClick={() => navigate('/patients')}
         />
         <StatisticCard
           title="Today's Appointments"
           amharicTitle="የዛሬ ቀጠሮዎች"
-          value={stats?.todayAppointments ?? '—'}
-          icon={Calendar}
-          variant="blue"
-          subtitle="Scheduled Bookings"
+          value={loading ? '—' : (stats?.todayAppointments ?? 0).toLocaleString()}
+          icon={CalendarDays}
+          variant="teal"
+          subtitle="Scheduled visits today"
           onClick={() => navigate('/appointments')}
         />
         <StatisticCard
+          title="Waiting for Triage"
+          amharicTitle="ትራያዥ የሚጠባበቁ"
+          value={loading ? '—' : (opdMetrics?.inTriage ?? 0).toLocaleString()}
+          icon={Hourglass}
+          variant="orange"
+          subtitle="Active triage queue"
+          onClick={() => navigate('/triage')}
+        />
+        <StatisticCard
+          title="Patients in OPD"
+          amharicTitle="በOPD ያሉ ታካሚዎች"
+          value={loading ? '—' : patientsInOpd.toLocaleString()}
+          icon={Building2}
+          variant="blue"
+          subtitle="OPD consultation flow"
+          onClick={() => navigate('/queue-management')}
+        />
+        <StatisticCard
           title="Available Doctors"
-          amharicTitle="ሀኪሞች"
-          value={adminStats?.totalDoctors ?? stats?.activeDoctors ?? '—'}
+          amharicTitle="ዝግጁ ሀኪሞች"
+          value={loading ? '—' : (opdMetrics?.availableDoctors ?? stats?.activeDoctors ?? 0).toLocaleString()}
           icon={Stethoscope}
-          variant="teal"
-          subtitle="Clinicians On Call"
+          variant="green"
+          subtitle="Clinicians on call"
           onClick={() => navigate('/doctors')}
         />
         <StatisticCard
-          title="Clinical Units"
-          amharicTitle="ክፍሎች"
-          value={adminStats?.totalDepartments ?? 8}
-          icon={Building2}
+          title="Lab Requests"
+          amharicTitle="የላብራቶሪ ትዕዛዞች"
+          value={loading ? '—' : (opdMetrics?.labPending ?? 0).toLocaleString()}
+          icon={FlaskConical}
           variant="purple"
-          subtitle="Departments"
-          onClick={() => navigate('/departments-admin')}
+          subtitle="Pending lab queue"
+          onClick={() => navigate('/lab-tests')}
         />
         <StatisticCard
-          title="Admissions"
-          amharicTitle="የተኛ ታካሚ"
-          value={stats?.currentAdmissions ?? '—'}
-          icon={Activity}
+          title="Pharmacy Orders"
+          amharicTitle="የፋርማሲ ትዕዛዞች"
+          value={loading ? '—' : (opdMetrics?.pharmacyPending ?? 0).toLocaleString()}
+          icon={Pill}
           variant="teal"
-          subtitle="Inpatient Census"
-          onClick={() => navigate('/admissions')}
-        />
-        <StatisticCard
-          title="Available Beds"
-          amharicTitle="ክፍት አልጋ"
-          value={stats?.availableBeds ?? '—'}
-          icon={Bed}
-          variant="amber"
-          subtitle="Ward Capacity"
-          onClick={() => navigate('/beds')}
-        />
-        <StatisticCard
-          title="Pending Invoices"
-          amharicTitle="ክፍያ የሚጠባበቁ"
-          value={stats?.pendingInvoices ?? '—'}
-          icon={Shield}
-          variant="rose"
-          subtitle="Billing Queue"
-          onClick={() => navigate('/invoices')}
+          subtitle="Pending prescriptions"
+          onClick={() => navigate('/prescriptions')}
         />
         <StatisticCard
           title="Today's Revenue"
           amharicTitle="የዛሬ ገቢ"
-          value={stats?.todayRevenue != null ? `ETB ${Number(stats.todayRevenue).toLocaleString()}` : 'ETB 0'}
-          icon={CreditCard}
-          variant="teal"
-          change="TeleBirr / Cash"
-          changeType="positive"
-          subtitle="Reconciled"
+          value={loading ? '—' : `ETB ${Number(stats?.todayRevenue ?? 0).toLocaleString()}`}
+          icon={Wallet}
+          variant="green"
+          subtitle="Collected payments (ETB)"
           onClick={() => navigate('/finance-reports')}
         />
       </div>
 
-      {/* ── 4. Lazy-Loaded Clinical & Financial Telemetry Charts ──── */}
-      <Suspense fallback={
-        <div className="h-72 rounded-2xl bg-white dark:bg-slate-900/40 border border-[#E2E8F0] dark:border-slate-800/80 animate-pulse flex flex-col items-center justify-center p-6 space-y-3">
-          <div className="w-8 h-8 rounded-full border-2 border-[#0D9488] border-t-transparent animate-spin" />
-          <p className="text-xs text-[#64748B] dark:text-slate-400 font-medium">Loading analytics charts...</p>
-        </div>
-      }>
+      {/* ── 3. Hospital Analytics Section (3 Charts in 1 Desktop Row) ──── */}
+      <Suspense
+        fallback={
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {[1, 2, 3].map((i) => (
+              <div
+                key={i}
+                className="h-80 rounded-2xl bg-white dark:bg-navy-900 border border-[#E2E8F0] dark:border-navy-800 animate-pulse p-5"
+              />
+            ))}
+          </div>
+        }
+      >
         <DashboardAnalyticsCharts
-          loading={loading}
+          loading={loading || revenueLoading}
           revenuePeriod={revenuePeriod}
           onPeriodChange={setRevenuePeriod}
           revenueData={revenueData}
           appointmentData={appointmentData}
+          patientDaily={patientDaily}
+          patientWeekly={patientWeekly}
           patientMonthly={patientMonthly}
         />
       </Suspense>
 
-      {/* ── 6. Morbidity & Disease Analytics ─────────────────────────── */}
+      {/* ── 4. Operational Row: Emergency Alerts, Smart Queue & Activities */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <div className="lg:col-span-4 flex flex-col">
+          <EmergencyAlertCard
+            alerts={emergencyAlerts}
+            loading={loading}
+            canViewPatientDetails={canSeeAdminSummary}
+          />
+        </div>
+        <div className="lg:col-span-5 flex flex-col">
+          <SmartPatientQueue
+            queue={queueRows}
+            loading={loading || queueLoading}
+            onRefresh={fetchQueueOnly}
+          />
+        </div>
+        <div className="lg:col-span-3 flex flex-col">
+          <RecentActivities activities={activities} loading={loading} />
+        </div>
+      </div>
+
+      {/* ── 5. Morbidity & Clinical Breakdown (Real Diagnoses Data) ────── */}
       {diseaseData.length > 0 && (
         <ChartCard
-          title="Top Clinical Morbidities & Diagnoses"
-          subtitle="Prevalence of clinical conditions recorded across Outpatient & Emergency consultations"
+          title="Top Clinical Diagnoses & Morbidity"
+          subtitle="Prevalence recorded across Outpatient & Emergency consultations"
           actions={
             <button
+              type="button"
               onClick={() => navigate('/reports')}
-              className="text-xs font-bold text-cyan-600 dark:text-cyan-400 flex items-center gap-1 hover:underline cursor-pointer"
+              className="text-xs font-semibold text-[#0D9488] flex items-center gap-1 hover:underline cursor-pointer"
             >
               <span>Full Morbidity Report</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </button>
           }
         >
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-1">
             {diseaseData.slice(0, 8).map((d: any, i: number) => {
-              const maxCount = parseInt(diseaseData[0]?.count || 1);
-              const pct = Math.min(100, Math.round(((parseInt(d.count) || 0) / maxCount) * 100));
+              const maxCount = Math.max(1, parseInt(diseaseData[0]?.count || '1', 10));
+              const pct = Math.min(100, Math.round(((parseInt(d.count, 10) || 0) / maxCount) * 100));
               return (
-                <div key={i} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-white/5 space-y-1.5">
+                <div
+                  key={i}
+                  className="p-3 rounded-xl bg-[#F4F7FA] dark:bg-navy-950/60 border border-[#E2E8F0] dark:border-navy-800 space-y-1.5"
+                >
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-slate-800 dark:text-slate-200 truncate">{d.disease_name}</span>
-                    <span className="font-mono font-bold text-cyan-600 dark:text-cyan-400">{d.count} cases</span>
+                    <span className="font-semibold text-[#1E293B] dark:text-slate-200 truncate">
+                      {d.disease_name}
+                    </span>
+                    <span className="font-mono font-bold text-[#123B5D] dark:text-cyan-400">
+                      {d.count} cases
+                    </span>
                   </div>
-                  <div className="w-full bg-[#E2E8F0] dark:bg-slate-700 h-2 rounded-full overflow-hidden">
+                  <div className="w-full bg-[#E2E8F0] dark:bg-navy-800 h-2 rounded-full overflow-hidden">
                     <div
                       className="h-full rounded-full bg-[#0D9488] transition-all duration-500"
                       style={{ width: `${pct}%` }}
@@ -319,6 +458,9 @@ const DashboardPage: React.FC = () => {
           </div>
         </ChartCard>
       )}
+
+      {/* ── 6. Hospital Branding Footer ─────────────────────────────────── */}
+      <HospitalFooter />
     </div>
   );
 };

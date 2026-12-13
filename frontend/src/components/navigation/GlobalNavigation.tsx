@@ -699,16 +699,16 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
         {/* Brand Header */}
         <div className="h-16 px-4 flex items-center justify-between border-b border-white/10 shrink-0">
           <Link to="/" className="flex items-center gap-3 min-w-0 group">
-            <div className="w-9 h-9 rounded-xl bg-[#0D9488] flex items-center justify-center text-white font-black text-sm shadow-sm group-hover:scale-105 transition-transform shrink-0">
-              AKEH
+            <div className="w-9 h-9 rounded-xl bg-[#0D9488] flex items-center justify-center text-white font-black text-xs shadow-sm group-hover:scale-105 transition-transform shrink-0">
+              HMS
             </div>
             {!isCollapsed && (
               <div className="min-w-0 leading-tight">
                 <span className="block font-bold text-xs text-white truncate">
-                  {language === 'am' ? 'ዓለም ከተማ ሆስፒታል' : 'Alem Ketema Enat'}
+                  AKEH-HMS
                 </span>
                 <span className="block text-[10px] font-medium text-teal-200 truncate">
-                  General Hospital HMS
+                  {language === 'am' ? 'ዓለም ከተማ ሆስፒታል' : 'Alem Ketema Enat General Hospital'}
                 </span>
               </div>
             )}
