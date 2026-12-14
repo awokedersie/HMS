@@ -3,6 +3,7 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
 body.font-amharic,
 .font-amharic {
   font-family: 'Noto Sans Ethiopic', 'Nyala', 'Abyssinica SIL', system-ui, sans-serif;
@@ -28,32 +29,52 @@ body.font-amharic,
     --blue-900: var(--theme-hue) var(--theme-saturation) 28%;
 
     /* Enterprise Light Healthcare System Palette */
-    --background: 210 33% 97%;      /* #F4F7FA - Clean light slate background */
-    --foreground: 215 28% 17%;      /* #1E293B - Primary dark slate text */
-    --card: 0 0% 100%;              /* #FFFFFF - Crisp white cards */
-    --card-foreground: 215 28% 17%; /* #1E293B */
-    --popover: 0 0% 100%;           /* #FFFFFF */
+    --background: 210 33% 97%;
+    /* #F4F7FA - Clean light slate background */
+    --foreground: 215 28% 17%;
+    /* #1E293B - Primary dark slate text */
+    --card: 0 0% 100%;
+    /* #FFFFFF - Crisp white cards */
+    --card-foreground: 215 28% 17%;
+    /* #1E293B */
+    --popover: 0 0% 100%;
+    /* #FFFFFF */
     --popover-foreground: 215 28% 17%;
-    --primary: 175 84% 32%;         /* #0D9488 - Secondary medical teal */
+    --primary: 175 84% 32%;
+    /* #0D9488 - Secondary medical teal */
     --primary-foreground: 0 0% 100%;
-    --secondary: 210 47% 95%;       /* #EAF2F8 - Subtle blue-gray hover/secondary surface */
-    --secondary-foreground: 207 67% 22%; /* #123B5D - Primary Navy Blue */
-    --muted: 210 33% 95%;           /* Soft light neutral surface */
-    --muted-foreground: 215 16% 47%; /* #64748B - Secondary slate text */
-    --accent: 210 47% 95%;          /* #EAF2F8 - Hover background */
-    --accent-foreground: 207 67% 22%; /* #123B5D */
-    --destructive: 0 72% 51%;       /* #DC2626 - Danger / Emergency */
+    --secondary: 210 47% 95%;
+    /* #EAF2F8 - Subtle blue-gray hover/secondary surface */
+    --secondary-foreground: 207 67% 22%;
+    /* #123B5D - Primary Navy Blue */
+    --muted: 210 33% 95%;
+    /* Soft light neutral surface */
+    --muted-foreground: 215 16% 47%;
+    /* #64748B - Secondary slate text */
+    --accent: 210 47% 95%;
+    /* #EAF2F8 - Hover background */
+    --accent-foreground: 207 67% 22%;
+    /* #123B5D */
+    --destructive: 0 72% 51%;
+    /* #DC2626 - Danger / Emergency */
     --destructive-foreground: 0 0% 100%;
-    --border: 214 32% 91%;          /* #E2E8F0 - Crisp subtle border */
-    --input: 214 32% 91%;           /* #E2E8F0 */
-    --ring: 175 84% 32%;            /* #0D9488 focus ring */
-    --success: 142 76% 36%;         /* #16A34A */
+    --border: 214 32% 91%;
+    /* #E2E8F0 - Crisp subtle border */
+    --input: 214 32% 91%;
+    /* #E2E8F0 */
+    --ring: 175 84% 32%;
+    /* #0D9488 focus ring */
+    --success: 142 76% 36%;
+    /* #16A34A */
     --success-foreground: 0 0% 100%;
-    --warning: 38 92% 50%;          /* #F59E0B */
+    --warning: 38 92% 50%;
+    /* #F59E0B */
     --warning-foreground: 0 0% 100%;
-    --error: 0 72% 51%;             /* #DC2626 */
+    --error: 0 72% 51%;
+    /* #DC2626 */
     --error-foreground: 0 0% 100%;
-    --radius: 0.75rem;              /* 12px consistent border radius */
+    --radius: 0.75rem;
+    /* 12px consistent border radius */
 
     /* Brand Hex Tokens */
     --hms-navy: #123B5D;
@@ -70,23 +91,29 @@ body.font-amharic,
   }
 
   .dark {
-    --background: 222 55% 7%;      /* #070e1e - Deep rich midnight healthcare navy */
+    --background: 222 55% 7%;
+    /* #070e1e - Deep rich midnight healthcare navy */
     --foreground: 210 40% 98%;
-    --card: 222 45% 13%;            /* #0f1d38 - Elevated navy card */
+    --card: 222 45% 13%;
+    /* #0f1d38 - Elevated navy card */
     --card-foreground: 210 40% 98%;
     --popover: 222 45% 13%;
     --popover-foreground: 210 40% 98%;
-    --primary: 187 92% 43%;         /* #06b6d4 - Luminous healthcare cyan */
+    --primary: 187 92% 43%;
+    /* #06b6d4 - Luminous healthcare cyan */
     --primary-foreground: 222 55% 7%;
-    --secondary: 222 60% 10%;       /* #0a1329 - Sidebar / navigation navy */
+    --secondary: 222 60% 10%;
+    /* #0a1329 - Sidebar / navigation navy */
     --secondary-foreground: 210 40% 98%;
     --muted: 217 24% 56%;
     --muted-foreground: 217 24% 65%;
-    --accent: 173 80% 42%;          /* #14b8a6 - Clinical medical teal */
+    --accent: 173 80% 42%;
+    /* #14b8a6 - Clinical medical teal */
     --accent-foreground: 210 40% 98%;
     --destructive: 0 72% 51%;
     --destructive-foreground: 210 40% 98%;
-    --border: 222 35% 20%;          /* subtle navy border */
+    --border: 222 35% 20%;
+    /* subtle navy border */
     --input: 222 35% 20%;
     --ring: 187 92% 43%;
   }
@@ -96,6 +123,7 @@ body.font-amharic,
   * {
     @apply border-border;
   }
+
   html {
     overflow-y: scroll;
     scrollbar-gutter: stable;
@@ -104,13 +132,17 @@ body.font-amharic,
     font-family: 'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
+
   html.dark {
     color-scheme: dark;
     background-color: hsl(var(--background));
   }
-  html, body {
+
+  html,
+  body {
     overflow-x: clip;
   }
+
   body {
     background-color: hsl(var(--background));
     color: hsl(var(--foreground));
@@ -118,24 +150,34 @@ body.font-amharic,
     @apply bg-background text-foreground;
     scroll-behavior: smooth;
   }
+
   #root {
     min-height: 100vh;
     background-color: hsl(var(--background));
   }
-  select, input, textarea {
+
+  select,
+  input,
+  textarea {
     color: #1E293B;
   }
-  .dark select, .dark input, .dark textarea {
+
+  .dark select,
+  .dark input,
+  .dark textarea {
     color: hsl(var(--foreground));
   }
+
   select option {
     background-color: #ffffff;
     color: #111827;
   }
+
   .dark select option {
     background-color: hsl(var(--card));
     color: hsl(var(--foreground));
   }
+
   img {
     @apply max-w-full;
   }
@@ -143,26 +185,31 @@ body.font-amharic,
 
 /* ─── Scroll-reveal animations ─────────────────────────────────────────────── */
 @layer utilities {
+
   /* Base states (hidden only when explicitly marked with .reveal) */
   .reveal.fade-up {
     opacity: 0;
     transform: translateY(32px);
     transition: opacity 0.65s ease, transform 0.65s ease;
   }
+
   .reveal.fade-left {
     opacity: 0;
     transform: translateX(-32px);
     transition: opacity 0.65s ease, transform 0.65s ease;
   }
+
   .reveal.fade-right {
     opacity: 0;
     transform: translateX(32px);
     transition: opacity 0.65s ease, transform 0.65s ease;
   }
+
   .reveal.fade-in {
     opacity: 0;
     transition: opacity 0.65s ease;
   }
+
   .reveal.zoom-in {
     opacity: 0;
     transform: scale(0.92);
@@ -181,42 +228,102 @@ body.font-amharic,
   }
 
   /* Stagger delays */
-  .delay-100 { transition-delay: 0.1s; }
-  .delay-200 { transition-delay: 0.2s; }
-  .delay-300 { transition-delay: 0.3s; }
-  .delay-400 { transition-delay: 0.4s; }
-  .delay-500 { transition-delay: 0.5s; }
-  .delay-600 { transition-delay: 0.6s; }
-  .delay-700 { transition-delay: 0.7s; }
-  .delay-800 { transition-delay: 0.8s; }
+  .delay-100 {
+    transition-delay: 0.1s;
+  }
+
+  .delay-200 {
+    transition-delay: 0.2s;
+  }
+
+  .delay-300 {
+    transition-delay: 0.3s;
+  }
+
+  .delay-400 {
+    transition-delay: 0.4s;
+  }
+
+  .delay-500 {
+    transition-delay: 0.5s;
+  }
+
+  .delay-600 {
+    transition-delay: 0.6s;
+  }
+
+  .delay-700 {
+    transition-delay: 0.7s;
+  }
+
+  .delay-800 {
+    transition-delay: 0.8s;
+  }
 
   /* Counter animation */
   @keyframes countUp {
-    from { opacity: 0; transform: translateY(16px); }
-    to   { opacity: 1; transform: translateY(0); }
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
-  .count-up { animation: countUp 0.6s ease forwards; }
+
+  .count-up {
+    animation: countUp 0.6s ease forwards;
+  }
 
   /* Pulse ring for emergency */
   @keyframes pulseRing {
-    0%   { box-shadow: 0 0 0 0 rgba(239,68,68,.6); }
-    70%  { box-shadow: 0 0 0 12px rgba(239,68,68,0); }
-    100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); }
+    0% {
+      box-shadow: 0 0 0 0 rgba(239, 68, 68, .6);
+    }
+
+    70% {
+      box-shadow: 0 0 0 12px rgba(239, 68, 68, 0);
+    }
+
+    100% {
+      box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+    }
   }
-  .pulse-ring { animation: pulseRing 1.8s infinite; }
+
+  .pulse-ring {
+    animation: pulseRing 1.8s infinite;
+  }
 
   /* Floating animation for hero image */
   @keyframes float {
-    0%, 100% { transform: translateY(0px); }
-    50%       { transform: translateY(-12px); }
+
+    0%,
+    100% {
+      transform: translateY(0px);
+    }
+
+    50% {
+      transform: translateY(-12px);
+    }
   }
-  .float-anim { animation: float 4s ease-in-out infinite; }
+
+  .float-anim {
+    animation: float 4s ease-in-out infinite;
+  }
 
   /* Shimmer for loading */
   @keyframes shimmer {
-    0%   { background-position: -200% 0; }
-    100% { background-position: 200% 0; }
+    0% {
+      background-position: -200% 0;
+    }
+
+    100% {
+      background-position: 200% 0;
+    }
   }
+
   .shimmer {
     background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
     background-size: 200% 100%;
@@ -235,9 +342,10 @@ body.font-amharic,
   .hover-lift {
     transition: transform 0.25s ease, box-shadow 0.25s ease;
   }
+
   .hover-lift:hover {
     transform: translateY(-4px);
-    box-shadow: 0 20px 40px -12px rgba(0,0,0,0.15);
+    box-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.15);
   }
 }
 
@@ -302,10 +410,12 @@ body.font-amharic,
   .stat-card-glow {
     transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
   }
+
   .stat-card-glow:hover {
     transform: translateY(-2px);
     box-shadow: 0 12px 30px -10px rgba(6, 182, 212, 0.22);
   }
+
   .glass-card-navy {
     background: linear-gradient(135deg, rgba(15, 29, 56, 0.92) 0%, rgba(10, 19, 41, 0.96) 100%);
     backdrop-filter: blur(12px);
@@ -315,20 +425,25 @@ body.font-amharic,
 
 /* ─── Enterprise Healthcare Data Tables & Component Primitives ───────────── */
 @layer components {
+
   /* Enterprise Data Table */
   .enterprise-table-container {
     @apply w-full overflow-hidden rounded-2xl border border-[#E2E8F0] dark:border-border bg-white dark:bg-card;
     box-shadow: 0 1px 3px 0 rgba(18, 59, 93, 0.05), 0 1px 2px -1px rgba(18, 59, 93, 0.04);
   }
+
   .enterprise-table {
     @apply w-full text-left border-collapse text-xs sm:text-sm;
   }
+
   .enterprise-th {
     @apply px-4 py-3 bg-[#F4F7FA] dark:bg-muted/30 text-[11px] font-bold uppercase tracking-wider text-[#64748B] dark:text-muted-foreground border-b border-[#E2E8F0] dark:border-border select-none;
   }
+
   .enterprise-td {
     @apply px-4 py-3.5 border-b border-[#E2E8F0] dark:border-border text-[#1E293B] dark:text-foreground font-medium;
   }
+
   .enterprise-tr {
     @apply hover:bg-[#EAF2F8]/60 dark:hover:bg-muted/40 transition-colors;
   }
@@ -337,6 +452,7 @@ body.font-amharic,
   .btn-enterprise-primary {
     @apply h-10 px-4 rounded-xl bg-[#0D9488] hover:bg-[#0f766e] text-white font-semibold text-xs shadow-sm transition active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 cursor-pointer;
   }
+
   .btn-enterprise-secondary {
     @apply h-10 px-4 rounded-xl bg-white dark:bg-secondary hover:bg-[#EAF2F8] dark:hover:bg-secondary/80 text-[#123B5D] dark:text-secondary-foreground border border-[#E2E8F0] dark:border-border font-semibold text-xs shadow-sm transition active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 cursor-pointer;
   }
@@ -346,18 +462,23 @@ body.font-amharic,
     @apply bg-white dark:bg-card text-[#1E293B] dark:text-card-foreground rounded-2xl border border-[#E2E8F0] dark:border-border;
     box-shadow: 0 1px 3px 0 rgba(18, 59, 93, 0.05), 0 1px 2px -1px rgba(18, 59, 93, 0.04);
   }
+
   .card-header {
     @apply flex flex-col space-y-1.5 p-6;
   }
+
   .card-title {
     @apply font-semibold leading-none tracking-tight;
   }
+
   .card-description {
     @apply text-sm text-muted-foreground;
   }
+
   .card-content {
     @apply p-6 pt-0;
   }
+
   .card-footer {
     @apply flex items-center p-6 pt-0;
   }
@@ -371,22 +492,70 @@ body.font-amharic,
   .btn {
     @apply inline-flex items-center justify-center rounded-xl text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50;
   }
+
   .btn-primary {
     @apply btn bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2;
   }
+
   .btn-secondary {
     @apply btn bg-secondary text-secondary-foreground hover:bg-secondary/80 h-10 px-4 py-2;
   }
+
   .btn-destructive {
     @apply btn bg-destructive text-destructive-foreground hover:bg-destructive/90 h-10 px-4 py-2;
   }
+
   .btn-outline {
     @apply btn border border-input bg-background hover:bg-accent hover:text-accent-foreground h-10 px-4 py-2;
   }
+
   .btn-ghost {
     @apply btn hover:bg-accent hover:text-accent-foreground h-10 px-4 py-2;
   }
+
   .btn-link {
     @apply btn text-primary underline-offset-4 hover:underline h-10 px-0;
   }
+}
+
+/* ─── Unified Surface Consistency Across Legacy & Modern Pages ────────────── */
+.dark .dark\:bg-gray-800,
+.dark .dark\:bg-slate-800,
+.dark .dark\:bg-slate-900,
+.dark .dark\:bg-navy-900 {
+  background-color: hsl(var(--card)) !important;
+}
+
+.dark .dark\:bg-gray-900,
+.dark .dark\:bg-gray-950,
+.dark .dark\:bg-slate-950,
+.dark .dark\:bg-navy-950 {
+  background-color: hsl(var(--background)) !important;
+}
+
+.dark .dark\:bg-gray-750,
+.dark .dark\:bg-slate-850,
+.dark .dark\:bg-navy-850,
+.dark .dark\:bg-gray-700,
+.dark .dark\:bg-gray-700\/50 {
+  background-color: hsl(var(--secondary)) !important;
+}
+
+.dark .dark\:border-gray-700,
+.dark .dark\:border-gray-800,
+.dark .dark\:border-slate-700,
+.dark .dark\:border-slate-800,
+.dark .dark\:border-navy-700,
+.dark .dark\:border-navy-800 {
+  border-color: hsl(var(--border)) !important;
+}
+
+/* Normalize light-mode neutral table/input surfaces to Enterprise #F4F7FA / #E2E8F0 */
+html:not(.dark) .bg-gray-50 {
+  background-color: #F4F7FA;
+}
+
+html:not(.dark) .border-gray-100,
+html:not(.dark) .border-gray-200 {
+  border-color: #E2E8F0;
 }

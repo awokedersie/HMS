@@ -17,6 +17,7 @@ import { useRoleAccess } from '../../hooks/useRoleAccess';
 import { useTheme } from '../../contexts/ThemeContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { getDashboardRouteForRole } from '../../utils/roleRoutes';
+import { useToast } from '../../contexts/ToastContext';
 import NetworkSyncStatus from '../common/NetworkSyncStatus';
 import PrinterSettingsModal from '../common/PrinterSettingsModal';
 import PatientQuickSearchModal from '../PatientQuickSearchModal';
@@ -31,7 +32,7 @@ import {
   Palette, Sun, Moon, RefreshCw,
   UserCheck, Building2, Receipt, Package, Scan,
   ChevronLeft, ChevronRight, ChevronDown, Search, Printer,
-  Baby, GraduationCap, BookOpen, Radio, Landmark
+  Baby, GraduationCap, BookOpen, Radio, Landmark, Keyboard
 } from 'lucide-react';
 
 export interface NavItem {
@@ -60,6 +61,7 @@ export interface GlobalNavigationProps {
 
 export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) => {
   const { user, logout } = useAuth();
+  const { showToast } = useToast();
   const { language } = useLanguage();
   const { isDark, setIsDark, hue, saturation, setHue, setSaturation, resetTheme } = useTheme();
   const { can } = useRoleAccess();
@@ -80,6 +82,7 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
   const [quickSearchOpen, setQuickSearchOpen] = useState(false);
   const [patientScannerOpen, setPatientScannerOpen] = useState(false);
   const [printerModalOpen, setPrinterModalOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   // Notifications State
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -115,17 +118,38 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
     }
   }, [location.pathname]);
 
-  // Keyboard shortcut Ctrl+K / Cmd+K for patient quick search
+  // Keyboard shortcuts: Ctrl+K (Search), Alt+Q (QR Scan), ? (Help), Esc (Close Popovers/Modals)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setQuickSearchOpen(prev => !prev);
+        return;
+      }
+      if (e.altKey && e.key.toLowerCase() === 'q' && canScanPatientQr) {
+        e.preventDefault();
+        setPatientScannerOpen(prev => !prev);
+        return;
+      }
+      if (e.key === 'Escape') {
+        setNotifOpen(false);
+        setThemeOpen(false);
+        setSettingsOpen(false);
+        setDutyModalOpen(false);
+        setShortcutsOpen(false);
+        setSidebarOpen(false);
+        return;
+      }
+      const tag = (e.target as HTMLElement)?.tagName;
+      const isEditingText = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target as HTMLElement)?.isContentEditable;
+      if (!isEditingText && e.key === '?' && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        setShortcutsOpen(prev => !prev);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [user?.role]);
 
   // Poll notifications & duty status
   useEffect(() => {
@@ -206,9 +230,10 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
       });
       if (res.data?.success) {
         await fetchDutyStatus();
+        showToast('success', action === 'clock_in' ? 'Clocked in to active hospital duty.' : 'Clocked out of hospital duty.');
       }
     } catch (e: any) {
-      alert(e.response?.data?.message || 'Failed to update duty status');
+      showToast('error', e.response?.data?.message || 'Failed to update duty status');
     } finally {
       setDutyToggling(false);
     }
@@ -1090,6 +1115,18 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
                     <span>{language === 'am' ? 'የፕሪንተር ማስተካከያ' : 'Thermal Printer Setup'}</span>
                   </button>
 
+                  <button
+                    type="button"
+                    onClick={() => { setSettingsOpen(false); setShortcutsOpen(true); }}
+                    className="w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold hover:bg-[#EAF2F8] dark:hover:bg-navy-800/80 text-left cursor-pointer transition-colors"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Keyboard className="w-4 h-4 text-[#0D9488] shrink-0" />
+                      <span>Keyboard Shortcuts</span>
+                    </span>
+                    <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#F4F7FA] dark:bg-navy-800 border border-[#E2E8F0] dark:border-navy-700 text-[#64748B]">?</kbd>
+                  </button>
+
                   <div className="h-px bg-[#E2E8F0] dark:bg-navy-800/80 my-1" />
 
                   <button
@@ -1290,6 +1327,59 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
         isOpen={printerModalOpen}
         onClose={() => setPrinterModalOpen(false)}
       />
+
+      {/* ── KEYBOARD SHORTCUTS HELP MODAL (Rule 2: Universal Usability) ── */}
+      {shortcutsOpen && (
+        <div
+          className="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="shortcuts-title"
+        >
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-navy-900 border border-[#E2E8F0] dark:border-navy-700 shadow-2xl overflow-hidden">
+            <div className="p-4 sm:p-5 bg-[#123B5D] text-white flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <Keyboard className="w-5 h-5 text-teal-300" />
+                <h3 id="shortcuts-title" className="text-sm sm:text-base font-bold">
+                  Keyboard Shortcuts &amp; Quick Navigation
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShortcutsOpen(false)}
+                aria-label="Close shortcuts dialog"
+                className="p-1 rounded-lg text-white/75 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-2.5 text-xs">
+              {[
+                { keys: 'Ctrl + K', desc: 'Open Global Patient Search (Name, Phone, MRN)' },
+                { keys: 'Alt + Q', desc: 'Open Patient QR & Wristband Scanner' },
+                { keys: '?', desc: 'Show or Hide Keyboard Shortcuts' },
+                { keys: 'Esc', desc: 'Close Active Modal, Drawer, or Dropdown' },
+              ].map((s) => (
+                <div key={s.keys} className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[#F4F7FA] dark:bg-navy-950 border border-[#E2E8F0] dark:border-navy-800">
+                  <span className="text-[#1E293B] dark:text-slate-200 font-medium">{s.desc}</span>
+                  <kbd className="font-mono text-[11px] font-bold px-2 py-1 rounded-lg bg-white dark:bg-navy-800 border border-[#E2E8F0] dark:border-navy-700 text-[#123B5D] dark:text-cyan-300 shrink-0">
+                    {s.keys}
+                  </kbd>
+                </div>
+              ))}
+              <div className="pt-2 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setShortcutsOpen(false)}
+                  className="px-4 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0f766e] text-white font-bold text-xs cursor-pointer"
+                >
+                  Done
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 };

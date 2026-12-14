@@ -97,7 +97,9 @@ const RegisterPage: React.FC = () => {
   };
 
   const inputClass = "w-full px-4 py-2.5 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all";
-  const labelClass = "block text-sm font-medium text-gray-700 mb-1";
+  const labelClass = "flex items-center justify-between gap-2 text-sm font-medium text-gray-700 mb-1";
+  const requiredBadge = <span className="text-[11px] font-semibold text-red-600 bg-red-50 border border-red-100 px-2 py-0.5 rounded-full">Required</span>;
+  const optionalBadge = <span className="text-[11px] font-medium text-slate-500 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full">Optional</span>;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-blue-100 flex items-center justify-center px-4 py-8">
@@ -132,6 +134,14 @@ const RegisterPage: React.FC = () => {
           </div>
 
           <div className="p-6">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+              <span>Please complete all required patient registration fields.</span>
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1 font-semibold text-red-600"><span aria-hidden="true">*</span> Required</span>
+                <span className="text-slate-300">•</span>
+                <span className="font-medium text-slate-500">Optional fields may be left blank</span>
+              </div>
+            </div>
             {successMsg && (
               <div role="status" className="flex items-start gap-2 p-3 bg-emerald-50 border border-emerald-200 rounded-xl mb-4">
                 <CheckCircle className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />
@@ -149,25 +159,25 @@ const RegisterPage: React.FC = () => {
             {step === 1 && (
               <div className="space-y-4">
                 <h2 className="text-lg font-bold text-gray-900">Create Your Account</h2>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className={labelClass}>First Name *</label>
+                    <label className={labelClass}><span>First Name <span className="text-red-500">*</span></span>{requiredBadge}</label>
                     <input name="firstName" type="text" required value={form.firstName} onChange={handleChange}
                       className={inputClass} placeholder="Abebe" />
                   </div>
                   <div>
-                    <label className={labelClass}>Last Name *</label>
+                    <label className={labelClass}><span>Last Name <span className="text-red-500">*</span></span>{requiredBadge}</label>
                     <input name="lastName" type="text" required value={form.lastName} onChange={handleChange}
                       className={inputClass} placeholder="Girma" />
                   </div>
                 </div>
                 <div>
-                  <label className={labelClass}>Email Address *</label>
+                  <label className={labelClass}><span>Email Address <span className="text-red-500">*</span></span>{requiredBadge}</label>
                   <input name="email" type="email" required value={form.email} onChange={handleChange}
                     className={inputClass} placeholder="abebe@email.com" />
                 </div>
                 <div>
-                  <label className={labelClass}>Password *</label>
+                  <label className={labelClass}><span>Password <span className="text-red-500">*</span></span>{requiredBadge}</label>
                   <div className="relative">
                     <input name="password" type={showPassword ? 'text' : 'password'} required value={form.password} onChange={handleChange}
                       className={inputClass + ' pr-10'} placeholder="Min. 6 characters" />
@@ -189,7 +199,7 @@ const RegisterPage: React.FC = () => {
                   )}
                 </div>
                 <div>
-                  <label className={labelClass}>Confirm Password *</label>
+                  <label className={labelClass}><span>Confirm Password <span className="text-red-500">*</span></span>{requiredBadge}</label>
                   <input name="confirmPassword" type="password" required value={form.confirmPassword} onChange={handleChange}
                     className={inputClass + (form.confirmPassword && form.confirmPassword !== form.password ? ' border-red-400' : '')}
                     placeholder="Repeat password" />
@@ -208,21 +218,21 @@ const RegisterPage: React.FC = () => {
             {step === 2 && (
               <form noValidate onSubmit={handleSubmit} className="space-y-4">
                 <h2 className="text-lg font-bold text-gray-900">Personal Information</h2>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className={labelClass}>Phone Number *</label>
+                    <label className={labelClass}><span>Phone Number <span className="text-red-500">*</span></span>{requiredBadge}</label>
                     <input name="phone" type="tel" required value={form.phone} onChange={handleChange}
                       className={inputClass} placeholder="+251 91 234 5678" />
                   </div>
                   <div>
-                    <label className={labelClass}>Date of Birth *</label>
+                    <label className={labelClass}><span>Date of Birth <span className="text-red-500">*</span></span>{requiredBadge}</label>
                     <input name="dateOfBirth" type="date" required value={form.dateOfBirth} onChange={handleChange}
                       max={new Date().toISOString().split('T')[0]} className={inputClass} />
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className={labelClass}>Gender *</label>
+                    <label className={labelClass}><span>Gender <span className="text-red-500">*</span></span>{requiredBadge}</label>
                     <select name="gender" required value={form.gender} onChange={handleChange} className={inputClass}>
                       <option value="female">Female</option>
                       <option value="male">Male</option>
@@ -230,9 +240,9 @@ const RegisterPage: React.FC = () => {
                     </select>
                   </div>
                   <div>
-                    <label className={labelClass}>Blood Type</label>
+                    <label className={labelClass}><span>Blood Type</span>{optionalBadge}</label>
                     <select name="bloodType" value={form.bloodType} onChange={handleChange} className={inputClass}>
-                      <option value="">Unknown</option>
+                      <option value="">Unknown (Optional)</option>
                       {['A+','A-','B+','B-','AB+','AB-','O+','O-'].map(t => (
                         <option key={t} value={t}>{t}</option>
                       ))}
@@ -240,13 +250,13 @@ const RegisterPage: React.FC = () => {
                   </div>
                 </div>
                 <div>
-                  <label className={labelClass}>Home Address</label>
+                  <label className={labelClass}><span>Home Address</span>{optionalBadge}</label>
                   <input name="address" type="text" value={form.address} onChange={handleChange}
-                    className={inputClass} placeholder="Street, Kebele, City" />
+                    className={inputClass} placeholder="Street, Kebele, City (optional)" />
                 </div>
 
                 <div className="bg-blue-50 border border-blue-100 rounded-xl p-3 text-xs text-blue-700">
-                  By registering, you agree to share your health information with Enketema Enat Hospital for the purpose of receiving medical care. Your data is kept confidential.
+                  By registering, you agree to share your health information with Alem Ketema Enat Hospital for the purpose of receiving medical care. Your data is kept confidential.
                 </div>
 
                 <div className="flex gap-3 mt-2">

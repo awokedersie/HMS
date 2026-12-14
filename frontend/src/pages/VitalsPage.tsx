@@ -24,7 +24,7 @@ import { useVitals, useCreateVital, useUpdateVital, useDeleteVital } from '../ho
 import api from '../services/api';
 import WristbandScannerModal from '../components/WristbandScannerModal';
 import offlineVitalsService from '../services/offlineVitalsService';
-import { DashboardHeader, StatusToast } from '../components/common/PremiumUI';
+import { DashboardHeader, StatusToast, ConfirmDialog } from '../components/common/PremiumUI';
 
 interface Vital {
   id: number;
@@ -76,8 +76,8 @@ interface VitalsQueueEncounter {
   created_at: string;
 }
 
-const inp = 'w-full px-4 py-2.5 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white';
-const lbl = 'block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1';
+const inp = 'w-full px-4 py-2.5 border border-[#E2E8F0] dark:border-border rounded-xl text-sm focus:ring-2 focus:ring-[#0D9488] bg-[#F4F7FA] dark:bg-secondary text-[#1E293B] dark:text-white outline-none transition';
+const lbl = 'block text-xs font-bold text-[#1E293B] dark:text-slate-300 uppercase tracking-wider mb-1';
 
 const priorityBadges: Record<string, { label: string; badge: string }> = {
   emergency: { label: '🚨 Emergency', badge: 'bg-red-100 text-red-700 border-red-200' },
@@ -97,6 +97,7 @@ const VitalsPage: React.FC = () => {
   const [queueLoading, setQueueLoading] = useState(false);
   const [vitalsQueue, setVitalsQueue] = useState<VitalsQueueEncounter[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [deleteVitalTargetId, setDeleteVitalTargetId] = useState<number | null>(null);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
 
   const [form, setForm] = useState({
@@ -360,14 +361,37 @@ const VitalsPage: React.FC = () => {
     }
   };
 
-  const handleDelete = async (id: number) => {
-    if (!window.confirm('Delete this vital record?')) return;
+  const handleDelete = (id: number) => {
+    setDeleteVitalTargetId(id);
+  };
+
+  const executeDeleteVital = async () => {
+    if (!deleteVitalTargetId) return;
     try {
-      await deleteVital.mutateAsync(id);
-      showToast('success', 'Record deleted');
+      await deleteVital.mutateAsync(deleteVitalTargetId);
+      showToast('success', 'Vitals record removed.');
+      setDeleteVitalTargetId(null);
     } catch (e: any) {
-      showToast('error', e.response?.data?.message || 'Failed to delete');
+      showToast('error', e.response?.data?.message || 'Failed to delete vitals record');
     }
+  };
+
+  const resetVitalsForm = () => {
+    setForm(prev => ({
+      patient_id: prev.patient_id,
+      temperature: '',
+      blood_pressure_systolic: '',
+      blood_pressure_diastolic: '',
+      heart_rate: '',
+      respiratory_rate: '',
+      oxygen_saturation: '',
+      weight: '',
+      height: '',
+      pain_score: '0',
+      blood_glucose: '',
+      notes: ''
+    }));
+    showToast('success', 'Vitals inputs cleared.');
   };
 
   const filteredHistory = vitals.filter(v =>
@@ -434,18 +458,18 @@ const VitalsPage: React.FC = () => {
       />
 
       {/* Tab Switcher */}
-      <div className="flex gap-2 border-b border-slate-200 dark:border-slate-700 overflow-x-auto no-scrollbar">
+      <div className="flex gap-2 border-b border-[#E2E8F0] dark:border-border overflow-x-auto no-scrollbar">
         <button
           onClick={() => setActiveTab('queue')}
           className={`flex items-center gap-2 pb-3 px-3 text-sm font-bold border-b-2 transition-all ${
             activeTab === 'queue'
-              ? 'border-blue-600 text-blue-600 dark:text-blue-400'
-              : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+              ? 'border-[#0D9488] text-[#0D9488] dark:text-cyan-400'
+              : 'border-transparent text-[#64748B] hover:text-[#123B5D] dark:hover:text-slate-200'
           }`}
         >
           <Clock className="w-4 h-4" />
           Awaiting Vitals Queue
-          <span className="ml-1.5 px-2 py-0.5 text-xs rounded-full bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300 font-extrabold">
+          <span className="ml-1.5 px-2 py-0.5 text-xs rounded-full bg-[#EAF2F8] text-[#123B5D] dark:bg-secondary dark:text-cyan-300 font-extrabold">
             {vitalsQueue.length}
           </span>
         </button>
@@ -454,8 +478,8 @@ const VitalsPage: React.FC = () => {
           onClick={() => setActiveTab('history')}
           className={`flex items-center gap-2 pb-3 px-3 text-sm font-bold border-b-2 transition-all ${
             activeTab === 'history'
-              ? 'border-blue-600 text-blue-600 dark:text-blue-400'
-              : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+              ? 'border-[#0D9488] text-[#0D9488] dark:text-cyan-400'
+              : 'border-transparent text-[#64748B] hover:text-[#123B5D] dark:hover:text-slate-200'
           }`}
         >
           <Activity className="w-4 h-4" />
@@ -466,18 +490,18 @@ const VitalsPage: React.FC = () => {
       {/* TAB 1: Awaiting Vitals Queue */}
       {activeTab === 'queue' && (
         <div className="space-y-4">
-          <div className="bg-cyan-500/10 border border-cyan-500/25 p-3.5 rounded-2xl text-xs text-cyan-200 flex items-center justify-between flex-wrap gap-2">
+          <div className="bg-[#EAF2F8] dark:bg-card border border-[#E2E8F0] dark:border-border p-3.5 rounded-2xl text-xs text-[#123B5D] dark:text-cyan-200 flex items-center justify-between flex-wrap gap-2">
             <div>
               <strong>Clinical Protocol:</strong> Patients listed below completed initial triage and require comprehensive vitals, pain evaluation, and BMI calculation.
             </div>
-            <span className="font-semibold text-[11px] bg-cyan-500/20 text-cyan-300 px-2.5 py-0.5 rounded-md border border-cyan-500/30">
+            <span className="font-semibold text-[11px] bg-white dark:bg-secondary text-[#0D9488] dark:text-cyan-300 px-2.5 py-1 rounded-lg border border-[#E2E8F0] dark:border-border">
               Auto-forwards to Doctor Consultation Queue
             </span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {vitalsQueue.length === 0 ? (
-              <div className="col-span-full py-16 text-center bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700">
+              <div className="col-span-full py-16 text-center bg-white dark:bg-card rounded-2xl border border-[#E2E8F0] dark:border-border">
                 <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto mb-3 opacity-80" />
                 <h3 className="font-bold text-slate-800 dark:text-slate-200 text-base">Vitals Queue is Clear</h3>
                 <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
@@ -532,7 +556,7 @@ const VitalsPage: React.FC = () => {
 
                       <button
                         onClick={() => openQueueRecord(enc)}
-                        className="flex items-center gap-1 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition shadow-sm"
+                        className="flex items-center gap-1 px-4 py-2 bg-[#0D9488] hover:bg-[#0f766e] text-white rounded-xl text-xs font-bold transition shadow-sm"
                       >
                         Record Vitals <ChevronRight className="w-3.5 h-3.5" />
                       </button>
@@ -561,10 +585,10 @@ const VitalsPage: React.FC = () => {
             </div>
           )}
 
-          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
+          <div className="bg-white dark:bg-card rounded-2xl shadow-sm border border-[#E2E8F0] dark:border-border overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full">
-                <thead className="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700">
+                <thead className="bg-[#F4F7FA] dark:bg-secondary border-b border-[#E2E8F0] dark:border-border">
                   <tr>
                     {[isPatient ? 'Recorded By' : 'Patient', 'Date/Time', 'Temp', 'BP', 'Pulse', 'SpO₂', 'RR', 'Weight / Ht', 'Pain', 'BMI', 'Actions'].map(h => (
                       <th key={h} className="px-3 py-3 text-left text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
@@ -658,9 +682,16 @@ const VitalsPage: React.FC = () => {
                       : 'Record Patient Vitals'}
                 </h2>
                 {selectedEncounter && (
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    MRN: {selectedEncounter.encounter_number} · Complaint: {selectedEncounter.chief_complaint || 'None'}
-                  </p>
+                  <div className="mt-1 space-y-1">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Encounter: {selectedEncounter.encounter_number} · Complaint: {selectedEncounter.chief_complaint || 'None'}
+                    </p>
+                    {selectedEncounter.allergies && !/none|n\/a|no known/i.test(selectedEncounter.allergies) && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 text-[11px] font-bold">
+                        <AlertTriangle className="w-3 h-3" /> Allergy Alert: {selectedEncounter.allergies}
+                      </span>
+                    )}
+                  </div>
                 )}
               </div>
               <button
@@ -690,9 +721,13 @@ const VitalsPage: React.FC = () => {
               {/* Blood Pressure & Heart Rate */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className={lbl}>Systolic BP (mmHg)</label>
+                  <label className={lbl}>
+                    Systolic BP (mmHg) <span className="font-normal text-[10px] text-slate-400 normal-case">90–120</span>
+                  </label>
                   <input
                     type="number"
+                    min={40}
+                    max={300}
                     value={form.blood_pressure_systolic}
                     onChange={e => setForm({ ...form, blood_pressure_systolic: e.target.value })}
                     className={inp}
@@ -701,9 +736,13 @@ const VitalsPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className={lbl}>Diastolic BP (mmHg)</label>
+                  <label className={lbl}>
+                    Diastolic BP (mmHg) <span className="font-normal text-[10px] text-slate-400 normal-case">60–80</span>
+                  </label>
                   <input
                     type="number"
+                    min={20}
+                    max={200}
                     value={form.blood_pressure_diastolic}
                     onChange={e => setForm({ ...form, blood_pressure_diastolic: e.target.value })}
                     className={inp}
@@ -712,9 +751,13 @@ const VitalsPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className={lbl}>Heart Rate (Pulse bpm)</label>
+                  <label className={lbl}>
+                    Heart Rate (bpm) <span className="font-normal text-[10px] text-slate-400 normal-case">60–100</span>
+                  </label>
                   <input
                     type="number"
+                    min={20}
+                    max={260}
                     value={form.heart_rate}
                     onChange={e => setForm({ ...form, heart_rate: e.target.value })}
                     className={inp}
@@ -726,10 +769,14 @@ const VitalsPage: React.FC = () => {
               {/* Temp, SpO2, RR */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className={lbl}>Temperature (°C)</label>
+                  <label className={lbl}>
+                    Temp (°C) <span className="font-normal text-[10px] text-slate-400 normal-case">36.1–37.5</span>
+                  </label>
                   <input
                     type="number"
                     step="0.1"
+                    min={25}
+                    max={45}
                     value={form.temperature}
                     onChange={e => setForm({ ...form, temperature: e.target.value })}
                     className={inp}
@@ -738,11 +785,14 @@ const VitalsPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className={lbl}>O₂ Saturation SpO₂ (%)</label>
+                  <label className={lbl}>
+                    SpO₂ (%) <span className="font-normal text-[10px] text-slate-400 normal-case">95–100%</span>
+                  </label>
                   <input
                     type="number"
                     step="0.1"
-                    max="100"
+                    min={30}
+                    max={100}
                     value={form.oxygen_saturation}
                     onChange={e => setForm({ ...form, oxygen_saturation: e.target.value })}
                     className={inp}
@@ -751,9 +801,13 @@ const VitalsPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className={lbl}>Respiratory Rate (/min)</label>
+                  <label className={lbl}>
+                    Resp. Rate (/min) <span className="font-normal text-[10px] text-slate-400 normal-case">12–20</span>
+                  </label>
                   <input
                     type="number"
+                    min={4}
+                    max={80}
                     value={form.respiratory_rate}
                     onChange={e => setForm({ ...form, respiratory_rate: e.target.value })}
                     className={inp}
@@ -875,29 +929,38 @@ const VitalsPage: React.FC = () => {
               </div>
 
               {/* Actions */}
-              <div className="flex justify-end gap-3 pt-3 border-t border-slate-100 dark:border-slate-700">
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-700">
                 <button
                   type="button"
-                  onClick={() => setShowModal(false)}
-                  className="px-4 py-2.5 border border-slate-300 dark:border-slate-600 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition"
+                  onClick={resetVitalsForm}
+                  className="px-3 py-2 text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-white transition"
                 >
-                  Cancel
+                  Clear Fields
                 </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowModal(false)}
+                    className="px-4 py-2.5 border border-slate-300 dark:border-slate-600 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition"
+                  >
+                    Cancel
+                  </button>
 
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md transition flex items-center gap-2"
-                >
-                  <CheckCircle2 className={`w-4 h-4 ${submitting ? 'animate-spin' : ''}`} />
-                  {submitting
-                    ? 'Saving...'
-                    : selectedEncounter
-                      ? 'Complete Vitals & Forward to Doctor Queue'
-                      : editing
-                        ? 'Update Vitals'
-                        : 'Save Vitals'}
-                </button>
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md transition flex items-center gap-2"
+                  >
+                    <CheckCircle2 className={`w-4 h-4 ${submitting ? 'animate-spin' : ''}`} />
+                    {submitting
+                      ? 'Saving...'
+                      : selectedEncounter
+                        ? 'Complete Vitals & Forward to Doctor Queue'
+                        : editing
+                          ? 'Update Vitals'
+                          : 'Save Vitals'}
+                  </button>
+                </div>
               </div>
             </form>
           </div>
@@ -912,6 +975,18 @@ const VitalsPage: React.FC = () => {
           continueLabel="Record Patient Vitals"
         />
       )}
+      {/* ── Confirm Vital Delete Dialog (Error Prevention & Closure) ── */}
+      <ConfirmDialog
+        isOpen={deleteVitalTargetId !== null}
+        title="Delete Vitals Record"
+        description="Are you sure you want to permanently remove this physiological vitals entry? Clinical audit history requires accurate vitals documentation."
+        confirmLabel="Delete Record"
+        cancelLabel="Keep Record"
+        variant="danger"
+        isLoading={deleteVital.isPending}
+        onConfirm={executeDeleteVital}
+        onCancel={() => setDeleteVitalTargetId(null)}
+      />
     </div>
   );
 };

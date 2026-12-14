@@ -27,6 +27,8 @@ const ContactPage = lazy(() => import('./pages/public/ContactPage'));
 const SearchResults = lazy(() => import('./pages/public/SearchResults'));
 const GalleryPage = lazy(() => import('./pages/public/GalleryPage'));
 const NewsPage = lazy(() => import('./pages/public/NewsPage'));
+const NewsDetailPage = lazy(() => import('./pages/public/NewsDetailPage'));
+const AppointmentBookingPage = lazy(() => import('./pages/public/AppointmentBookingPage'));
 
 // Auth pages
 const LoginPage = lazy(() => import('./pages/LoginPage'));
@@ -187,6 +189,8 @@ function App() {
               <Route path="/search" element={<SearchResults />} />
               <Route path="/gallery" element={<GalleryPage />} />
               <Route path="/news" element={<NewsPage />} />
+              <Route path="/news/:id" element={<NewsDetailPage />} />
+              <Route path="/book-appointment" element={<AppointmentBookingPage />} />
 
               {/* ── Public Document Verification ── */}
               <Route path="/verify/:token" element={<DocumentVerificationPage />} />

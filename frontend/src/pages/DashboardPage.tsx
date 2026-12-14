@@ -230,8 +230,8 @@ const DashboardPage: React.FC = () => {
     user?.role === 'super_admin'
       ? 'Super Admin'
       : user?.role === 'admin'
-      ? 'Hospital Admin'
-      : 'Medical Director';
+        ? 'Hospital Admin'
+        : 'Medical Director';
 
   const patientsInOpd = (opdMetrics?.waitingForDoctors ?? 0) + (opdMetrics?.inConsultation ?? 0);
 

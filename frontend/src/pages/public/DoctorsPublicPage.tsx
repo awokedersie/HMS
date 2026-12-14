@@ -1,180 +1,236 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import PublicLayout from '../../components/PublicLayout';
-import { Stethoscope, Search, ArrowRight, Star, Award, Clock, Phone } from 'lucide-react';
-import { useInView } from '../../hooks/useInView';
-
-const IMGS = {
-  hero: 'https://images.unsplash.com/photo-1576091160550-2173dba999ef?w=1200&q=80&auto=format',
-  d1: 'https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=400&q=80&auto=format',
-  d2: 'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=400&q=80&auto=format',
-  d3: 'https://images.unsplash.com/photo-1537368910025-700350fe46c7?w=400&q=80&auto=format',
-  d4: 'https://images.unsplash.com/photo-1594824476967-48c8b964273f?w=400&q=80&auto=format',
-  d5: 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=400&q=80&auto=format',
-  d6: 'https://images.unsplash.com/photo-1582750433449-648ed127bb54?w=400&q=80&auto=format',
-  d7: 'https://images.unsplash.com/photo-1651008376811-b90baee60c1f?w=400&q=80&auto=format',
-  d8: 'https://images.unsplash.com/photo-1527613426441-4da17471b66d?w=400&q=80&auto=format',
-  d9: 'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=400&q=80&auto=format',
-  d10: 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=400&q=80&auto=format',
-  d11: 'https://images.unsplash.com/photo-1537368910025-700350fe46c7?w=400&q=80&auto=format',
-  d12: 'https://images.unsplash.com/photo-1594824476967-48c8b964273f?w=400&q=80&auto=format',
-};
-
-function Reveal({ children, className='', delay=0 }:
-  { children: React.ReactNode; className?: string; delay?: number }) {
-  const { ref, inView } = useInView();
-  return (
-    <div ref={ref as React.RefObject<HTMLDivElement>}
-      className={`fade-up ${inView ? 'in-view' : ''} ${className}`}
-      style={{ transitionDelay: `${delay}ms` }}>
-      {children}
-    </div>
-  );
-}
-
-const doctors = [
-  { name:'Dr. Alem Tesfaye',    specialty:'Obstetrics & Gynecology', dept:'Maternal Health', exp:'18 years', edu:'MD, Addis Ababa University', available:'Mon, Wed, Fri', rating:4.9, reviews:142, img:IMGS.d1 },
-  { name:'Dr. Selamawit Bekele',specialty:'Pediatrics',             dept:'Pediatrics',     exp:'14 years', edu:'MD, Black Lion Hospital',   available:'Tue, Thu, Sat', rating:4.8, reviews:98,  img:IMGS.d2 },
-  { name:'Dr. Girma Haile',     specialty:'General Surgery',         dept:'Surgery',        exp:'20 years', edu:'MD, FACS',                  available:'Mon – Fri',     rating:4.9, reviews:213, img:IMGS.d3 },
-  { name:'Dr. Hana Mulugeta',   specialty:'Neonatology',             dept:'NICU',           exp:'12 years', edu:'MD, Neonatology Fellow',    available:'Mon, Tue, Thu', rating:5.0, reviews:87,  img:IMGS.d4 },
-  { name:'Dr. Yonas Bekele',    specialty:'Pediatric Emergency',     dept:'Pediatrics',     exp:'10 years', edu:'MD, Jimma University',     available:'Wed, Fri, Sat', rating:4.7, reviews:64,  img:IMGS.d5 },
-  { name:'Dr. Mekdes Worku',    specialty:'Internal Medicine',       dept:'General Medicine',exp:'16 years',edu:'MD, Hawassa University',   available:'Mon – Thu',     rating:4.8, reviews:119, img:IMGS.d6 },
-  { name:'Dr. Biniyam Alemu',   specialty:'Orthopedic Surgery',      dept:'Orthopedics',    exp:'11 years', edu:'MD, Orthopedic Surgery',   available:'Tue, Thu, Sat', rating:4.6, reviews:53,  img:IMGS.d7 },
-  { name:'Dr. Tigist Alem Ketema', specialty:'Gynecologic Oncology',    dept:'Maternal Health',exp:'22 years', edu:'MD, PhD — AAU',            available:'Mon, Wed',      rating:5.0, reviews:176, img:IMGS.d8 },
-  { name:'Dr. Kaleb Abate',     specialty:'Cardiology',              dept:'Cardiology',     exp:'15 years', edu:'MD, Cardiology Fellow',    available:'Mon, Wed, Fri', rating:4.9, reviews:128, img:IMGS.d9 },
-  { name:'Dr. Bethlehem Tadesse', specialty:'Dermatology',            dept:'Dermatology',    exp:'9 years',  edu:'MD, Dermatology Cert',      available:'Tue, Thu',      rating:4.7, reviews:45,  img:IMGS.d10 },
-  { name:'Dr. Dawit Alemu',     specialty:'Radiology',               dept:'Radiology',      exp:'13 years', edu:'MD, Radiology Specialist',  available:'Mon – Fri',     rating:4.8, reviews:92,  img:IMGS.d11 },
-  { name:'Dr. Ruth Mekonnen',  specialty:'Anesthesiology',           dept:'Surgery',        exp:'17 years', edu:'MD, Anesthesiology Fellow', available:'Tue, Thu, Sat', rating:4.9, reviews:156, img:IMGS.d12 },
-];
-
-const departments = ['All','Maternal Health','Pediatrics','Surgery','NICU','General Medicine','Orthopedics','Cardiology','Dermatology','Radiology'];
+import api from '../../services/api';
+import {
+  usePageMeta,
+  type PublicDepartment,
+  type PublicDoctor
+} from '../../hooks/usePublicHospitalData';
+import { Stethoscope, Search, Calendar, Building2, X, CheckCircle2 } from 'lucide-react';
 
 const DoctorsPublicPage: React.FC = () => {
-  const [search, setSearch] = useState('');
-  const [dept, setDept] = useState('All');
-
-  const filtered = doctors.filter(d =>
-    (dept === 'All' || d.dept === dept) &&
-    (d.name.toLowerCase().includes(search.toLowerCase()) ||
-     d.specialty.toLowerCase().includes(search.toLowerCase()))
+  usePageMeta(
+    'Doctors & Medical Staff | Alem Ketema Enat General Hospital',
+    'Browse registered specialist physicians, view departments, and request outpatient appointments at Alem Ketema Enat General Hospital.'
   );
+
+  const [doctors, setDoctors] = useState<PublicDoctor[]>([]);
+  const [departments, setDepartments] = useState<PublicDepartment[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [selectedDeptId, setSelectedDeptId] = useState<string>('all');
+  const [selectedDoctor, setSelectedDoctor] = useState<PublicDoctor | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    Promise.allSettled([
+      api.get('/public/doctors'),
+      api.get('/public/departments')
+    ])
+      .then(([docRes, deptRes]) => {
+        if (!active) return;
+        if (docRes.status === 'fulfilled') setDoctors(docRes.value.data?.data?.doctors || []);
+        if (deptRes.status === 'fulfilled') setDepartments(deptRes.value.data?.data?.departments || []);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
+
+  const filtered = doctors.filter((d) => {
+    const matchDept = selectedDeptId === 'all' || String(d.department_id) === selectedDeptId;
+    const q = search.trim().toLowerCase();
+    const matchSearch =
+      !q ||
+      `${d.first_name} ${d.last_name}`.toLowerCase().includes(q) ||
+      (d.specialization || '').toLowerCase().includes(q) ||
+      (d.department_name || '').toLowerCase().includes(q);
+    return matchDept && matchSearch;
+  });
 
   return (
     <PublicLayout>
-
-      {/* ── HERO ── */}
-      <section className="relative py-28 overflow-hidden bg-gray-900">
-        <div className="absolute inset-0">
-          <img src={IMGS.hero} alt="Medical team" className="w-full h-full object-cover opacity-100" />
-        </div>
-        <div className="relative max-w-7xl mx-auto px-6 text-center">
-          <Reveal>
-            <div className="bg-white/95 backdrop-blur-sm rounded-3xl p-10 shadow-2xl max-w-3xl mx-auto">
-              <span className="inline-block px-4 py-1.5 bg-blue-600 rounded-full text-xs font-bold uppercase tracking-wider mb-5 text-white">Our Team</span>
-              <h1 className="text-4xl lg:text-6xl font-extrabold mb-5 leading-tight text-gray-900">Meet Our Specialists</h1>
-              <p className="text-gray-600 text-lg max-w-2xl mx-auto leading-relaxed">
-                Highly qualified, compassionate doctors dedicated to delivering the best possible care to every patient.
-              </p>
-            </div>
-          </Reveal>
+      {/* Header Banner */}
+      <section className="bg-[#123B5D] text-white py-16 border-b border-white/10">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 text-center space-y-3">
+          <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#0D9488] text-xs font-bold uppercase tracking-wider">
+            Medical Team
+          </span>
+          <h1 className="text-3xl sm:text-5xl font-black tracking-tight">
+            Doctors &amp; Medical Staff
+          </h1>
+          <p className="text-slate-200 text-sm sm:text-base max-w-2xl mx-auto">
+            Verified physicians currently registered at Alem Ketema Enat General Hospital. Search by specialty or clinical department to request an appointment.
+          </p>
         </div>
       </section>
 
-      {/* ── FILTERS ── */}
-      <section className="bg-white border-b border-gray-100 py-6 sticky top-14 z-30 shadow-sm">
-        <div className="max-w-7xl mx-auto px-6 flex flex-col sm:flex-row gap-4">
+      {/* Filter Toolbar */}
+      <section className="bg-white border-b border-[#E2E8F0] py-5 sticky top-[72px] z-30 shadow-sm">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col md:flex-row gap-3 items-stretch md:items-center">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-            <input type="text" placeholder="Search by name or specialty..."
-              value={search} onChange={e => setSearch(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent" />
+            <Search className="w-4 h-4 text-[#64748B] absolute left-3.5 top-3" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search doctor name, medical specialty, or department..."
+              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] text-sm text-[#1E293B] focus:ring-2 focus:ring-[#0D9488] focus:outline-none"
+            />
           </div>
-          <div className="flex flex-wrap gap-2">
-            {departments.map(d => (
-              <button key={d} onClick={() => setDept(d)}
-                className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all hover-lift ${dept === d ? 'bg-blue-600 text-white shadow-sm' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>
-                {d}
-              </button>
+          <select
+            value={selectedDeptId}
+            onChange={(e) => setSelectedDeptId(e.target.value)}
+            aria-label="Filter doctors by department"
+            className="px-4 py-2.5 rounded-xl border border-[#E2E8F0] bg-[#F4F7FA] text-sm font-semibold text-[#123B5D] focus:ring-2 focus:ring-[#0D9488] focus:outline-none"
+          >
+            <option value="all">All Departments ({doctors.length})</option>
+            {departments.map((dept) => (
+              <option key={dept.id} value={String(dept.id)}>
+                {dept.name}
+              </option>
             ))}
-          </div>
+          </select>
         </div>
       </section>
 
-      {/* ── DOCTORS GRID ── */}
-      <section className="py-16 bg-gray-50">
-        <div className="max-w-7xl mx-auto px-6">
-          {filtered.length === 0 ? (
-            <div className="text-center py-20 text-gray-400">
-              <Stethoscope className="w-16 h-16 mx-auto mb-4 opacity-30" />
-              <p className="text-lg font-medium">No doctors found matching your search.</p>
+      {/* Directory Grid */}
+      <section className="py-14 bg-[#F4F7FA]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          {loading ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+              {Array.from({ length: 8 }).map((_, idx) => (
+                <div key={idx} className="bg-white rounded-2xl border border-[#E2E8F0] h-64 animate-pulse" />
+              ))}
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] p-12 text-center">
+              <Stethoscope className="w-12 h-12 text-[#94A3B8] mx-auto mb-3" />
+              <h2 className="font-bold text-[#123B5D] text-lg">No Matching Doctors Found</h2>
+              <p className="text-xs sm:text-sm text-[#64748B] mt-1">
+                Try clearing your search filter or selecting a different department.
+              </p>
+              {(search || selectedDeptId !== 'all') && (
+                <button
+                  type="button"
+                  onClick={() => { setSearch(''); setSelectedDeptId('all'); }}
+                  className="mt-4 px-4 py-2 rounded-xl bg-[#0D9488] text-white text-xs font-bold cursor-pointer"
+                >
+                  Reset Filters
+                </button>
+              )}
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-              {filtered.map((doc, i) => (
-                <Reveal key={doc.name} delay={(i % 4) * 80}>
-                  <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden hover-lift group">
-                    {/* Photo */}
-                    <div className="relative h-52 overflow-hidden">
-                      <img src={doc.img} alt={doc.name}
-                        className="w-full h-full object-cover object-top transition-transform duration-700 group-hover:scale-110" />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                      {/* Rating badge */}
-                      <div className="absolute top-3 right-3 flex items-center gap-1 bg-white/95 rounded-full px-2 py-0.5 shadow text-xs font-bold text-yellow-600">
-                        <Star className="w-3 h-3 fill-yellow-400 text-yellow-400" />{doc.rating}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+              {filtered.map((doc) => {
+                const initials = `${doc.first_name?.[0] || 'D'}${doc.last_name?.[0] || 'R'}`.toUpperCase();
+                return (
+                  <article
+                    key={doc.id}
+                    className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2 mb-4">
+                        <div className="w-14 h-14 rounded-2xl bg-[#123B5D] text-white font-black text-lg flex items-center justify-center">
+                          {initials}
+                        </div>
+                        <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${
+                          doc.is_available
+                            ? 'bg-emerald-50 text-[#16A34A] border border-emerald-200'
+                            : 'bg-slate-100 text-[#64748B] border border-[#E2E8F0]'
+                        }`}>
+                          {doc.is_available ? 'Available' : 'Scheduled'}
+                        </span>
+                      </div>
+
+                      <h2 className="font-bold text-[#123B5D] text-base">
+                        Dr. {doc.first_name} {doc.last_name}
+                      </h2>
+                      <p className="text-xs font-semibold text-[#0D9488] mt-0.5">
+                        {doc.specialization || 'Medical Physician'}
+                      </p>
+
+                      <div className="mt-3 space-y-1 text-xs text-[#64748B]">
+                        <div className="flex items-center gap-1.5">
+                          <Building2 className="w-3.5 h-3.5 text-[#123B5D]" />
+                          <span>{doc.department_name || 'General Outpatient'}</span>
+                        </div>
+                        {doc.qualification && (
+                          <div className="text-[11px]">{doc.qualification}</div>
+                        )}
+                        {doc.experience_years && (
+                          <div className="text-[11px]">{doc.experience_years} years clinical experience</div>
+                        )}
                       </div>
                     </div>
 
-                    <div className="p-5">
-                      <h3 className="font-bold text-gray-900 text-sm group-hover:text-blue-600 transition-colors">{doc.name}</h3>
-                      <p className="text-blue-600 text-xs font-semibold mt-0.5">{doc.specialty}</p>
-
-                      <div className="mt-3 space-y-1.5 text-xs text-gray-500">
-                        <div className="flex items-center gap-2">
-                          <Award className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />{doc.exp} experience
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Clock className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />{doc.available}
-                        </div>
-                        <div className="flex items-center gap-2 text-gray-400">
-                          <Stethoscope className="w-3.5 h-3.5 flex-shrink-0" />{doc.edu}
-                        </div>
-                      </div>
-
-                      <div className="mt-3 flex items-center gap-1">
-                        {[...Array(5)].map((_, j) => (
-                          <Star key={j} className={`w-3 h-3 ${j < Math.floor(doc.rating) ? 'fill-yellow-400 text-yellow-400' : 'text-gray-200 fill-gray-200'}`} />
-                        ))}
-                        <span className="text-xs text-gray-400 ml-1">({doc.reviews})</span>
-                      </div>
+                    <div className="mt-5 pt-3 border-t border-[#E2E8F0] flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDoctor(doc)}
+                        className="flex-1 py-2 rounded-xl border border-[#E2E8F0] hover:bg-[#F4F7FA] text-xs font-bold text-[#123B5D] transition cursor-pointer"
+                      >
+                        Profile
+                      </button>
+                      <Link
+                        to={`/book-appointment?doctorId=${doc.id}${doc.department_id ? `&departmentId=${doc.department_id}` : ''}`}
+                        className="flex-1 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0f766e] text-white text-xs font-bold text-center inline-flex items-center justify-center gap-1 transition"
+                      >
+                        <Calendar className="w-3.5 h-3.5" />
+                        <span>Book</span>
+                      </Link>
                     </div>
-                  </div>
-                </Reveal>
-              ))}
+                  </article>
+                );
+              })}
             </div>
           )}
         </div>
       </section>
 
-      {/* ── CTA ── */}
-      <section className="py-14 bg-blue-700 text-white">
-        <div className="max-w-4xl mx-auto px-6 flex flex-col md:flex-row items-center justify-between gap-8">
-          <Reveal className="text-center md:text-left">
-            <h2 className="text-2xl font-extrabold mb-2">Not Sure Which Doctor to See?</h2>
-            <p className="text-blue-200 text-sm">Our reception team will match you with the right specialist.</p>
-          </Reveal>
-          <Reveal delay={100} className="flex flex-col sm:flex-row gap-3 flex-shrink-0">
-            <Link to="/contact"
-              className="px-6 py-3 bg-yellow-400 text-gray-900 font-bold rounded-xl hover:bg-yellow-300 transition-colors inline-flex items-center gap-2 hover-lift">
-              Contact Us <ArrowRight className="w-4 h-4" />
-            </Link>
-            <a href="tel:+251111234567"
-              className="px-6 py-3 bg-white/25 text-white font-bold rounded-xl hover:bg-white/35 transition-colors inline-flex items-center gap-2 border border-white/50 backdrop-blur-sm">
-              <Phone className="w-4 h-4" /> Call Us
-            </a>
-          </Reveal>
+      {/* Doctor Profile Modal */}
+      {selectedDoctor && (
+        <div className="fixed inset-0 z-[120] bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true">
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xl max-w-md w-full overflow-hidden">
+            <div className="p-5 bg-[#123B5D] text-white flex items-center justify-between">
+              <h3 className="font-bold text-base">
+                Dr. {selectedDoctor.first_name} {selectedDoctor.last_name}
+              </h3>
+              <button type="button" onClick={() => setSelectedDoctor(null)} aria-label="Close profile" className="text-white/80 hover:text-white cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-6 space-y-4 text-xs sm:text-sm">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-[#0D9488]">{selectedDoctor.specialization || 'Physician'}</span>
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#16A34A]">
+                  <CheckCircle2 className="w-4 h-4" />
+                  {selectedDoctor.is_available ? 'Accepting Appointments' : 'Check Schedule'}
+                </span>
+              </div>
+              <div className="space-y-2 bg-[#F4F7FA] p-4 rounded-xl border border-[#E2E8F0] text-xs">
+                <p><strong>Department:</strong> {selectedDoctor.department_name || 'Hospital Outpatient'}</p>
+                {selectedDoctor.qualification && <p><strong>Qualification:</strong> {selectedDoctor.qualification}</p>}
+                {selectedDoctor.experience_years && <p><strong>Experience:</strong> {selectedDoctor.experience_years} years</p>}
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setSelectedDoctor(null)} className="px-4 py-2 rounded-xl border border-[#E2E8F0] text-xs font-bold text-[#64748B] cursor-pointer">
+                  Close
+                </button>
+                <Link
+                  to={`/book-appointment?doctorId=${selectedDoctor.id}${selectedDoctor.department_id ? `&departmentId=${selectedDoctor.department_id}` : ''}`}
+                  className="px-5 py-2 rounded-xl bg-[#0D9488] text-white text-xs font-bold inline-flex items-center gap-1.5"
+                >
+                  <Calendar className="w-3.5 h-3.5" />
+                  <span>Book Appointment</span>
+                </Link>
+              </div>
+            </div>
+          </div>
         </div>
-      </section>
-
+      )}
     </PublicLayout>
   );
 };

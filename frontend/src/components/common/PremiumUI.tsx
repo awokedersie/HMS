@@ -806,3 +806,148 @@ export const StatusToast: React.FC<StatusToastProps> = ({ type, message, onClose
     </div>
   );
 };
+
+/* ─── 11. ConfirmDialog (Error Prevention, Closure & Keyboard Esc Support) ── */
+interface ConfirmDialogProps {
+  isOpen: boolean;
+  title: string;
+  description: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  variant?: 'danger' | 'warning' | 'primary';
+  isLoading?: boolean;
+  requireReason?: boolean;
+  reasonLabel?: string;
+  reasonPlaceholder?: string;
+  onConfirm: (reason?: string) => void | Promise<void>;
+  onCancel: () => void;
+}
+
+export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
+  isOpen,
+  title,
+  description,
+  confirmLabel = 'Confirm',
+  cancelLabel = 'Cancel',
+  variant = 'danger',
+  isLoading = false,
+  requireReason = false,
+  reasonLabel = 'Reason',
+  reasonPlaceholder = 'Provide a brief reason...',
+  onConfirm,
+  onCancel,
+}) => {
+  const [reason, setReason] = useState('');
+  const [reasonError, setReasonError] = useState('');
+
+  React.useEffect(() => {
+    if (!isOpen) {
+      setReason('');
+      setReasonError('');
+      return;
+    }
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isLoading) {
+        onCancel();
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [isOpen, isLoading, onCancel]);
+
+  if (!isOpen) return null;
+
+  const handleConfirmClick = () => {
+    if (requireReason && !reason.trim()) {
+      setReasonError(`${reasonLabel} is required before continuing.`);
+      return;
+    }
+    setReasonError('');
+    void onConfirm(requireReason ? reason.trim() : undefined);
+  };
+
+  const confirmBtnCls =
+    variant === 'danger'
+      ? 'bg-[#DC2626] hover:bg-red-700 text-white'
+      : variant === 'warning'
+      ? 'bg-[#D97706] hover:bg-amber-700 text-white'
+      : 'bg-[#0D9488] hover:bg-[#0f766e] text-white';
+
+  const iconWrapCls =
+    variant === 'danger'
+      ? 'bg-red-100 text-[#DC2626] dark:bg-rose-500/15 dark:text-rose-400'
+      : variant === 'warning'
+      ? 'bg-amber-100 text-[#D97706] dark:bg-amber-500/15 dark:text-amber-400'
+      : 'bg-[#EAF2F8] text-[#123B5D] dark:bg-cyan-500/15 dark:text-cyan-400';
+
+  return (
+    <div
+      className="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="confirm-dialog-title"
+    >
+      <div className="w-full max-w-md rounded-2xl bg-white dark:bg-navy-900 border border-[#E2E8F0] dark:border-navy-700 shadow-2xl overflow-hidden">
+        <div className="p-5 sm:p-6 space-y-4">
+          <div className="flex items-start gap-3">
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${iconWrapCls}`}>
+              {variant === 'primary' ? <CheckCircle2 className="w-5 h-5" /> : <AlertTriangle className="w-5 h-5" />}
+            </div>
+            <div className="min-w-0 flex-1">
+              <h3 id="confirm-dialog-title" className="text-base font-bold text-[#1E293B] dark:text-white">
+                {title}
+              </h3>
+              <p className="text-xs sm:text-sm text-[#64748B] dark:text-slate-300 mt-1 leading-relaxed">
+                {description}
+              </p>
+            </div>
+          </div>
+
+          {requireReason && (
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold uppercase tracking-wider text-[#1E293B] dark:text-slate-200">
+                {reasonLabel} <span className="text-[#DC2626]">*</span>
+              </label>
+              <textarea
+                rows={2}
+                autoFocus
+                value={reason}
+                onChange={e => {
+                  setReason(e.target.value);
+                  if (reasonError) setReasonError('');
+                }}
+                placeholder={reasonPlaceholder}
+                className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-[#E2E8F0] dark:border-navy-700 bg-[#F4F7FA] dark:bg-navy-950 text-[#1E293B] dark:text-white focus:ring-2 focus:ring-[#0D9488] outline-none"
+              />
+              {reasonError && (
+                <p role="alert" className="text-xs font-semibold text-[#DC2626] dark:text-rose-400">
+                  {reasonError}
+                </p>
+              )}
+            </div>
+          )}
+
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#E2E8F0] dark:border-navy-800">
+            <button
+              type="button"
+              disabled={isLoading}
+              onClick={onCancel}
+              className="px-4 py-2 rounded-xl border border-[#E2E8F0] dark:border-navy-700 text-xs font-bold text-[#64748B] dark:text-slate-300 hover:bg-[#F4F7FA] dark:hover:bg-navy-800 transition cursor-pointer disabled:opacity-50"
+            >
+              {cancelLabel}
+            </button>
+            <button
+              type="button"
+              disabled={isLoading}
+              onClick={handleConfirmClick}
+              className={`px-4 py-2 rounded-xl text-xs font-bold shadow-sm transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5 ${confirmBtnCls}`}
+            >
+              {isLoading && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
+              <span>{isLoading ? 'Processing...' : confirmLabel}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

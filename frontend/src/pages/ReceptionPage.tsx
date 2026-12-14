@@ -284,7 +284,6 @@ const ReceptionPage: React.FC = () => {
         } catch (_) { }
       }
 
-      showNotice('success', `Patient ${regForm.firstName} ${regForm.lastName} registered successfully!${encMessage}`);
       showNotice('success', `Patient ${regForm.firstName.trim()} ${regForm.lastName.trim()} registered successfully!${encMessage}`);
       setShowRegModal(false);
       setRegError('');
@@ -899,8 +898,7 @@ const ReceptionPage: React.FC = () => {
                 </h3>
                 <p className="text-xs text-slate-500">Create new patient record & initialize intake workflow.</p>
               </div>
-              <button onClick={() => setShowRegModal(false)} className="text-slate-400 hover:text-slate-600"><X className="h-5 w-5" /></button>
-              <button onClick={() => { setShowRegModal(false); setRegError(''); }} className="text-slate-400 hover:text-slate-600"><X className="h-5 w-5" /></button>
+              <button onClick={() => { setShowRegModal(false); setRegError(''); }} className="text-slate-400 hover:text-slate-600" aria-label="Close"><X className="h-5 w-5" /></button>
             </div>
 
             {regError && (
@@ -910,10 +908,15 @@ const ReceptionPage: React.FC = () => {
               </div>
             )}
 
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 px-3 py-2 text-[11px] text-slate-600 dark:text-slate-300">
+                <span>Fields marked <span className="font-semibold text-red-600 dark:text-red-400">* Required</span> are mandatory.</span>
+                <span className="text-slate-400">Other fields are Optional.</span>
+              </div>
+
               <form noValidate onSubmit={handleRegisterPatient} className="space-y-4 text-xs">
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">First Name *</label>
+                    <label className="flex items-center justify-between font-semibold text-slate-700 dark:text-slate-300 mb-1"><span>First Name <span className="text-red-500">*</span></span><span className="text-[10px] uppercase text-red-600 dark:text-red-400">Required</span></label>
                     <input
                       type="text" required
                       value={regForm.firstName} onChange={e => setRegForm({ ...regForm, firstName: e.target.value })}
@@ -922,7 +925,7 @@ const ReceptionPage: React.FC = () => {
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Last Name *</label>
+                    <label className="flex items-center justify-between font-semibold text-slate-700 dark:text-slate-300 mb-1"><span>Last Name <span className="text-red-500">*</span></span><span className="text-[10px] uppercase text-red-600 dark:text-red-400">Required</span></label>
                     <input
                       type="text" required
                       value={regForm.lastName} onChange={e => setRegForm({ ...regForm, lastName: e.target.value })}
@@ -932,9 +935,9 @@ const ReceptionPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Date of Birth *</label>
+                    <label className="flex items-center justify-between font-semibold text-slate-700 dark:text-slate-300 mb-1"><span>Date of Birth <span className="text-red-500">*</span></span><span className="text-[10px] uppercase text-red-600 dark:text-red-400">Required</span></label>
                     <input
                       type="date" required
                       value={regForm.dateOfBirth} onChange={e => setRegForm({ ...regForm, dateOfBirth: e.target.value })}
@@ -942,7 +945,7 @@ const ReceptionPage: React.FC = () => {
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Gender *</label>
+                    <label className="flex items-center justify-between font-semibold text-slate-700 dark:text-slate-300 mb-1"><span>Gender <span className="text-red-500">*</span></span><span className="text-[10px] uppercase text-red-600 dark:text-red-400">Required</span></label>
                     <select
                       value={regForm.gender} onChange={e => setRegForm({ ...regForm, gender: e.target.value })}
                       className="w-full rounded-xl border border-slate-200 dark:border-slate-600 px-3 py-2 text-xs bg-slate-50 dark:bg-slate-900"
@@ -953,19 +956,20 @@ const ReceptionPage: React.FC = () => {
                     </select>
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Blood Type</label>
+                    <label className="flex items-center justify-between font-semibold text-slate-700 dark:text-slate-300 mb-1"><span>Blood Type</span><span className="text-[10px] font-medium text-slate-400">Optional</span></label>
                     <select
                       value={regForm.bloodType} onChange={e => setRegForm({ ...regForm, bloodType: e.target.value })}
                       className="w-full rounded-xl border border-slate-200 dark:border-slate-600 px-3 py-2 text-xs bg-slate-50 dark:bg-slate-900"
                     >
+                      <option value="">Unknown (Optional)</option>
                       {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map(bt => <option key={bt} value={bt}>{bt}</option>)}
                     </select>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Phone Number</label>
+                    <label className="flex items-center justify-between font-semibold text-slate-700 dark:text-slate-300 mb-1"><span>Phone Number</span><span className="text-[10px] font-medium text-slate-400">Optional</span></label>
                     <input
                       type="text"
                       value={regForm.phone} onChange={e => setRegForm({ ...regForm, phone: e.target.value })}
@@ -974,7 +978,7 @@ const ReceptionPage: React.FC = () => {
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Email Address</label>
+                    <label className="flex items-center justify-between font-semibold text-slate-700 dark:text-slate-300 mb-1"><span>Email Address</span><span className="text-[10px] font-medium text-slate-400">Optional</span></label>
                     <input
                       type="email"
                       value={regForm.email} onChange={e => setRegForm({ ...regForm, email: e.target.value })}
@@ -984,9 +988,9 @@ const ReceptionPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Emergency Contact Name</label>
+                    <label className="flex items-center justify-between font-semibold text-slate-700 dark:text-slate-300 mb-1"><span>Emergency Contact Name</span><span className="text-[10px] font-medium text-slate-400">Optional</span></label>
                     <input
                       type="text"
                       value={regForm.emergencyContactName} onChange={e => setRegForm({ ...regForm, emergencyContactName: e.target.value })}
@@ -995,7 +999,7 @@ const ReceptionPage: React.FC = () => {
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Emergency Phone</label>
+                    <label className="flex items-center justify-between font-semibold text-slate-700 dark:text-slate-300 mb-1"><span>Emergency Phone</span><span className="text-[10px] font-medium text-slate-400">Optional</span></label>
                     <input
                       type="text"
                       value={regForm.emergencyContactPhone} onChange={e => setRegForm({ ...regForm, emergencyContactPhone: e.target.value })}
@@ -1006,7 +1010,7 @@ const ReceptionPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Known Allergies</label>
+                  <label className="flex items-center justify-between font-semibold text-slate-700 dark:text-slate-300 mb-1"><span>Known Allergies</span><span className="text-[10px] font-medium text-slate-400">Optional</span></label>
                   <input
                     type="text"
                     value={regForm.allergies} onChange={e => setRegForm({ ...regForm, allergies: e.target.value })}
@@ -1015,35 +1019,35 @@ const ReceptionPage: React.FC = () => {
                   />
                 </div>
 
-                <div className="pt-2 space-y-2 border-t border-slate-100 dark:border-slate-700">
-                  <label className="flex items-center gap-2 text-slate-700 dark:text-slate-300 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={regForm.sendToTriageNow}
-                      onChange={e => setRegForm({ ...regForm, sendToTriageNow: e.target.checked })}
-                      className="rounded border-slate-300 text-teal-600"
-                    />
-                    <span>Automatically place in <strong>Triage Waiting Queue</strong></span>
-                  </label>
-                </div>
+              <div className="pt-2 space-y-2 border-t border-slate-100 dark:border-slate-700">
+                <label className="flex items-center gap-2 text-slate-700 dark:text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={regForm.sendToTriageNow}
+                    onChange={e => setRegForm({ ...regForm, sendToTriageNow: e.target.checked })}
+                    className="rounded border-slate-300 text-teal-600"
+                  />
+                  <span>Automatically place in <strong>Triage Waiting Queue</strong></span>
+                </label>
+              </div>
 
-                <div className="pt-4 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-700">
-                  <button
-                    type="button"
-                    onClick={() => setShowRegModal(false)}
-                    className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={actionBusy === 'register'}
-                    className="rounded-xl bg-teal-600 px-5 py-2 text-xs font-bold text-white hover:bg-teal-700 disabled:opacity-50"
-                  >
-                    {actionBusy === 'register' ? 'Registering...' : 'Register Patient'}
-                  </button>
-                </div>
-              </form>
+              <div className="pt-4 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-700">
+                <button
+                  type="button"
+                  onClick={() => setShowRegModal(false)}
+                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={actionBusy === 'register'}
+                  className="rounded-xl bg-teal-600 px-5 py-2 text-xs font-bold text-white hover:bg-teal-700 disabled:opacity-50"
+                >
+                  {actionBusy === 'register' ? 'Registering...' : 'Register Patient'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

@@ -16,10 +16,11 @@ import {
   RefreshCw, User, Stethoscope, Plus, CheckCircle2, XCircle,
   Layers, Package, Check
 } from 'lucide-react';
-import { DashboardHeader } from '../components/common/PremiumUI';
+import { DashboardHeader, ConfirmDialog } from '../components/common/PremiumUI';
+import { useToast } from '../contexts/ToastContext';
 
-const inp = 'w-full px-4 py-2.5 border border-gray-300 dark:border-gray-600 rounded-xl text-sm focus:ring-2 focus:ring-purple-500 dark:bg-gray-700 dark:text-white transition';
-const lbl = 'block text-xs font-semibold uppercase tracking-wider text-gray-700 dark:text-gray-300 mb-1.5';
+const inp = 'w-full px-4 py-2.5 border border-[#E2E8F0] dark:border-border rounded-xl text-sm focus:ring-2 focus:ring-[#0D9488] bg-[#F4F7FA] dark:bg-secondary text-[#1E293B] dark:text-white outline-none transition';
+const lbl = 'block text-xs font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-300 mb-1.5';
 
 interface DispensationRecord {
   dispensation_id?: number;
@@ -85,9 +86,12 @@ const PrescriptionsPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const { can } = useRoleAccess();
   const { user } = useAuth();
+  const { showToast } = useToast();
   const isPharmacist = user?.role === 'pharmacist';
   const isDoctor = user?.role === 'doctor';
   const isAdmin = user?.role === 'admin' || user?.role === 'super_admin';
+  const [cancelTargetId, setCancelTargetId] = useState<number | null>(null);
+  const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
 
   // Filters & Search
   const [search, setSearch] = useState('');
@@ -222,7 +226,7 @@ const PrescriptionsPage: React.FC = () => {
         setDetailsModal(res.data.data);
       }
     } catch (e: any) {
-      alert(e.response?.data?.message || 'Failed to load prescription details');
+      showToast('error', e.response?.data?.message || 'Failed to load prescription details');
     }
   };
 
@@ -280,21 +284,24 @@ const PrescriptionsPage: React.FC = () => {
   };
 
   // Cancel Prescription Action
-  const handleCancelPrescription = async (prescriptionId: number) => {
-    const reason = window.prompt('Enter reason for cancelling this prescription:');
-    if (!reason || !reason.trim()) return;
+  const handleCancelPrescription = (prescriptionId: number) => {
+    setCancelTargetId(prescriptionId);
+  };
 
+  const executeCancelPrescription = async (reason?: string) => {
+    if (!cancelTargetId || !reason?.trim()) return;
     try {
-      const res = await api.post(`/prescriptions/${prescriptionId}/cancel`, { reason: reason.trim() });
+      const res = await api.post(`/prescriptions/${cancelTargetId}/cancel`, { reason: reason.trim() });
       if (res.data?.success) {
         await refetch();
-        if (detailsModal?.prescription.id === prescriptionId) {
+        if (detailsModal?.prescription.id === cancelTargetId) {
           setDetailsModal(null);
         }
-        alert('Prescription marked as cancelled.');
+        showToast('success', 'Prescription marked as cancelled.');
+        setCancelTargetId(null);
       }
     } catch (err: any) {
-      alert(err.response?.data?.message || 'Failed to cancel prescription');
+      showToast('error', err.response?.data?.message || 'Failed to cancel prescription');
     }
   };
 
@@ -353,13 +360,19 @@ const PrescriptionsPage: React.FC = () => {
   };
 
   // Doctor: Handle Delete
-  const handleDelete = async (id: number) => {
-    if (!window.confirm('Are you sure you want to delete this prescription?')) return;
+  const handleDelete = (id: number) => {
+    setDeleteTargetId(id);
+  };
+
+  const executeDeletePrescription = async () => {
+    if (!deleteTargetId) return;
     try {
-      await deletePrescription.mutateAsync(id);
+      await deletePrescription.mutateAsync(deleteTargetId);
       await refetch();
+      showToast('success', 'Prescription deleted.');
+      setDeleteTargetId(null);
     } catch (e: any) {
-      alert(e.response?.data?.message || 'Failed to delete prescription');
+      showToast('error', e.response?.data?.message || 'Failed to delete prescription');
     }
   };
 
@@ -386,7 +399,7 @@ const PrescriptionsPage: React.FC = () => {
       }
       await submitDoctorPrescription();
     } catch (e: any) {
-      alert(e.response?.data?.message || 'Failed to save prescription');
+      showToast('error', e.response?.data?.message || 'Failed to save prescription');
     }
   };
 
@@ -414,7 +427,7 @@ const PrescriptionsPage: React.FC = () => {
   const handleConfirmOverride = (e: React.FormEvent) => {
     e.preventDefault();
     if (!overrideReason || overrideReason.trim().length < 5) {
-      alert('Mandatory clinical override justification is required (minimum 5 characters).');
+      showToast('warning', 'Mandatory clinical override justification is required (minimum 5 characters).');
       return;
     }
     submitDoctorPrescription(overrideReason.trim());
@@ -474,15 +487,15 @@ const PrescriptionsPage: React.FC = () => {
           onClick={() => setStatusFilter('all')}
           className={`p-4 rounded-2xl border cursor-pointer transition ${
             statusFilter === 'all'
-              ? 'bg-purple-50 dark:bg-purple-950/40 border-purple-300 dark:border-purple-800'
-              : 'bg-white dark:bg-gray-800 border-gray-100 dark:border-gray-700 hover:border-purple-200'
+              ? 'bg-[#EAF2F8] dark:bg-secondary border-[#123B5D]/30 dark:border-cyan-500/40'
+              : 'bg-white dark:bg-card border-[#E2E8F0] dark:border-border hover:border-[#123B5D]/30'
           }`}
         >
-          <div className="flex items-center justify-between text-gray-500 dark:text-gray-400 text-xs font-semibold">
+          <div className="flex items-center justify-between text-[#64748B] dark:text-slate-400 text-xs font-semibold">
             <span>TOTAL ORDERS</span>
-            <FileText className="w-4 h-4 text-purple-500" />
+            <FileText className="w-4 h-4 text-[#123B5D] dark:text-cyan-400" />
           </div>
-          <div className="text-2xl font-black text-gray-900 dark:text-white mt-1.5">{metrics.total}</div>
+          <div className="text-2xl font-black text-[#1E293B] dark:text-white mt-1.5">{metrics.total}</div>
         </div>
 
         <div
@@ -547,15 +560,15 @@ const PrescriptionsPage: React.FC = () => {
       </div>
 
       {/* ── Filters & Search Controls ───────────────────────────────────── */}
-      <div className="bg-white dark:bg-gray-800 p-4 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 flex flex-col md:flex-row items-center gap-3">
+      <div className="bg-white dark:bg-card p-4 rounded-2xl shadow-sm border border-[#E2E8F0] dark:border-border flex flex-col md:flex-row items-center gap-3">
         <div className="relative flex-1 w-full">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <input
             type="text"
             placeholder="Search by patient name, MRN (AKEH-XXXX), doctor, or medication..."
             value={search}
             onChange={e => setSearch(e.target.value)}
-            className="w-full pl-10 pr-4 py-2.5 border border-gray-200 dark:border-gray-600 rounded-xl text-sm dark:bg-gray-750 dark:text-white focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none transition"
+            className="w-full pl-10 pr-4 py-2.5 border border-[#E2E8F0] dark:border-border rounded-xl text-sm bg-[#F4F7FA] dark:bg-secondary text-[#1E293B] dark:text-white focus:ring-2 focus:ring-[#0D9488] focus:border-transparent outline-none transition"
           />
         </div>
 
@@ -574,8 +587,8 @@ const PrescriptionsPage: React.FC = () => {
               onClick={() => setStatusFilter(tab.id)}
               className={`px-3 py-1.5 text-xs font-semibold rounded-lg whitespace-nowrap transition ${
                 statusFilter.toLowerCase() === tab.id.toLowerCase()
-                  ? 'bg-purple-600 text-white shadow-sm'
-                  : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
+                  ? 'bg-[#0D9488] text-white shadow-sm'
+                  : 'text-[#64748B] dark:text-slate-300 hover:bg-[#EAF2F8] dark:hover:bg-secondary'
               }`}
             >
               {tab.label}
@@ -585,10 +598,10 @@ const PrescriptionsPage: React.FC = () => {
       </div>
 
       {/* ── Main Prescriptions Table ────────────────────────────────────── */}
-      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden">
+      <div className="bg-white dark:bg-card rounded-2xl shadow-sm border border-[#E2E8F0] dark:border-border overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
-            <thead className="bg-gray-50/80 dark:bg-gray-700/50 border-b border-gray-100 dark:border-gray-700 text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+            <thead className="bg-[#F4F7FA] dark:bg-secondary border-b border-[#E2E8F0] dark:border-border text-[11px] font-bold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
               <tr>
                 <th className="py-3.5 px-4">Patient</th>
                 <th className="py-3.5 px-3">Prescribing Doctor</th>
@@ -1649,6 +1662,31 @@ const PrescriptionsPage: React.FC = () => {
           </div>
         </div>
       )}
+      <ConfirmDialog
+        isOpen={cancelTargetId !== null}
+        title="Cancel Prescription Order"
+        description="Cancelling stops pharmacy dispensing immediately. Please document the clinical reason for audit logging."
+        confirmLabel="Confirm Cancel Order"
+        cancelLabel="Keep Order"
+        variant="warning"
+        requireReason={true}
+        reasonLabel="Cancellation Reason"
+        reasonPlaceholder="e.g. Alternative therapy prescribed, duplicate order, adverse reaction..."
+        onConfirm={executeCancelPrescription}
+        onCancel={() => setCancelTargetId(null)}
+      />
+
+      <ConfirmDialog
+        isOpen={deleteTargetId !== null}
+        title="Delete Prescription"
+        description="Are you sure you want to permanently remove this prescription order?"
+        confirmLabel="Delete Prescription"
+        cancelLabel="Keep Order"
+        variant="danger"
+        isLoading={deletePrescription.isPending}
+        onConfirm={executeDeletePrescription}
+        onCancel={() => setDeleteTargetId(null)}
+      />
     </div>
   );
 };

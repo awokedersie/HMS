@@ -1,15 +1,21 @@
 import React, { createContext, useContext, useState, useCallback } from 'react';
 
+interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
 interface Toast {
   id: string;
   type: 'success' | 'error' | 'warning' | 'info';
   message: string;
   duration?: number;
+  action?: ToastAction;
 }
 
 interface ToastContextType {
   toasts: Toast[];
-  showToast: (type: Toast['type'], message: string, duration?: number) => void;
+  showToast: (type: Toast['type'], message: string, duration?: number, action?: ToastAction) => void;
   removeToast: (id: string) => void;
   clearToasts: () => void;
 }
@@ -30,9 +36,9 @@ export const useToast = () => {
 export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [toasts, setToasts] = useState<Toast[]>([]);
 
-  const showToast = useCallback((type: Toast['type'], message: string, duration = 4000) => {
+  const showToast = useCallback((type: Toast['type'], message: string, duration = 4500, action?: ToastAction) => {
     const id = Math.random().toString(36).substring(2, 9);
-    const toast: Toast = { id, type, message, duration };
+    const toast: Toast = { id, type, message, duration, action };
 
     setToasts(prev => [...prev, toast]);
 
@@ -104,13 +110,29 @@ const ToastItem: React.FC<{ toast: Toast; onRemove: (id: string) => void }> = ({
 
   return (
     <div
+      role={toast.type === 'error' ? 'alert' : 'status'}
+      aria-live={toast.type === 'error' ? 'assertive' : 'polite'}
       className={`pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border shadow-lg backdrop-blur-sm animate-in slide-in-from-right-full duration-300 ${getToastStyles(toast.type)}`}
     >
-      <span className="text-lg font-bold">{getIcon(toast.type)}</span>
+      <span className="text-lg font-bold shrink-0">{getIcon(toast.type)}</span>
       <p className="text-sm font-medium flex-1">{toast.message}</p>
+      {toast.action && (
+        <button
+          type="button"
+          onClick={() => {
+            toast.action?.onClick();
+            onRemove(toast.id);
+          }}
+          className="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-bold text-white border border-white/20 transition shrink-0 cursor-pointer"
+        >
+          {toast.action.label}
+        </button>
+      )}
       <button
+        type="button"
+        aria-label="Dismiss notification"
         onClick={() => onRemove(toast.id)}
-        className="text-current/70 hover:text-current transition"
+        className="text-current/70 hover:text-current transition shrink-0 cursor-pointer"
       >
         ✕
       </button>

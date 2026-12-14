@@ -908,10 +908,15 @@ const ReceptionistWorkflow: React.FC = () => {
               </div>
             )}
             <form noValidate onSubmit={handleRegisterPatient} className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/40 px-3 py-2 text-[11px] text-muted-foreground">
+                <span>Fields marked <span className="font-semibold text-red-500">* Required</span> are mandatory to register a patient.</span>
+                <span className="font-medium">Remaining fields are Optional.</span>
+              </div>
               {/* 3 Patient Intake Pathways */}
               <div className="space-y-2">
-                <label className="block text-xs font-bold uppercase tracking-wider text-foreground">
-                  Select Intake Pathway *
+                <label className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-foreground">
+                  <span>Select Intake Pathway <span className="text-red-500">*</span></span>
+                  <span className="text-[10px] font-semibold text-red-600 dark:text-red-400">Required</span>
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   {/* 1. Self-Pay */}
@@ -1047,7 +1052,7 @@ const ReceptionistWorkflow: React.FC = () => {
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {[
                   { key: 'first_name', label: 'First Name', required: true },
                   { key: 'last_name', label: 'Last Name', required: true },
@@ -1058,8 +1063,13 @@ const ReceptionistWorkflow: React.FC = () => {
                   { key: 'emergency_contact_phone', label: 'Emergency Contact Phone' },
                 ].map(field => (
                   <div key={field.key} className={field.key === 'date_of_birth' ? 'col-span-1' : ''}>
-                    <label className="block text-xs font-medium text-foreground mb-1">
-                      {field.label} {field.required && <span className="text-red-500">*</span>}
+                    <label className="flex items-center justify-between gap-2 text-xs font-medium text-foreground mb-1">
+                      <span>{field.label} {field.required && <span className="text-red-500 font-bold">*</span>}</span>
+                      {field.required ? (
+                        <span className="text-[10px] font-semibold uppercase tracking-wide text-red-600 dark:text-red-400">Required</span>
+                      ) : (
+                        <span className="text-[10px] font-medium text-slate-400">Optional</span>
+                      )}
                     </label>
                     <input
                       type={field.type || 'text'}
@@ -1079,7 +1089,10 @@ const ReceptionistWorkflow: React.FC = () => {
                   </div>
                 ))}
                 <div>
-                  <label className="block text-xs font-medium text-foreground mb-1">Gender *</label>
+                  <label className="flex items-center justify-between gap-2 text-xs font-medium text-foreground mb-1">
+                    <span>Gender <span className="text-red-500 font-bold">*</span></span>
+                    <span className="text-[10px] font-semibold uppercase tracking-wide text-red-600 dark:text-red-400">Required</span>
+                  </label>
                   <select
                     value={regForm.gender}
                     onChange={e => {
@@ -1099,19 +1112,25 @@ const ReceptionistWorkflow: React.FC = () => {
                   )}
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-foreground mb-1">Blood Type</label>
+                  <label className="flex items-center justify-between gap-2 text-xs font-medium text-foreground mb-1">
+                    <span>Blood Type</span>
+                    <span className="text-[10px] font-medium text-slate-400">Optional</span>
+                  </label>
                   <select
                     value={regForm.blood_type}
                     onChange={e => setRegForm(prev => ({ ...prev, blood_type: e.target.value }))}
                     className="input text-sm"
                   >
-                    <option value="">Unknown</option>
+                    <option value="">Unknown (Optional)</option>
                     {['A+','A-','B+','B-','AB+','AB-','O+','O-'].map(t => <option key={t} value={t}>{t}</option>)}
                   </select>
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-medium text-foreground mb-1">Address</label>
+                <label className="flex items-center justify-between gap-2 text-xs font-medium text-foreground mb-1">
+                  <span>Address</span>
+                  <span className="text-[10px] font-medium text-slate-400">Optional</span>
+                </label>
                 <textarea
                   rows={2}
                   value={regForm.address}
@@ -1128,7 +1147,10 @@ const ReceptionistWorkflow: React.FC = () => {
                 )}
               </div>
               <div>
-                <label className="block text-xs font-medium text-foreground mb-1">Known Allergies</label>
+                <label className="flex items-center justify-between gap-2 text-xs font-medium text-foreground mb-1">
+                  <span>Known Allergies</span>
+                  <span className="text-[10px] font-medium text-slate-400">Optional</span>
+                </label>
                 <input
                   value={regForm.allergies}
                   onChange={e => {

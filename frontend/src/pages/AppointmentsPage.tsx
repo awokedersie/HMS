@@ -4,12 +4,14 @@ import { useRoleAccess } from '../hooks/useRoleAccess';
 import {
   useAppointments, useCreateAppointment,
   useCancelAppointment, useRescheduleAppointment,
+  usePatients, useDoctors
 } from '../hooks/useApi';
 import {
   Calendar, Clock, CheckCircle2, XCircle, X, RefreshCw, Search,
   Plus, CalendarCheck, CalendarX, ArrowUpRight
 } from 'lucide-react';
-import { DashboardHeader, StatisticCard } from '../components/common/PremiumUI';
+import { DashboardHeader, StatisticCard, ConfirmDialog } from '../components/common/PremiumUI';
+import { useToast } from '../contexts/ToastContext';
 
 interface Appointment {
   id: number;
@@ -23,8 +25,8 @@ interface Appointment {
   notes?: string;
 }
 
-const inp = 'w-full px-4 py-2.5 bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-700/80 rounded-xl text-sm focus:ring-2 focus:ring-cyan-500 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 outline-none transition';
-const lbl = 'block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5';
+const inp = 'w-full px-4 py-2.5 bg-[#F4F7FA] dark:bg-secondary border border-[#E2E8F0] dark:border-border rounded-xl text-sm focus:ring-2 focus:ring-[#0D9488] text-[#1E293B] dark:text-slate-100 placeholder:text-[#94A3B8] outline-none transition';
+const lbl = 'block text-xs font-bold uppercase tracking-wider text-[#64748B] dark:text-slate-300 mb-1.5';
 
 const STATUS_CONFIG: Record<string, { bg: string; text: string; border: string; icon: React.ElementType }> = {
   scheduled:   { bg: 'bg-blue-500/10 dark:bg-blue-500/20', text: 'text-blue-600 dark:text-blue-400', border: 'border-blue-500/30', icon: Clock },
@@ -36,6 +38,7 @@ const STATUS_CONFIG: Record<string, { bg: string; text: string; border: string; 
 
 const AppointmentsPage: React.FC = () => {
   const { can } = useRoleAccess();
+  const { showToast } = useToast();
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -44,6 +47,8 @@ const AppointmentsPage: React.FC = () => {
   const [showModal, setShowModal] = useState(false);
   const [showRescheduleModal, setShowRescheduleModal] = useState(false);
   const [selectedAppt, setSelectedAppt] = useState<Appointment | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<Appointment | null>(null);
+  const [modalError, setModalError] = useState('');
   const [formData, setFormData] = useState({
     patientId: '', doctorId: '', appointmentDate: '', reason: '', notes: ''
   });
@@ -52,39 +57,63 @@ const AppointmentsPage: React.FC = () => {
   // ── TanStack Query ──────────────────────────────────────────────────────
   const { data, isLoading, refetch } = useAppointments({ status: statusFilter });
   const appointments: Appointment[] = data?.appointments ?? [];
+  const { data: patientsData } = usePatients({ page: 1, limit: 100 });
+  const { data: doctorsData } = useDoctors({});
+  const patientOptions = patientsData?.patients ?? [];
+  const doctorOptions = doctorsData?.doctors ?? [];
 
   const createAppointment   = useCreateAppointment();
   const cancelAppointment   = useCancelAppointment();
   const rescheduleAppointment = useRescheduleAppointment();
 
   const handleBook = () => {
+    setModalError('');
     setFormData({ patientId:'', doctorId:'', appointmentDate:'', reason:'', notes:'' });
     navigate('/appointments/new');
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setModalError('');
+    if (!formData.patientId || !formData.doctorId || !formData.appointmentDate) {
+      setModalError('Please select a patient, doctor, and valid appointment date/time.');
+      return;
+    }
     try {
       await createAppointment.mutateAsync({
-        patientId: parseInt(formData.patientId),
-        doctorId: parseInt(formData.doctorId),
+        patientId: parseInt(formData.patientId, 10),
+        doctorId: parseInt(formData.doctorId, 10),
         appointmentDate: formData.appointmentDate,
         reason: formData.reason,
         notes: formData.notes || undefined,
       });
+      showToast('success', 'Appointment scheduled successfully.');
       closeModal();
-    } catch (e: any) { alert(e.response?.data?.message || 'Failed to book appointment'); }
+    } catch (e: any) {
+      const msg = e.response?.data?.message || 'Failed to book appointment';
+      setModalError(msg);
+      showToast('error', msg);
+    }
   };
 
-  const handleCancel = async (appt: Appointment) => {
-    if (!window.confirm(`Cancel appointment for ${appt.patient_name || 'this patient'}?`)) return;
+  const handleCancel = (appt: Appointment) => {
+    setCancelTarget(appt);
+  };
+
+  const executeCancelAppointment = async (reason?: string) => {
+    if (!cancelTarget) return;
     try {
-      await cancelAppointment.mutateAsync({ id: appt.id, reason: 'Cancelled by staff' });
-    } catch (e: any) { alert(e.response?.data?.message || 'Failed to cancel appointment'); }
+      await cancelAppointment.mutateAsync({ id: cancelTarget.id, reason: reason || 'Cancelled by staff' });
+      showToast('success', `Appointment for ${cancelTarget.patient_name || `Patient #${cancelTarget.patient_id}`} cancelled.`);
+      setCancelTarget(null);
+    } catch (e: any) {
+      showToast('error', e.response?.data?.message || 'Failed to cancel appointment');
+    }
   };
 
   const closeModal = () => {
     setShowModal(false);
+    setModalError('');
     if (location.pathname.endsWith('/new')) {
       navigate('/appointments');
     }
@@ -92,20 +121,43 @@ const AppointmentsPage: React.FC = () => {
 
   const openReschedule = (appt: Appointment) => {
     setSelectedAppt(appt);
+    setModalError('');
     setRescheduleData({ newDate: appt.appointment_date.slice(0, 16), reason: '' });
     setShowRescheduleModal(true);
   };
 
   const handleReschedule = async (e: React.FormEvent) => {
     e.preventDefault();
+    setModalError('');
     try {
       await rescheduleAppointment.mutateAsync({
         id: selectedAppt!.id,
         newDate: rescheduleData.newDate,
         reason: rescheduleData.reason || 'Rescheduled',
       });
+      showToast('success', 'Appointment rescheduled.');
       setShowRescheduleModal(false);
-    } catch (e: any) { alert(e.response?.data?.message || 'Failed to reschedule'); }
+    } catch (e: any) {
+      const msg = e.response?.data?.message || 'Failed to reschedule';
+      setModalError(msg);
+      showToast('error', msg);
+    }
+  };
+
+  const handleClearFilters = () => {
+    const prevSearch = search;
+    const prevStatus = statusFilter;
+    setSearch('');
+    setStatusFilter('');
+    if (prevSearch || prevStatus) {
+      showToast('info', 'Appointment filters cleared.', 4500, {
+        label: 'Undo',
+        onClick: () => {
+          setSearch(prevSearch);
+          setStatusFilter(prevStatus);
+        }
+      });
+    }
   };
 
   React.useEffect(() => {
@@ -150,7 +202,7 @@ const AppointmentsPage: React.FC = () => {
             {can('appointments:create') && (
               <button
                 onClick={handleBook}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-600 via-teal-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 text-white font-bold text-xs sm:text-sm shadow-lg shadow-teal-500/20 active:scale-95 transition cursor-pointer"
+                className="btn-enterprise-primary"
               >
                 <Plus className="w-4 h-4" />
                 <span>Book Appointment</span>
@@ -216,6 +268,15 @@ const AppointmentsPage: React.FC = () => {
           <option value="cancelled">Cancelled</option>
           <option value="rescheduled">Rescheduled</option>
         </select>
+        {(search || statusFilter) && (
+          <button
+            type="button"
+            onClick={handleClearFilters}
+            className="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-navy-700 bg-white dark:bg-navy-900 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 transition cursor-pointer shrink-0"
+          >
+            Clear Filters
+          </button>
+        )}
       </div>
 
       {/* Mobile Card List (< sm) */}
@@ -298,10 +359,10 @@ const AppointmentsPage: React.FC = () => {
       </div>
 
       {/* Desktop Data Table (>= sm) */}
-      <div className="hidden sm:block bg-white dark:bg-navy-900 rounded-2xl border border-slate-200 dark:border-navy-800 overflow-hidden shadow-xs">
+      <div className="hidden sm:block bg-white dark:bg-card rounded-2xl border border-[#E2E8F0] dark:border-border overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left">
-            <thead className="bg-slate-50 dark:bg-navy-950/60 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-bold border-b border-slate-100 dark:border-navy-800">
+            <thead className="bg-[#F4F7FA] dark:bg-secondary text-[11px] uppercase tracking-wider text-[#64748B] dark:text-slate-400 font-bold border-b border-[#E2E8F0] dark:border-border">
               <tr>
                 {['Date & Time', 'Patient', 'Attending Doctor', 'Clinical Reason', 'Status', 'Actions'].map(h => (
                   <th key={h} className="px-5 py-3.5">{h}</th>
@@ -403,33 +464,73 @@ const AppointmentsPage: React.FC = () => {
               </button>
             </div>
             <form onSubmit={handleSubmit} className="space-y-3.5">
+              {modalError && (
+                <div role="alert" className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs font-semibold text-rose-700 dark:text-rose-300">
+                  {modalError}
+                </div>
+              )}
               <div>
-                <label className={lbl}>Patient ID / Number</label>
-                <input
-                  type="number"
-                  required
-                  placeholder="e.g. 1"
-                  value={formData.patientId}
-                  onChange={e => setFormData({ ...formData, patientId: e.target.value })}
-                  className={inp}
-                />
+                <label className={lbl}>Patient *</label>
+                {patientOptions.length > 0 ? (
+                  <select
+                    required
+                    value={formData.patientId}
+                    onChange={e => setFormData({ ...formData, patientId: e.target.value })}
+                    className={inp}
+                  >
+                    <option value="">Select patient by name &amp; MRN...</option>
+                    {patientOptions.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.first_name} {p.last_name} (PAT-{String(p.id).padStart(4, '0')}{p.phone ? ` • ${p.phone}` : ''})
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="number"
+                    min={1}
+                    required
+                    placeholder="e.g. 1"
+                    value={formData.patientId}
+                    onChange={e => setFormData({ ...formData, patientId: e.target.value })}
+                    className={inp}
+                  />
+                )}
               </div>
               <div>
-                <label className={lbl}>Doctor ID</label>
-                <input
-                  type="number"
-                  required
-                  placeholder="e.g. 2"
-                  value={formData.doctorId}
-                  onChange={e => setFormData({ ...formData, doctorId: e.target.value })}
-                  className={inp}
-                />
+                <label className={lbl}>Attending Doctor *</label>
+                {doctorOptions.length > 0 ? (
+                  <select
+                    required
+                    value={formData.doctorId}
+                    onChange={e => setFormData({ ...formData, doctorId: e.target.value })}
+                    className={inp}
+                  >
+                    <option value="">Select doctor &amp; specialty...</option>
+                    {doctorOptions.map((d: any) => (
+                      <option key={d.id} value={d.id}>
+                        Dr. {d.first_name} {d.last_name}{d.specialization ? ` — ${d.specialization}` : ''}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="number"
+                    min={1}
+                    required
+                    placeholder="e.g. 2"
+                    value={formData.doctorId}
+                    onChange={e => setFormData({ ...formData, doctorId: e.target.value })}
+                    className={inp}
+                  />
+                )}
               </div>
               <div>
-                <label className={lbl}>Appointment Date & Time</label>
+                <label className={lbl}>Appointment Date & Time *</label>
                 <input
                   type="datetime-local"
                   required
+                  min={new Date(Date.now() - 60000).toISOString().slice(0, 16)}
                   value={formData.appointmentDate}
                   onChange={e => setFormData({ ...formData, appointmentDate: e.target.value })}
                   className={inp}
@@ -489,6 +590,11 @@ const AppointmentsPage: React.FC = () => {
               </button>
             </div>
             <form onSubmit={handleReschedule} className="space-y-3.5">
+              {modalError && (
+                <div role="alert" className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs font-semibold text-rose-700 dark:text-rose-300">
+                  {modalError}
+                </div>
+              )}
               <div>
                 <label className={lbl}>New Date & Time</label>
                 <input
@@ -529,6 +635,21 @@ const AppointmentsPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={!!cancelTarget}
+        title="Cancel Clinical Appointment"
+        description={`Are you sure you want to cancel the appointment for ${cancelTarget?.patient_name || `Patient #${cancelTarget?.patient_id || ''}`}? Please document a reason for the audit log.`}
+        confirmLabel="Cancel Appointment"
+        cancelLabel="Keep Appointment"
+        variant="danger"
+        isLoading={cancelAppointment.isPending}
+        requireReason={true}
+        reasonLabel="Cancellation Reason"
+        reasonPlaceholder="e.g. Patient requested reschedule, Doctor unavailable..."
+        onConfirm={executeCancelAppointment}
+        onCancel={() => setCancelTarget(null)}
+      />
     </div>
   );
 };

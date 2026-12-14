@@ -130,11 +130,11 @@ const LoginPage: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-[#F4F7FA] dark:bg-slate-950 flex items-center justify-center px-3 sm:px-6 py-6 sm:py-10 transition-colors">
-      <div className="w-full max-w-5xl bg-white dark:bg-slate-900 rounded-2xl shadow-xl overflow-hidden grid grid-cols-1 lg:grid-cols-2 border border-[#E2E8F0] dark:border-slate-800">
+    <div className="min-h-screen bg-[#F4F7FA] dark:bg-background flex items-center justify-center px-3 sm:px-6 py-6 sm:py-10 transition-colors">
+      <div className="w-full max-w-5xl bg-white dark:bg-card rounded-2xl shadow-xl overflow-hidden grid grid-cols-1 lg:grid-cols-2 border border-[#E2E8F0] dark:border-border">
 
         {/* Brand / Illustration panel (#123B5D Navy + #0D9488 Teal) */}
-        <div className="hidden lg:flex flex-col items-start justify-between p-10 bg-gradient-to-br from-[#123B5D] via-[#173E5B] to-[#0D9488] text-white relative overflow-hidden">
+        <div className="hidden lg:flex flex-col items-start justify-between p-10 bg-[#123B5D] text-white relative overflow-hidden">
           <div className="relative z-10 space-y-6">
             <div className="flex items-center gap-3">
               <div className="w-14 h-14 bg-emerald-500/20 border border-emerald-400/30 rounded-2xl flex items-center justify-center shadow-lg">
@@ -174,7 +174,7 @@ const LoginPage: React.FC = () => {
                   className="w-full h-full object-cover block"
                 />
               ) : (
-                <div className="w-full h-full bg-slate-800 flex items-center justify-center text-slate-300 p-4 text-center">
+                <div className="w-full h-full bg-[#173E5B] flex items-center justify-center text-white/85 p-4 text-center">
                   <div>
                     <p className="font-extrabold text-sm text-emerald-400">Alem Ketema Enat Hospital</p>
                     <p className="text-xs text-slate-400 mt-1">North Shoa Zone, Amhara Region</p>
@@ -184,7 +184,7 @@ const LoginPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="relative z-10 w-full flex items-center justify-between text-slate-400 text-[11px] pt-4 border-t border-slate-800">
+          <div className="relative z-10 w-full flex items-center justify-between text-white/75 text-[11px] pt-4 border-t border-white/15">
             <span>© 2026 HMS Platform</span>
             <span>Version 2.4.0 (ETH)</span>
           </div>

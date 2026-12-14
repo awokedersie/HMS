@@ -130,7 +130,7 @@ const ActorWorkbenchesPage: React.FC = () => {
   return (
     <div className="space-y-8 p-2">
       {/* Header Banner */}
-      <div className="bg-gradient-to-r from-slate-950 via-slate-900 to-emerald-950 text-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 shadow-2xl relative overflow-hidden border border-slate-800">
+      <div className="bg-[#123B5D] text-white rounded-2xl p-4 sm:p-6 md:p-8 shadow-sm relative overflow-hidden border border-[#173E5B]">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
           <div className="space-y-2 max-w-2xl">
             <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-[10px] sm:text-xs font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">

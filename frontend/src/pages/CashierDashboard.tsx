@@ -273,9 +273,9 @@ const CashierDashboard: React.FC = () => {
       )}
 
       {/* ── Active Cashier Shift Notification Bar ─────────────────────── */}
-      <div className={`p-4 rounded-3xl border flex flex-col sm:flex-row items-center justify-between gap-3 shadow-md ${currentShift
-        ? 'bg-gradient-to-r from-emerald-950/80 via-slate-900 to-teal-950/80 border-emerald-800/40 text-white'
-        : 'bg-gradient-to-r from-amber-950/80 via-slate-900 to-orange-950/80 border-amber-800/40 text-white'
+      <div className={`p-4 rounded-2xl border flex flex-col sm:flex-row items-center justify-between gap-3 shadow-sm ${currentShift
+        ? 'bg-[#123B5D] border-[#173E5B] text-white'
+        : 'bg-[#173E5B] border-[#123B5D] text-white'
         }`}>
         <div className="flex items-center gap-3">
           <div className={`w-10 h-10 rounded-2xl flex items-center justify-center font-black ${currentShift ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-400/30' : 'bg-amber-500/20 text-amber-400 border border-amber-400/30'

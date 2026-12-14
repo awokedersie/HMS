@@ -8,7 +8,7 @@ import api from '../services/api';
 import PatientQRCode from '../components/PatientQRCode';
 import type { PatientCardData } from '../components/PatientIDCard';
 import WristbandScannerModal from '../components/WristbandScannerModal';
-import { DashboardHeader } from '../components/common/PremiumUI';
+import { DashboardHeader, ConfirmDialog } from '../components/common/PremiumUI';
 import { useFormValidation, validationPatterns } from '../hooks/useFormValidation';
 import { FormInput } from '../components/forms';
 import { useToast } from '../contexts/ToastContext';
@@ -31,6 +31,7 @@ const PatientsPage: React.FC = () => {
   const [viewing, setViewing] = useState<Patient | null>(null);
   const [viewingQr, setViewingQr] = useState<PatientCardData | null>(null);
   const [showScannerModal, setShowScannerModal] = useState(false);
+  const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
   const [modalError, setModalError] = useState('');
   const [actionSuccess, setActionSuccess] = useState('');
 
@@ -48,9 +49,9 @@ const PatientsPage: React.FC = () => {
     }
   };
   const [form, setForm] = useState({
-    firstName:'', lastName:'', email:'', phone:'', bloodType:'', dateOfBirth:'',
-    address:'', gender:'male', allergies:'', emergencyContactName:'',
-    emergencyContactPhone:'', insuranceNumber:'', medicalHistory:''
+    firstName: '', lastName: '', email: '', phone: '', bloodType: '', dateOfBirth: '',
+    address: '', gender: 'male', allergies: '', emergencyContactName: '',
+    emergencyContactPhone: '', insuranceNumber: '', medicalHistory: ''
   });
 
   const validationRules = {
@@ -101,9 +102,11 @@ const PatientsPage: React.FC = () => {
     setEditing(null);
     setModalError('');
     clearAllErrors();
-    setForm({ firstName:'', lastName:'', email:'', phone:'', bloodType:'', dateOfBirth:'',
-      address:'', gender:'male', allergies:'', emergencyContactName:'',
-      emergencyContactPhone:'', insuranceNumber:'', medicalHistory:'' });
+    setForm({
+      firstName: '', lastName: '', email: '', phone: '', bloodType: '', dateOfBirth: '',
+      address: '', gender: 'male', allergies: '', emergencyContactName: '',
+      emergencyContactPhone: '', insuranceNumber: '', medicalHistory: ''
+    });
     navigate('/patients/new');
   };
 
@@ -166,11 +169,16 @@ const PatientsPage: React.FC = () => {
     }
   };
 
-  const handleDelete = async (id: number) => {
-    if (!window.confirm('Delete this patient? All related records will also be removed.')) return;
+  const handleDelete = (id: number) => {
+    setDeleteTargetId(id);
+  };
+
+  const executeDeletePatient = async () => {
+    if (!deleteTargetId) return;
     try {
-      await deletePatient.mutateAsync(id);
+      await deletePatient.mutateAsync(deleteTargetId);
       showToast('success', 'Patient record deleted');
+      setDeleteTargetId(null);
     } catch (e: any) {
       showToast('error', e.response?.data?.message || 'Failed to delete patient');
     }
@@ -181,9 +189,11 @@ const PatientsPage: React.FC = () => {
       setEditing(null);
       setModalError('');
       clearAllErrors();
-      setForm({ firstName:'', lastName:'', email:'', phone:'', bloodType:'', dateOfBirth:'',
-        address:'', gender:'male', allergies:'', emergencyContactName:'',
-        emergencyContactPhone:'', insuranceNumber:'', medicalHistory:'' });
+      setForm({
+        firstName: '', lastName: '', email: '', phone: '', bloodType: '', dateOfBirth: '',
+        address: '', gender: 'male', allergies: '', emergencyContactName: '',
+        emergencyContactPhone: '', insuranceNumber: '', medicalHistory: ''
+      });
       setShowModal(true);
     } else {
       setShowModal(false);
@@ -329,7 +339,7 @@ const PatientsPage: React.FC = () => {
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
               {isLoading ? (
-                Array.from({length:5}).map((_,i)=>(
+                Array.from({ length: 5 }).map((_, i) => (
                   <tr key={i}><td colSpan={6} className="px-4 py-3">
                     <div className="animate-pulse h-4 bg-slate-200 dark:bg-slate-700 rounded w-3/4" />
                   </td></tr>
@@ -413,6 +423,10 @@ const PatientsPage: React.FC = () => {
               }} className="text-muted-foreground hover:text-foreground"><X className="w-5 h-5" /></button>
             </div>
             <form noValidate onSubmit={handleSubmit} className="p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/40 px-3 py-2 text-[11px] text-muted-foreground">
+                <span>Fields marked <span className="font-semibold text-red-500">* Required</span> are mandatory to register a patient.</span>
+                <span className="font-medium">Other fields are Optional.</span>
+              </div>
               {modalError && (
                 <div role="alert" className="flex items-start gap-2 p-3 bg-red-50 dark:bg-rose-950/60 border border-red-200 dark:border-rose-500/40 text-[#DC2626] dark:text-rose-200 rounded-xl text-xs font-medium">
                   <AlertCircle className="w-4 h-4 text-[#DC2626] dark:text-rose-400 shrink-0 mt-0.5" />
@@ -429,13 +443,13 @@ const PatientsPage: React.FC = () => {
                   </ul>
                 </div>
               )}
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FormInput
                   label="First Name"
                   required
                   value={form.firstName}
                   onChange={e => {
-                    setForm({...form, firstName: e.target.value});
+                    setForm({ ...form, firstName: e.target.value });
                     clearError('firstName');
                   }}
                   error={errors.firstName}
@@ -445,7 +459,7 @@ const PatientsPage: React.FC = () => {
                   required
                   value={form.lastName}
                   onChange={e => {
-                    setForm({...form, lastName: e.target.value});
+                    setForm({ ...form, lastName: e.target.value });
                     clearError('lastName');
                   }}
                   error={errors.lastName}
@@ -454,20 +468,22 @@ const PatientsPage: React.FC = () => {
               <FormInput
                 label="Email"
                 type="email"
+                optional
                 value={form.email}
                 onChange={e => {
-                  setForm({...form, email: e.target.value});
+                  setForm({ ...form, email: e.target.value });
                   clearError('email');
                 }}
                 error={errors.email}
               />
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FormInput
                   label="Phone"
                   type="tel"
+                  optional
                   value={form.phone}
                   onChange={e => {
-                    setForm({...form, phone: e.target.value});
+                    setForm({ ...form, phone: e.target.value });
                     clearError('phone');
                   }}
                   error={errors.phone}
@@ -478,41 +494,41 @@ const PatientsPage: React.FC = () => {
                   required
                   value={form.dateOfBirth}
                   onChange={e => {
-                    setForm({...form, dateOfBirth: e.target.value});
+                    setForm({ ...form, dateOfBirth: e.target.value });
                     clearError('dateOfBirth');
                   }}
                   error={errors.dateOfBirth}
                 />
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div><label className={lbl}>Gender *</label>
-                  <select required value={form.gender} onChange={e=>setForm({...form,gender:e.target.value})} className={inp}>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div><label className={`${lbl} flex items-center justify-between`}><span>Gender <span className="text-red-500 font-bold">*</span></span><span className="text-[10px] font-semibold uppercase tracking-wide text-red-600 dark:text-red-400">Required</span></label>
+                  <select required value={form.gender} onChange={e => setForm({ ...form, gender: e.target.value })} className={inp}>
                     <option value="male">Male</option>
                     <option value="female">Female</option>
                     <option value="other">Other</option>
                   </select>
                 </div>
-                <div><label className={lbl}>Blood Type</label>
-                  <select value={form.bloodType} onChange={e=>setForm({...form,bloodType:e.target.value})} className={inp}>
-                    <option value="">Unknown</option>
-                    {['A+','A-','B+','B-','AB+','AB-','O+','O-'].map(t=><option key={t}>{t}</option>)}
+                <div><label className={`${lbl} flex items-center justify-between`}><span>Blood Type</span><span className="text-[10px] font-medium text-slate-400">Optional</span></label>
+                  <select value={form.bloodType} onChange={e => setForm({ ...form, bloodType: e.target.value })} className={inp}>
+                    <option value="">Unknown (Optional)</option>
+                    {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map(t => <option key={t}>{t}</option>)}
                   </select>
                 </div>
               </div>
-              <div><label className={lbl}>Address</label>
-                <input value={form.address} onChange={e=>setForm({...form,address:e.target.value})} className={inp} /></div>
-              <div><label className={lbl}>Allergies</label>
-                <textarea value={form.allergies} onChange={e=>setForm({...form,allergies:e.target.value})} rows={2} className={inp} placeholder="List any known allergies..." /></div>
-              <div className="grid grid-cols-2 gap-4">
-                <div><label className={lbl}>Emergency Contact Name</label>
-                  <input value={form.emergencyContactName} onChange={e=>setForm({...form,emergencyContactName:e.target.value})} className={inp} /></div>
-                <div><label className={lbl}>Emergency Contact Phone</label>
-                  <input value={form.emergencyContactPhone} onChange={e=>setForm({...form,emergencyContactPhone:e.target.value})} className={inp} /></div>
+              <div><label className={`${lbl} flex items-center justify-between`}><span>Address</span><span className="text-[10px] font-medium text-slate-400">Optional</span></label>
+                <input value={form.address} onChange={e => setForm({ ...form, address: e.target.value })} className={inp} placeholder="Street, Kebele, City (optional)" /></div>
+              <div><label className={`${lbl} flex items-center justify-between`}><span>Allergies</span><span className="text-[10px] font-medium text-slate-400">Optional</span></label>
+                <textarea value={form.allergies} onChange={e => setForm({ ...form, allergies: e.target.value })} rows={2} className={inp} placeholder="List any known allergies (optional)..." /></div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div><label className={`${lbl} flex items-center justify-between`}><span>Emergency Contact Name</span><span className="text-[10px] font-medium text-slate-400">Optional</span></label>
+                  <input value={form.emergencyContactName} onChange={e => setForm({ ...form, emergencyContactName: e.target.value })} className={inp} /></div>
+                <div><label className={`${lbl} flex items-center justify-between`}><span>Emergency Contact Phone</span><span className="text-[10px] font-medium text-slate-400">Optional</span></label>
+                  <input value={form.emergencyContactPhone} onChange={e => setForm({ ...form, emergencyContactPhone: e.target.value })} className={inp} /></div>
               </div>
-              <div><label className={lbl}>Insurance Number</label>
-                <input value={form.insuranceNumber} onChange={e=>setForm({...form,insuranceNumber:e.target.value})} className={inp} /></div>
-              <div><label className={lbl}>Medical History</label>
-                <textarea value={form.medicalHistory} onChange={e=>setForm({...form,medicalHistory:e.target.value})} rows={3} className={inp} /></div>
+              <div><label className={`${lbl} flex items-center justify-between`}><span>Insurance Number</span><span className="text-[10px] font-medium text-slate-400">Optional</span></label>
+                <input value={form.insuranceNumber} onChange={e => setForm({ ...form, insuranceNumber: e.target.value })} className={inp} /></div>
+              <div><label className={`${lbl} flex items-center justify-between`}><span>Medical History</span><span className="text-[10px] font-medium text-slate-400">Optional</span></label>
+                <textarea value={form.medicalHistory} onChange={e => setForm({ ...form, medicalHistory: e.target.value })} rows={3} className={inp} /></div>
               <div className="flex justify-end gap-3 pt-2">
                 <button type="button" onClick={() => {
                   setShowModal(false);
@@ -566,7 +582,7 @@ const PatientsPage: React.FC = () => {
                 ['Insurance #', viewing.insurance_number || '—'],
                 ['Emergency Contact', viewing.emergency_contact_name || '—'],
                 ['Emergency Phone', viewing.emergency_contact_phone || '—'],
-              ] as [string,string][]).map(([k,v]) => (
+              ] as [string, string][]).map(([k, v]) => (
                 <div key={k}>
                   <p className="text-xs text-muted-foreground mb-0.5">{k}</p>
                   <p className="font-medium text-foreground text-sm">{v}</p>
@@ -604,6 +620,17 @@ const PatientsPage: React.FC = () => {
           continueLabel="Open Patient Record"
         />
       )}
+      <ConfirmDialog
+        isOpen={deleteTargetId !== null}
+        title="Delete Patient Record"
+        description="Are you sure you want to delete this patient? All related clinical records and encounters will also be permanently removed."
+        confirmLabel="Delete Patient"
+        cancelLabel="Keep Patient"
+        variant="danger"
+        isLoading={deletePatient.isPending}
+        onConfirm={executeDeletePatient}
+        onCancel={() => setDeleteTargetId(null)}
+      />
     </div>
   );
 };

@@ -354,7 +354,7 @@ export const OPDDashboardPage: React.FC = () => {
       )}
 
       {/* ── 1. HEADER COMMAND BANNER ────────────────────────────────────────── */}
-      <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl text-white relative overflow-hidden">
+      <div className="bg-[#123B5D] border border-[#173E5B] rounded-2xl p-6 shadow-sm text-white relative overflow-hidden">
         <div className="absolute right-0 top-0 w-96 h-96 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none" />
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
           <div className="space-y-2">

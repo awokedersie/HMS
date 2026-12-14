@@ -1,786 +1,626 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import PublicLayout from '../../components/PublicLayout';
+import HeroSection from '../../components/public/HeroSection';
+import PatientInformationSection from '../../components/public/PatientInformationSection';
 import api from '../../services/api';
 import {
-  Heart, Shield, Award, Users, Stethoscope,
-  FlaskConical, Baby, Brain,
-  ChevronRight, Star, Phone, Calendar,
-  CheckCircle2, ArrowRight, Sparkles, Pill,
-  HelpCircle, ChevronDown, PhoneCall, Camera, Newspaper, Building2
+  usePageMeta,
+  usePublicOverview,
+  type PublicDepartment,
+  type PublicDoctor,
+  type PublicService
+} from '../../hooks/usePublicHospitalData';
+import {
+  Heart, Shield, Award, Users, Stethoscope, FlaskConical, Baby,
+  ChevronRight, Phone, Calendar, CheckCircle2, ArrowRight,
+  Pill, HelpCircle, ChevronDown, PhoneCall, Camera, Newspaper,
+  Building2, Activity, Siren
 } from 'lucide-react';
-import { useInView } from '../../hooks/useInView';
 
-/* ── High Quality Image Assets ─────────────────────────────────────────────── */
-const IMGS = {
-  hero:      'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=1200&q=80&auto=format&fit=crop',
-  maternity: 'https://images.unsplash.com/photo-1559757175-5700dde675bc?w=900&q=80&auto=format&fit=crop',
-  pediatrics:'https://images.unsplash.com/photo-1584515933487-779824d29309?w=900&q=80&auto=format&fit=crop',
-  surgery:   'https://images.unsplash.com/photo-1584820927498-cfe5211fd8bf?w=900&q=80&auto=format&fit=crop',
-  lab:       'https://images.unsplash.com/photo-1579154204601-01588f351e67?w=900&q=80&auto=format&fit=crop',
-  building:  '/images/hospital.jpg.webp',
-  doc1:      'https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=500&q=80&auto=format&fit=crop',
-  doc2:      'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=500&q=80&auto=format&fit=crop',
-  doc3:      'https://images.unsplash.com/photo-1537368910025-700350fe46c7?w=500&q=80&auto=format&fit=crop',
-  doc4:      'https://images.unsplash.com/photo-1594824476967-48c8b964273f?w=500&q=80&auto=format&fit=crop',
-  icu:       'https://images.unsplash.com/photo-1516549655169-df83a0774514?w=900&q=80&auto=format&fit=crop',
-  pharmacy:  'https://images.unsplash.com/photo-1586015555751-63bb77f4322a?w=900&q=80&auto=format&fit=crop',
-};
-
-function Reveal({ children, className = '', delay = 0 }: { children: React.ReactNode; className?: string; delay?: number }) {
-  const { ref, inView } = useInView();
-  return (
-    <div
-      ref={ref as React.RefObject<HTMLDivElement>}
-      className={`transition-all duration-700 ${inView ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'} ${className}`}
-      style={{ transitionDelay: `${delay}ms` }}
-    >
-      {children}
-    </div>
-  );
-}
-
-const getDeptIconAndColor = (name: string) => {
+const getDeptIcon = (name: string) => {
   const n = (name || '').toLowerCase();
-  if (n.includes('matern') || n.includes('gyneco') || n.includes('women')) {
-    return { icon: Baby, color: 'text-pink-600 bg-pink-50 dark:bg-pink-900/30' };
-  }
-  if (n.includes('pediatr') || n.includes('child')) {
-    return { icon: Heart, color: 'text-rose-600 bg-rose-50 dark:bg-rose-900/30' };
-  }
-  if (n.includes('cardio') || n.includes('heart')) {
-    return { icon: Heart, color: 'text-red-600 bg-red-50 dark:bg-red-900/30' };
-  }
-  if (n.includes('neuro') || n.includes('brain')) {
-    return { icon: Brain, color: 'text-purple-600 bg-purple-50 dark:bg-purple-900/30' };
-  }
-  if (n.includes('ortho') || n.includes('surg') || n.includes('bone')) {
-    return { icon: Shield, color: 'text-orange-600 bg-orange-50 dark:bg-orange-900/30' };
-  }
-  if (n.includes('radio') || n.includes('imag') || n.includes('x-ray')) {
-    return { icon: Camera, color: 'text-indigo-600 bg-indigo-50 dark:bg-indigo-900/30' };
-  }
-  if (n.includes('lab') || n.includes('patho')) {
-    return { icon: FlaskConical, color: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-900/30' };
-  }
-  if (n.includes('pharm')) {
-    return { icon: Pill, color: 'text-teal-600 bg-teal-50 dark:bg-teal-900/30' };
-  }
-  return { icon: Building2, color: 'text-blue-600 bg-blue-50 dark:bg-blue-900/30' };
+  if (n.includes('matern') || n.includes('gyneco') || n.includes('obstet')) return Baby;
+  if (n.includes('pediatr') || n.includes('child') || n.includes('cardio')) return Heart;
+  if (n.includes('emerg') || n.includes('trauma')) return Siren;
+  if (n.includes('lab') || n.includes('patho')) return FlaskConical;
+  if (n.includes('pharm')) return Pill;
+  if (n.includes('radio') || n.includes('imag')) return Camera;
+  if (n.includes('surg') || n.includes('ortho')) return Shield;
+  return Building2;
 };
 
-const services = [
-  { icon: Baby, title: 'Maternity & Childbirth', desc: 'Comprehensive prenatal, painless labor, high-risk delivery and postnatal care.', color: 'bg-pink-500/10 text-pink-600 dark:text-pink-400', img: IMGS.maternity, badge: 'Popular' },
-  { icon: Heart, title: 'Pediatrics & NICU', desc: 'Specialized newborn ICU and comprehensive child health treatments.', color: 'bg-rose-500/10 text-rose-600 dark:text-rose-400', img: IMGS.pediatrics, badge: 'Specialized' },
-  { icon: Stethoscope, title: 'General & Laparoscopic Surgery', desc: 'Minimally invasive surgeries with rapid recovery times.', color: 'bg-blue-500/10 text-blue-600 dark:text-blue-400', img: IMGS.surgery, badge: 'Advanced' },
-  { icon: FlaskConical, title: 'Diagnostic Laboratory', desc: 'Automated blood analysis, pathology, and instant report generation.', color: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400', img: IMGS.lab, badge: '24/7 Open' },
-  { icon: Brain, title: 'Neurology & Brain Health', desc: 'Specialized consultations for headaches, stroke prevention & nerve disorders.', color: 'bg-purple-500/10 text-purple-600 dark:text-purple-400', img: IMGS.icu, badge: 'Expert' },
-  { icon: Pill, title: '24/7 Hospital Pharmacy', desc: 'Authentic medications, prescriptions, and emergency medicine supplies.', color: 'bg-amber-500/10 text-amber-600 dark:text-amber-400', img: IMGS.pharmacy, badge: 'Full Stock' },
-];
-
-const homeDepartments = [
-  { name: 'Maternity & Obstetrics', head: 'Dr. Alem Tesfaye', beds: '40 Inpatient Beds', icon: Baby, color: 'text-pink-600 bg-pink-50 dark:bg-pink-900/30' },
-  { name: 'Pediatrics & Neonatology (NICU)', head: 'Dr. Selamawit Bekele', beds: '35 Specialized Beds', icon: Heart, color: 'text-rose-600 bg-rose-50 dark:bg-rose-900/30' },
-  { name: 'General Medicine & OPD', head: 'Dr. Mekdes Worku', beds: '30 Recovery Beds', icon: Stethoscope, color: 'text-blue-600 bg-blue-50 dark:bg-blue-900/30' },
-  { name: 'Orthopedics & Surgical Wing', head: 'Dr. Girma Haile', beds: '20 Surgical Beds', icon: Shield, color: 'text-orange-600 bg-orange-50 dark:bg-orange-900/30' },
-  { name: 'Radiology & Medical Imaging', head: 'Dr. Yosef Mekonnen', beds: 'Digital X-Ray / US', icon: Camera, color: 'text-indigo-600 bg-indigo-50 dark:bg-indigo-900/30' },
-  { name: 'Automated Pathology Laboratory', head: 'Mr. Abel Tadesse', beds: '24/7 Diagnostics', icon: FlaskConical, color: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-900/30' },
-];
-
-const stats = [
-  { value: '35+', label: 'Years of Excellence', icon: Award, sub: 'Established legacy' },
-  { value: '50,000+', label: 'Patients Served', icon: Users, sub: 'Happy families' },
-  { value: '80+', label: 'Specialist Doctors', icon: Stethoscope, sub: 'Expert medical staff' },
-  { value: '200+', label: 'Modern Hospital Beds', icon: Shield, sub: 'ICU & Private wards' },
-];
-
-const doctors = [
-  { name: 'Dr. Alem Tesfaye', specialty: 'Obstetrics & Gynecology', exp: '18 Years Experience', status: 'Available Today', img: IMGS.doc1 },
-  { name: 'Dr. Selamawit Bekele', specialty: 'Pediatric Consultant', exp: '14 Years Experience', status: 'Available Today', img: IMGS.doc2 },
-  { name: 'Dr. Girma Haile', specialty: 'General & Laparoscopic Surgeon', exp: '20 Years Experience', status: 'On Call', img: IMGS.doc3 },
-  { name: 'Dr. Hana Mulugeta', specialty: 'Neonatal Specialist', exp: '12 Years Experience', status: 'Available Today', img: IMGS.doc4 },
-];
-
-const testimonials = [
-  { name: 'Tigist Alemu', role: 'Mother of 2', img: 'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=100&q=80&auto=format&fit=crop', text: 'The maternity ward staff at Alem Ketema Enat Hospital were incredibly supportive. I felt safe and cared for during my entire delivery.', stars: 5, date: '2 weeks ago' },
-  { name: 'Dr. Kebede Worku', role: 'Physician Practitioner', img: 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=100&q=80&auto=format&fit=crop', text: 'Alem Ketema Enat Hospital consistently demonstrates outstanding care in maternal-fetal medicine. I refer my patients to them with total confidence.', stars: 5, date: '1 month ago' },
-  { name: 'Meron Tadesse', role: 'Patient', img: 'https://images.unsplash.com/photo-1508214751196-bcfd4ca60f91?w=100&q=80&auto=format&fit=crop', text: 'From the front desk registration to the laboratory and pharmacy, every staff member was polite, professional, and efficient.', stars: 5, date: '3 weeks ago' },
+const CORE_SERVICES_CATALOG = [
+  { icon: Stethoscope, title: 'Outpatient Department (OPD)', desc: 'Scheduled and walk-in specialist consultations supported by structured nurse triage and digital queues.' },
+  { icon: Siren, title: 'Emergency Services', desc: 'Round-the-clock emergency resuscitation, trauma triage, and acute stabilization without payment delays.' },
+  { icon: Baby, title: 'Maternal & Child Health', desc: 'Antenatal monitoring, safe labor and delivery care, obstetric consultation, and postnatal follow-up.' },
+  { icon: Heart, title: 'Pediatric Services', desc: 'Dedicated pediatric outpatient care, immunization guidance, growth monitoring, and child emergency assessment.' },
+  { icon: FlaskConical, title: 'Laboratory Services', desc: 'Hematology, clinical chemistry, microbiology, and verified electronic laboratory result reporting.' },
+  { icon: Pill, title: 'Pharmacy Services', desc: 'Batch-verified essential medicines dispensing, prescription safety screening, and bilingual patient counseling.' },
+  { icon: Shield, title: 'Inpatient Services', desc: 'Monitored general and specialized inpatient wards with nursing shift continuity and bed management.' },
+  { icon: Activity, title: 'Diagnostic & Consultation', desc: 'Integrated imaging, vital signs telemetry, and preventive medical screenings under one hospital system.' },
 ];
 
 const faqs = [
-  { q: 'What are the hospital emergency and intake hours?', a: 'Our Emergency Unit, Neonatal ICU, Operating Theatres, and Laboratory are open 24 hours a day, 7 days a week, 365 days a year.' },
-  { q: 'How can I book an appointment with a specialist doctor?', a: 'You can book an appointment online via our website, call our desk directly at +251 11 123 4567, or visit our Reception Desk in person.' },
-  { q: 'Does Alem Ketema Enat Hospital accept health insurance?', a: 'Yes! We partner with major national and private health insurance providers as well as Telebirr and digital payment systems.' },
-  { q: 'What services are offered in the Maternity Department?', a: 'We offer full prenatal checkups, high-risk pregnancy monitoring, painless labor facilities, C-section surgical suites, and 24/7 NICU support.' },
+  {
+    q: 'What are Alem Ketema Enat General Hospital service hours?',
+    a: 'Outpatient clinics operate Monday through Saturday from 8:00 AM to 8:00 PM. Emergency triage and acute stabilization operate 24 hours a day, 7 days a week.'
+  },
+  {
+    q: 'How can I book an appointment online?',
+    a: 'Use the Book Doctor Appointment button on any page to select your preferred department, doctor, date, and reason for visit. Reception confirms your outpatient slot using your booking reference.'
+  },
+  {
+    q: 'Does the hospital support CBHI insurance and digital payments?',
+    a: 'Yes. Verified Community-Based Health Insurance (CBHI) members follow a dedicated registration waiver pathway, and self-pay counters accept Cash, TeleBirr, and CBE Birr.'
+  },
+  {
+    q: 'What happens during an emergency arrival?',
+    a: 'Emergency patients are prioritized directly into Triage for immediate clinical stabilization without waiting for upfront registration fee payment.'
+  }
 ];
 
 const HomePage: React.FC = () => {
-  const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const [departments, setDepartments] = useState<any[]>([]);
-  const [loadingDepts, setLoadingDepts] = useState(true);
+  usePageMeta(
+    'Alem Ketema Enat General Hospital | Better Healthcare. Healthier Community.',
+    'Official website of Alem Ketema Enat General Hospital (AKEH) in North Shewa Zone, Ethiopia. Explore departments, specialist doctors, medical services, and online appointment booking.'
+  );
+
+  const { hospital, metrics } = usePublicOverview();
+  const [departments, setDepartments] = useState<PublicDepartment[]>([]);
+  const [doctors, setDoctors] = useState<PublicDoctor[]>([]);
+  const [services, setServices] = useState<PublicService[]>([]);
+  const [loading, setLoading] = useState(true);
   const [showAllDepts, setShowAllDepts] = useState(false);
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   useEffect(() => {
-    api.get('/departments')
-      .then(res => {
-        const list = res.data.data?.departments || res.data.data || [];
-        setDepartments(list);
+    let active = true;
+    Promise.allSettled([
+      api.get('/public/departments'),
+      api.get('/public/doctors'),
+      api.get('/public/services')
+    ])
+      .then(([deptRes, docRes, svcRes]) => {
+        if (!active) return;
+        if (deptRes.status === 'fulfilled') {
+          setDepartments(deptRes.value.data?.data?.departments || []);
+        }
+        if (docRes.status === 'fulfilled') {
+          setDoctors(docRes.value.data?.data?.doctors || []);
+        }
+        if (svcRes.status === 'fulfilled') {
+          setServices(svcRes.value.data?.data?.services || []);
+        }
       })
-      .catch(err => {
-        console.error('Failed to load departments from DB:', err);
-      })
-      .finally(() => setLoadingDepts(false));
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
   }, []);
+
+  const displayedDepts = showAllDepts ? departments : departments.slice(0, 6);
+  const featuredDoctors = doctors.slice(0, 4);
+  const primaryPhone = hospital.telephone.split('/')[0]?.trim() || hospital.telephone;
 
   return (
     <PublicLayout>
-      {/* ── HERO SECTION ────────────────────────────────────────────────────────── */}
-      <section id="home" className="relative bg-slate-950 text-white overflow-hidden pt-12 pb-24 lg:pt-20 lg:pb-32 scroll-mt-24">
-        {/* Glowing Background Orbs */}
-        <div className="absolute top-1/4 left-10 w-96 h-96 bg-blue-600/20 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-10 right-10 w-[500px] h-[500px] bg-teal-500/15 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,#1e293b_1px,transparent_1px),linear-gradient(to_bottom,#1e293b_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] opacity-25 pointer-events-none" />
+      {/* ── 1. HERO SECTION ─────────────────────────────────────────────────── */}
+      <HeroSection hospital={hospital} metrics={metrics} />
 
-        <div className="relative z-10 max-w-7xl mx-auto px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
-            
-            {/* Left Column: Hero Text */}
-            <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
-              
-              {/* Emergency Status Pill */}
-              <div className="inline-flex items-center gap-2 rounded-full bg-slate-800/80 border border-slate-700/80 px-4 py-1.5 text-xs font-semibold backdrop-blur-md">
-                <span className="relative flex h-2.5 w-2.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-                </span>
-                <span className="text-emerald-400">Emergency & OPD Open 24/7</span>
-                <span className="text-slate-500">•</span>
-                <span className="text-slate-300">Alem Ketema Enat Hospital</span>
-              </div>
-
-              {/* Title */}
-              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.1]">
-                Advanced Care for <br className="hidden sm:inline" />
-                <span className="bg-gradient-to-r from-teal-300 via-blue-400 to-indigo-300 bg-clip-text text-transparent">
-                  Mothers, Children & Families
-                </span>
-              </h1>
-
-              <p className="text-slate-300 text-base sm:text-lg max-w-2xl leading-relaxed mx-auto lg:mx-0">
-                Alem Ketema Enat Hospital combines state-of-the-art medical technology with compassionate, patient-centered healthcare. Your family’s well-being is our highest priority.
-              </p>
-
-              {/* Action Buttons */}
-              <div className="flex flex-wrap gap-4 justify-center lg:justify-start pt-2">
-                <Link
-                  to="/contact"
-                  className="inline-flex items-center gap-2.5 rounded-2xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold px-7 py-4 text-sm shadow-xl shadow-teal-500/20 transition-all hover:scale-105"
-                >
-                  <Calendar className="w-4 h-4" />
-                  Book Doctor Appointment
-                </Link>
-
-                <a
-                  href="tel:+251111234567"
-                  className="inline-flex items-center gap-2.5 rounded-2xl bg-rose-600/90 hover:bg-rose-600 text-white font-bold px-6 py-4 text-sm shadow-xl shadow-rose-600/20 transition-all hover:scale-105 border border-rose-500/40"
-                >
-                  <PhoneCall className="w-4 h-4" />
-                  24/7 Emergency Dispatch
-                </a>
-
-                <Link
-                  to="/services"
-                  className="inline-flex items-center gap-2 rounded-2xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 font-semibold px-6 py-4 text-sm border border-slate-700 transition"
-                >
-                  Explore Services <ArrowRight className="w-4 h-4 text-teal-400" />
-                </Link>
-              </div>
-
-              {/* Trust Features Badges */}
-              <div className="pt-6 grid grid-cols-3 gap-4 border-t border-slate-800 max-w-lg mx-auto lg:mx-0 text-left">
-                <div>
-                  <div className="text-xl font-extrabold text-white">35+ Years</div>
-                  <div className="text-xs text-slate-400 mt-0.5">Trusted Experience</div>
-                </div>
-                <div>
-                  <div className="text-xl font-extrabold text-white">50k+ Patients</div>
-                  <div className="text-xs text-slate-400 mt-0.5">Satisfied Families</div>
-                </div>
-                <div>
-                  <div className="text-xl font-extrabold text-white">99.8%</div>
-                  <div className="text-xs text-slate-400 mt-0.5">Care Satisfaction</div>
-                </div>
-              </div>
-            </div>
-
-            {/* Right Column: Hero Visual Container */}
-            <div className="lg:col-span-5 relative">
-              <div className="relative mx-auto max-w-md lg:max-w-none">
-                {/* Decorative Frame */}
-                <div className="absolute -inset-2 rounded-3xl bg-gradient-to-r from-teal-500 to-blue-600 opacity-30 blur-xl"></div>
-                
-                <div className="relative rounded-3xl bg-slate-900 border border-slate-800 p-3 shadow-2xl overflow-hidden">
-                  <img
-                    src={IMGS.building}
-                    alt="Alem Ketema Enat Hospital"
-                    className="w-full h-96 lg:h-[440px] object-cover rounded-2xl"
-                  />
-                  
-                  {/* Floating Badge 1: Emergency */}
-                  <div className="absolute bottom-6 left-6 right-6 bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-2xl p-4 shadow-xl flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-teal-500/20 text-teal-400 flex items-center justify-center font-bold">
-                      <Stethoscope className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <div className="text-sm font-bold text-white">Alem Ketema Enat Hospital</div>
-                      <div className="text-xs text-slate-400">Full Emergency, Maternal & Pediatric Wing</div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-          </div>
-        </div>
-      </section>
-
-      {/* ── QUICK ACCESS STRIP ─────────────────────────────────────────────────── */}
-      <section className="relative z-20 -mt-10 max-w-7xl mx-auto px-6 lg:px-8">
+      {/* ── 2. QUICK ACCESS CARDS STRIP ─────────────────────────────────────── */}
+      <section className="relative z-20 -mt-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          
-          <div className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-xl border border-slate-200 dark:border-slate-700 flex items-start gap-4 transition hover:-translate-y-1">
-            <div className="w-12 h-12 rounded-xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center flex-shrink-0">
-              <PhoneCall className="w-6 h-6" />
+          <Link
+            to="/contact#emergency-info"
+            className="bg-white rounded-2xl p-5 shadow-md border border-[#E2E8F0] flex items-start gap-3.5 hover:-translate-y-0.5 hover:border-[#DC2626]/40 transition"
+          >
+            <div className="w-11 h-11 rounded-xl bg-rose-50 text-[#DC2626] flex items-center justify-center shrink-0">
+              <PhoneCall className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-bold text-slate-900 dark:text-white text-sm">Emergency Intake</h3>
-              <p className="text-xs text-slate-500 mt-1">24/7 Ambulance & Trauma Unit</p>
-              <a href="tel:+251111234567" className="mt-2 inline-block text-xs font-bold text-rose-600 hover:underline">
-                Call: +251 11 123 4567 →
-              </a>
+              <h2 className="font-bold text-[#123B5D] text-sm">Emergency Triage</h2>
+              <p className="text-xs text-[#64748B] mt-0.5">24/7 immediate stabilization</p>
+              <span className="mt-2 inline-block text-xs font-bold text-[#DC2626]">
+                View Dispatch Info →
+              </span>
             </div>
-          </div>
+          </Link>
 
-          <div className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-xl border border-slate-200 dark:border-slate-700 flex items-start gap-4 transition hover:-translate-y-1">
-            <div className="w-12 h-12 rounded-xl bg-teal-100 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 flex items-center justify-center flex-shrink-0">
-              <Calendar className="w-6 h-6" />
+          <Link
+            to="/book-appointment"
+            className="bg-white rounded-2xl p-5 shadow-md border border-[#E2E8F0] flex items-start gap-3.5 hover:-translate-y-0.5 hover:border-[#0D9488]/40 transition"
+          >
+            <div className="w-11 h-11 rounded-xl bg-[#EAF2F8] text-[#0D9488] flex items-center justify-center shrink-0">
+              <Calendar className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-bold text-slate-900 dark:text-white text-sm">Doctor Consultation</h3>
-              <p className="text-xs text-slate-500 mt-1">Book online or walk-in</p>
-              <Link to="/contact" className="mt-2 inline-block text-xs font-bold text-teal-600 hover:underline">
-                Schedule Visit →
-              </Link>
+              <h2 className="font-bold text-[#123B5D] text-sm">Doctor Appointment</h2>
+              <p className="text-xs text-[#64748B] mt-0.5">Request outpatient slot online</p>
+              <span className="mt-2 inline-block text-xs font-bold text-[#0D9488]">
+                Book Online →
+              </span>
             </div>
-          </div>
+          </Link>
 
-          <div className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-xl border border-slate-200 dark:border-slate-700 flex items-start gap-4 transition hover:-translate-y-1">
-            <div className="w-12 h-12 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center flex-shrink-0">
-              <FlaskConical className="w-6 h-6" />
+          <Link
+            to="/services"
+            className="bg-white rounded-2xl p-5 shadow-md border border-[#E2E8F0] flex items-start gap-3.5 hover:-translate-y-0.5 hover:border-[#2563EB]/40 transition"
+          >
+            <div className="w-11 h-11 rounded-xl bg-blue-50 text-[#2563EB] flex items-center justify-center shrink-0">
+              <FlaskConical className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-bold text-slate-900 dark:text-white text-sm">Lab & Diagnostics</h3>
-              <p className="text-xs text-slate-500 mt-1">Automated Pathology & Imaging</p>
-              <Link to="/services" className="mt-2 inline-block text-xs font-bold text-blue-600 hover:underline">
-                View Lab Tests →
-              </Link>
+              <h2 className="font-bold text-[#123B5D] text-sm">Lab &amp; Pharmacy</h2>
+              <p className="text-xs text-[#64748B] mt-0.5">Diagnostics &amp; batch dispensing</p>
+              <span className="mt-2 inline-block text-xs font-bold text-[#2563EB]">
+                Explore Services →
+              </span>
             </div>
-          </div>
+          </Link>
 
-          <div className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-xl border border-slate-200 dark:border-slate-700 flex items-start gap-4 transition hover:-translate-y-1">
-            <div className="w-12 h-12 rounded-xl bg-purple-100 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center flex-shrink-0">
-              <Shield className="w-6 h-6" />
+          <Link
+            to="/login"
+            className="bg-white rounded-2xl p-5 shadow-md border border-[#E2E8F0] flex items-start gap-3.5 hover:-translate-y-0.5 hover:border-[#123B5D]/40 transition"
+          >
+            <div className="w-11 h-11 rounded-xl bg-[#EAF2F8] text-[#123B5D] flex items-center justify-center shrink-0">
+              <Shield className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-bold text-slate-900 dark:text-white text-sm">Insurance & Billing</h3>
-              <p className="text-xs text-slate-500 mt-1">Cashless & Telebirr payments</p>
-              <Link to="/login" className="mt-2 inline-block text-xs font-bold text-purple-600 hover:underline">
-                Patient Portal →
-              </Link>
+              <h2 className="font-bold text-[#123B5D] text-sm">Patient &amp; Staff Portal</h2>
+              <p className="text-xs text-[#64748B] mt-0.5">Secure HMS login &amp; CBHI</p>
+              <span className="mt-2 inline-block text-xs font-bold text-[#123B5D]">
+                Sign In →
+              </span>
             </div>
-          </div>
-
+          </Link>
         </div>
       </section>
 
-      {/* ── STATS SECTION ───────────────────────────────────────────────────────── */}
-      <section id="about" className="py-20 bg-white dark:bg-slate-900 scroll-mt-24">
-        <div className="max-w-7xl mx-auto px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-            
-            <div className="lg:col-span-5 space-y-6">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-100 dark:bg-teal-950 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-teal-700 dark:text-teal-300">
-                <Sparkles className="w-3.5 h-3.5" /> About Us • Why Choose Alem Ketema Enat
+      {/* ── 3. ABOUT THE HOSPITAL ───────────────────────────────────────────── */}
+      <section id="about" className="py-20 bg-white mt-12 border-y border-[#E2E8F0] scroll-mt-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+            <div className="lg:col-span-5">
+              <div className="rounded-3xl overflow-hidden border border-[#E2E8F0] shadow-lg bg-[#F4F7FA]">
+                <img
+                  src="/images/hospital.jpg.webp"
+                  alt="Alem Ketema Enat General Hospital facility"
+                  className="w-full h-80 sm:h-96 object-cover"
+                />
+                <div className="p-4 bg-[#123B5D] text-white flex items-center justify-between text-xs">
+                  <span className="font-bold">{hospital.addressEn}</span>
+                  <span className="text-[#5EEAD4] font-semibold">AKEH</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="lg:col-span-7 space-y-5">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EAF2F8] px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[#123B5D]">
+                <Award className="w-3.5 h-3.5 text-[#0D9488]" />
+                About Us
               </span>
-              <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight leading-tight">
-                Modern Healthcare Delivered With Heart & Precision.
+              <h2 className="text-2xl sm:text-4xl font-black text-[#123B5D] tracking-tight">
+                About Alem Ketema Enat Hospital
               </h2>
-              <p className="text-slate-600 dark:text-slate-300 text-sm sm:text-base leading-relaxed">
-                We blend advanced clinical equipment with a warm, patient-first approach. Whether welcoming a new child, receiving surgical care, or managing health needs, families receive top-tier medical attention.
+              <p className="text-[#64748B] text-sm sm:text-base leading-relaxed">
+                Serving families across Alem Ketema, Merhabete Woreda, and surrounding communities in North Shewa Zone, Alem Ketema Enat General Hospital provides integrated outpatient, inpatient, emergency, maternal, pediatric, laboratory, and pharmacy care.
               </p>
 
-              <div className="grid grid-cols-2 gap-4 pt-2">
-                {[
-                  { title: '24/7 Emergency', desc: 'Instant ER & Ambulance response' },
-                  { title: 'Expert Specialists', desc: 'Board certified practitioners' },
-                  { title: 'Modern Surgery Suites', desc: 'Sterile operating theatres' },
-                  { title: 'Digital Health Records', desc: 'Secure & confidential EMR' },
-                ].map((item) => (
-                  <div key={item.title} className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                    <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white text-xs">
-                      <CheckCircle2 className="w-4 h-4 text-teal-600 flex-shrink-0" />
-                      {item.title}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                <div className="p-4 rounded-2xl bg-[#F4F7FA] border border-[#E2E8F0]">
+                  <div className="font-bold text-xs uppercase tracking-wider text-[#0D9488]">Our Mission</div>
+                  <p className="text-xs text-[#1E293B] mt-1.5 leading-relaxed">
+                    Deliver safe, equitable, compassionate clinical services with transparent patient-first workflows.
+                  </p>
+                </div>
+                <div className="p-4 rounded-2xl bg-[#F4F7FA] border border-[#E2E8F0]">
+                  <div className="font-bold text-xs uppercase tracking-wider text-[#0D9488]">Our Vision</div>
+                  <p className="text-xs text-[#1E293B] mt-1.5 leading-relaxed">
+                    Better Healthcare. Healthier Community. A trusted regional center of clinical safety.
+                  </p>
+                </div>
+                <div className="p-4 rounded-2xl bg-[#F4F7FA] border border-[#E2E8F0]">
+                  <div className="font-bold text-xs uppercase tracking-wider text-[#0D9488]">Core Values</div>
+                  <p className="text-xs text-[#1E293B] mt-1.5 leading-relaxed">
+                    Clinical safety, dignity, teamwork, accountability, and community trust.
+                  </p>
+                </div>
+              </div>
+
+              {metrics && (
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+                  {[
+                    { label: 'Departments', val: metrics.departmentsCount, icon: Building2 },
+                    { label: 'Medical Doctors', val: metrics.doctorsCount, icon: Stethoscope },
+                    { label: 'Hospital Beds', val: metrics.bedsCount, icon: Users },
+                    { label: 'Active Services', val: metrics.activeServicesCount, icon: CheckCircle2 },
+                  ].map((item) => (
+                    <div key={item.label} className="p-3.5 rounded-xl bg-[#EAF2F8]/70 border border-[#E2E8F0]">
+                      <item.icon className="w-4 h-4 text-[#0D9488] mb-1" />
+                      <div className="text-xl font-black text-[#123B5D]">{item.val}</div>
+                      <div className="text-[11px] font-semibold text-[#64748B]">{item.label}</div>
                     </div>
-                    <div className="text-[11px] text-slate-500 mt-1 pl-6">{item.desc}</div>
-                  </div>
-                ))}
+                  ))}
+                </div>
+              )}
+
+              <div className="pt-1">
+                <Link
+                  to="/about"
+                  className="inline-flex items-center gap-2 text-xs font-bold text-[#0D9488] hover:text-[#123B5D] transition"
+                >
+                  <span>Read Full Hospital Profile &amp; Governance</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
               </div>
             </div>
-
-            <div className="lg:col-span-7">
-              <div className="grid grid-cols-2 gap-4">
-                {stats.map((s, idx) => (
-                  <Reveal key={s.label} delay={idx * 100}>
-                    <div className="p-6 rounded-2xl bg-gradient-to-br from-slate-50 to-teal-50/50 dark:from-slate-800 dark:to-slate-800/80 border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-md transition">
-                      <div className="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center mb-3">
-                        <s.icon className="w-5 h-5" />
-                      </div>
-                      <div className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">{s.value}</div>
-                      <div className="text-sm font-bold text-slate-800 dark:text-slate-200 mt-1">{s.label}</div>
-                      <div className="text-xs text-slate-500 mt-0.5">{s.sub}</div>
-                    </div>
-                  </Reveal>
-                ))}
-              </div>
-            </div>
-
           </div>
         </div>
       </section>
 
-      {/* ── SPECIALIZED SERVICES ─────────────────────────────────────────────────── */}
-      <section id="services" className="py-20 bg-slate-50 dark:bg-slate-950 scroll-mt-24">
-        <div className="max-w-7xl mx-auto px-6 lg:px-8">
-          
-          <div className="text-center max-w-3xl mx-auto mb-16 space-y-4">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-100 dark:bg-blue-950 px-3 py-1 text-xs font-bold uppercase tracking-wider text-blue-700 dark:text-blue-300">
-              Clinical Excellence
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
-              Specialized Medical Services
-            </h2>
-            <p className="text-slate-600 dark:text-slate-400 text-sm sm:text-base">
-              Providing holistic, high-quality medical services for mothers, children, and every stage of family health.
-            </p>
+      {/* ── 4. MEDICAL SERVICES SECTION ─────────────────────────────────────── */}
+      <section id="services" className="py-20 bg-[#F4F7FA] scroll-mt-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-12">
+            <div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EAF2F8] px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[#123B5D]">
+                Clinical Capabilities
+              </span>
+              <h2 className="mt-2.5 text-2xl sm:text-4xl font-black text-[#123B5D] tracking-tight">
+                Our Medical Services
+              </h2>
+              <p className="mt-1.5 text-sm text-[#64748B] max-w-2xl">
+                Comprehensive care delivered through coordinated clinical workstations across outpatient, emergency, diagnostic, and pharmacy departments.
+              </p>
+            </div>
+            <Link
+              to="/services"
+              className="inline-flex items-center gap-2 rounded-xl bg-white hover:bg-[#EAF2F8] border border-[#E2E8F0] px-4 py-2.5 text-xs font-bold text-[#123B5D] transition shrink-0"
+            >
+              <span>View All Services ({services.length || CORE_SERVICES_CATALOG.length})</span>
+              <ChevronRight className="w-4 h-4 text-[#0D9488]" />
+            </Link>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {services.map((item, index) => (
-              <Reveal key={item.title} delay={index * 80}>
-                <div className="group rounded-3xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden flex flex-col h-full hover:-translate-y-1">
-                  
-                  <div className="relative h-52 overflow-hidden">
-                    <img src={item.img} alt={item.title} className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
-                    <span className="absolute top-3 right-3 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-slate-900/80 text-white backdrop-blur-md">
-                      {item.badge}
-                    </span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {CORE_SERVICES_CATALOG.map((svc) => (
+              <div
+                key={svc.title}
+                className="bg-white rounded-2xl border border-[#E2E8F0] p-6 shadow-sm hover:shadow-md hover:border-[#0D9488]/40 transition flex flex-col justify-between"
+              >
+                <div>
+                  <div className="w-11 h-11 rounded-xl bg-[#EAF2F8] text-[#0D9488] flex items-center justify-center mb-4">
+                    <svc.icon className="w-5 h-5" />
                   </div>
-
-                  <div className="p-6 flex-1 flex flex-col">
-                    <div className="flex items-center gap-3">
-                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${item.color}`}>
-                        <item.icon className="w-5 h-5" />
-                      </div>
-                      <h3 className="font-bold text-slate-900 dark:text-white text-base">{item.title}</h3>
-                    </div>
-
-                    <p className="mt-3 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed flex-1">
-                      {item.desc}
-                    </p>
-
-                    <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-700/60 flex items-center justify-between">
-                      <Link to="/services" className="text-xs font-bold text-teal-600 hover:text-teal-700 flex items-center gap-1">
-                        View Department Details <ChevronRight className="w-3.5 h-3.5" />
-                      </Link>
-                      <Link to="/contact" className="text-[11px] font-semibold text-slate-500 hover:text-slate-800">
-                        Book Doctor
-                      </Link>
-                    </div>
-                  </div>
-
+                  <h3 className="font-bold text-[#123B5D] text-base">{svc.title}</h3>
+                  <p className="mt-2 text-xs text-[#64748B] leading-relaxed">{svc.desc}</p>
                 </div>
-              </Reveal>
+                <div className="mt-5 pt-3 border-t border-[#E2E8F0]">
+                  <Link
+                    to="/services"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-[#0D9488] hover:text-[#123B5D] transition"
+                  >
+                    <span>Learn More</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+              </div>
             ))}
           </div>
-
         </div>
       </section>
 
-      {/* ── CLINICAL DEPARTMENTS ─────────────────────────────────────────────────── */}
-      <section id="departments" className="py-20 bg-slate-100 dark:bg-slate-900/60 border-y border-slate-200 dark:border-slate-800 scroll-mt-24">
-        <div className="max-w-7xl mx-auto px-6 lg:px-8">
-          <div className="text-center max-w-3xl mx-auto mb-14 space-y-3">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-100 dark:bg-purple-950 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
-              <Building2 className="w-3.5 h-3.5" /> Hospital Infrastructure
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
-              Hospital Clinical Departments
-            </h2>
-            <p className="text-slate-600 dark:text-slate-400 text-sm sm:text-base">
-              Dedicated medical wings staffed by specialized physicians, inpatient beds, and monitored recovery units.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {loadingDepts ? (
-              Array.from({ length: 6 }).map((_, idx) => (
-                <div key={idx} className="p-6 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-xs animate-pulse flex items-start gap-4">
-                  <div className="w-12 h-12 rounded-xl bg-slate-200 dark:bg-slate-700 flex-shrink-0" />
-                  <div className="flex-1 space-y-2">
-                    <div className="h-4 bg-slate-200 dark:bg-slate-700 rounded w-3/4" />
-                    <div className="h-3 bg-slate-200 dark:bg-slate-700 rounded w-1/2" />
-                    <div className="h-3 bg-slate-200 dark:bg-slate-700 rounded w-1/3 pt-1" />
-                  </div>
-                </div>
-              ))
-            ) : (
-              (() => {
-                const priorityOrder = ['emergency', 'general medicine', 'cardiology', 'gynecology', 'pediatrics', 'orthopedics', 'neurology', 'radiology'];
-                const sortedDepts = [...departments].sort((a, b) => {
-                  const aName = (a.name || '').toLowerCase();
-                  const bName = (b.name || '').toLowerCase();
-                  const aPri = priorityOrder.findIndex(p => aName.includes(p));
-                  const bPri = priorityOrder.findIndex(p => bName.includes(p));
-                  if (aPri !== -1 && bPri !== -1) return aPri - bPri;
-                  if (aPri !== -1) return -1;
-                  if (bPri !== -1) return 1;
-                  return (parseInt(b.doctor_count) || 0) - (parseInt(a.doctor_count) || 0);
-                });
-
-                const allAvailable = sortedDepts.length > 0 ? sortedDepts : homeDepartments;
-                const deptsToDisplay = showAllDepts ? allAvailable : allAvailable.slice(0, 6);
-
-                return deptsToDisplay.map((dept, idx) => {
-                  const meta = getDeptIconAndColor(dept.name);
-                  const IconComponent = dept.icon || meta.icon;
-                  const iconColor = dept.color || meta.color;
-                  const head = dept.head_doctor_name || dept.head || 'Chief Medical Officer';
-                  const docCount = dept.doctor_count !== undefined
-                    ? `${dept.doctor_count} Doctor${parseInt(dept.doctor_count) === 1 ? '' : 's'} on duty`
-                    : (dept.beds || '24/7 Clinical Service');
-
-                  return (
-                    <Reveal key={dept.id || dept.name} delay={idx * 50}>
-                      <div className="p-6 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-xs hover:shadow-md transition flex flex-col justify-between h-full group">
-                        <div className="flex items-start gap-4">
-                          <div className={`p-3 rounded-xl flex-shrink-0 ${iconColor} group-hover:scale-105 transition-transform`}>
-                            <IconComponent className="w-6 h-6" />
-                          </div>
-                          <div className="flex-1">
-                            <h3 className="font-bold text-slate-900 dark:text-white text-base leading-snug group-hover:text-teal-600 dark:group-hover:text-teal-400 transition-colors">
-                              {dept.name}
-                            </h3>
-                            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">
-                              {dept.description || 'Specialized clinical wing equipped with modern medical technology and inpatient care.'}
-                            </p>
-                            <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">
-                              Head: <strong className="text-slate-700 dark:text-slate-300">{head}</strong>
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-700/60 flex items-center justify-between">
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200">
-                            {docCount}
-                          </span>
-                          <Link to="/contact" className="text-[11px] font-semibold text-teal-600 hover:text-teal-700 dark:text-teal-400 hover:underline">
-                            Consult Wing →
-                          </Link>
-                        </div>
-                      </div>
-                    </Reveal>
-                  );
-                });
-              })()
-            )}
-          </div>
-
-          {/* Action links / Show More toggle */}
-          <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
-            {departments.length > 6 && (
-              <button
-                type="button"
-                onClick={() => setShowAllDepts(!showAllDepts)}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-teal-500 text-xs font-bold text-slate-800 dark:text-slate-200 transition shadow-xs cursor-pointer"
-              >
-                <span>{showAllDepts ? 'Show Fewer Departments' : `View More Departments (${departments.length})`}</span>
-                <ChevronDown className={`w-4 h-4 text-teal-600 transition-transform ${showAllDepts ? 'rotate-180' : ''}`} />
-              </button>
-            )}
+      {/* ── 5. CLINICAL DEPARTMENTS (FROM POSTGRESQL) ───────────────────────── */}
+      <section id="departments" className="py-20 bg-white border-y border-[#E2E8F0] scroll-mt-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-12">
+            <div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EAF2F8] px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[#123B5D]">
+                <Building2 className="w-3.5 h-3.5 text-[#0D9488]" />
+                Hospital Wings
+              </span>
+              <h2 className="mt-2.5 text-2xl sm:text-4xl font-black text-[#123B5D] tracking-tight">
+                Hospital Clinical Departments
+              </h2>
+              <p className="mt-1.5 text-sm text-[#64748B] max-w-2xl">
+                Operational medical departments currently configured in the Alem Ketema Enat Hospital registry.
+              </p>
+            </div>
             <Link
               to="/departments"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-md transition"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#123B5D] hover:bg-[#0D9488] text-white text-xs font-bold px-5 py-2.5 transition shrink-0"
             >
               <span>Full Department Directory</span>
               <ChevronRight className="w-4 h-4" />
             </Link>
           </div>
+
+          {loading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {Array.from({ length: 6 }).map((_, idx) => (
+                <div key={idx} className="p-6 rounded-2xl bg-[#F4F7FA] border border-[#E2E8F0] animate-pulse h-36" />
+              ))}
+            </div>
+          ) : departments.length === 0 ? (
+            <div className="p-10 text-center rounded-2xl bg-[#F4F7FA] border border-[#E2E8F0] text-sm text-[#64748B]">
+              Department directory is temporarily unavailable. Please visit our Reception desk or check back shortly.
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                {displayedDepts.map((dept) => {
+                  const IconComponent = getDeptIcon(dept.name);
+                  return (
+                    <div
+                      key={dept.id}
+                      className="p-6 rounded-2xl bg-[#F4F7FA] border border-[#E2E8F0] hover:bg-white hover:border-[#0D9488]/40 hover:shadow-md transition flex flex-col justify-between"
+                    >
+                      <div className="flex items-start gap-3.5">
+                        <div className="w-11 h-11 rounded-xl bg-white border border-[#E2E8F0] text-[#0D9488] flex items-center justify-center shrink-0">
+                          <IconComponent className="w-5 h-5" />
+                        </div>
+                        <div className="min-w-0">
+                          <h3 className="font-bold text-[#123B5D] text-base">{dept.name}</h3>
+                          <p className="text-xs text-[#64748B] mt-1 line-clamp-2">
+                            {dept.description || 'Clinical department operating within Alem Ketema Enat General Hospital.'}
+                          </p>
+                          {dept.head_doctor_name && (
+                            <p className="text-[11px] text-[#1E293B] mt-2 font-medium">
+                              Head: <span className="font-bold">{dept.head_doctor_name}</span>
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                      <div className="mt-4 pt-3 border-t border-[#E2E8F0] flex items-center justify-between text-xs">
+                        <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#E2E8F0] font-semibold text-[#123B5D]">
+                          {dept.doctor_count ?? 0} Physician{Number(dept.doctor_count) === 1 ? '' : 's'}
+                        </span>
+                        <Link
+                          to={`/book-appointment?departmentId=${dept.id}`}
+                          className="font-bold text-[#0D9488] hover:text-[#123B5D]"
+                        >
+                          View &amp; Book →
+                        </Link>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {departments.length > 6 && (
+                <div className="mt-8 text-center">
+                  <button
+                    type="button"
+                    onClick={() => setShowAllDepts((prev) => !prev)}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white border border-[#E2E8F0] hover:border-[#0D9488] text-xs font-bold text-[#123B5D] cursor-pointer"
+                  >
+                    <span>{showAllDepts ? 'Show Fewer Departments' : `View All ${departments.length} Departments`}</span>
+                    <ChevronDown className={`w-4 h-4 text-[#0D9488] transition-transform ${showAllDepts ? 'rotate-180' : ''}`} />
+                  </button>
+                </div>
+              )}
+            </>
+          )}
         </div>
       </section>
 
-      {/* ── MEET OUR DOCTORS ────────────────────────────────────────────────────── */}
-      <section id="doctors" className="py-20 bg-white dark:bg-slate-900 scroll-mt-24">
-        <div className="max-w-7xl mx-auto px-6 lg:px-8">
-          
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-14">
+      {/* ── 6. DOCTORS & MEDICAL STAFF (FROM POSTGRESQL) ────────────────────── */}
+      <section id="doctors" className="py-20 bg-[#F4F7FA] scroll-mt-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-12">
             <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-100 dark:bg-teal-950 px-3 py-1 text-xs font-bold uppercase tracking-wider text-teal-700 dark:text-teal-300">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EAF2F8] px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[#123B5D]">
                 Medical Team
               </span>
-              <h2 className="mt-2 text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
-                Our Specialist Doctors
+              <h2 className="mt-2.5 text-2xl sm:text-4xl font-black text-[#123B5D] tracking-tight">
+                Doctors &amp; Medical Staff
               </h2>
+              <p className="mt-1.5 text-sm text-[#64748B]">
+                Registered physicians serving across Alem Ketema Enat General Hospital departments.
+              </p>
             </div>
             <Link
               to="/our-doctors"
-              className="inline-flex items-center gap-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 px-4 py-2.5 text-xs font-bold text-slate-800 dark:text-slate-200 transition"
+              className="inline-flex items-center gap-2 rounded-xl bg-white hover:bg-[#EAF2F8] border border-[#E2E8F0] px-4 py-2.5 text-xs font-bold text-[#123B5D] transition shrink-0"
             >
-              View Full Medical Directory <ArrowRight className="w-4 h-4 text-teal-600" />
+              <span>View Full Medical Directory ({doctors.length})</span>
+              <ArrowRight className="w-4 h-4 text-[#0D9488]" />
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {doctors.map((doc, idx) => (
-              <Reveal key={doc.name} delay={idx * 90}>
-                <div className="rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 overflow-hidden shadow-sm hover:shadow-lg transition">
-                  <div className="relative h-60">
-                    <img src={doc.img} alt={doc.name} className="w-full h-full object-cover" />
-                    <span className="absolute top-3 left-3 bg-emerald-600 text-white text-[10px] font-bold px-2.5 py-1 rounded-full shadow-sm">
-                      {doc.status}
-                    </span>
-                  </div>
+          {loading ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              {Array.from({ length: 4 }).map((_, idx) => (
+                <div key={idx} className="rounded-2xl bg-white border border-[#E2E8F0] h-64 animate-pulse" />
+              ))}
+            </div>
+          ) : featuredDoctors.length === 0 ? (
+            <div className="p-10 text-center rounded-2xl bg-white border border-[#E2E8F0] text-sm text-[#64748B]">
+              Physician directory is currently being updated. Contact reception at {hospital.telephone} for clinic schedules.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              {featuredDoctors.map((doc) => {
+                const initials = `${doc.first_name?.[0] || 'D'}${doc.last_name?.[0] || 'R'}`.toUpperCase();
+                return (
+                  <div
+                    key={doc.id}
+                    className="bg-white rounded-2xl border border-[#E2E8F0] p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-4">
+                        <div className="w-14 h-14 rounded-2xl bg-[#123B5D] text-white font-black text-lg flex items-center justify-center shadow-sm">
+                          {initials}
+                        </div>
+                        <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${
+                          doc.is_available
+                            ? 'bg-emerald-50 text-[#16A34A] border border-emerald-200'
+                            : 'bg-slate-100 text-[#64748B] border border-[#E2E8F0]'
+                        }`}>
+                          {doc.is_available ? 'Available' : 'On Schedule'}
+                        </span>
+                      </div>
 
-                  <div className="p-5 space-y-2">
-                    <h3 className="font-bold text-slate-900 dark:text-white text-base">{doc.name}</h3>
-                    <p className="text-xs font-semibold text-teal-600 dark:text-teal-400">{doc.specialty}</p>
-                    <p className="text-[11px] text-slate-500">{doc.exp}</p>
+                      <h3 className="font-bold text-[#123B5D] text-base">
+                        Dr. {doc.first_name} {doc.last_name}
+                      </h3>
+                      <p className="text-xs font-semibold text-[#0D9488] mt-0.5">
+                        {doc.specialization || 'General Practice'}
+                      </p>
+                      <p className="text-[11px] text-[#64748B] mt-1">
+                        {doc.department_name || 'Clinical Department'}
+                        {doc.experience_years ? ` • ${doc.experience_years} yrs exp.` : ''}
+                      </p>
+                    </div>
 
-                    <div className="pt-3">
+                    <div className="mt-5 pt-3 border-t border-[#E2E8F0]">
                       <Link
-                        to={`/contact?doctor=${encodeURIComponent(doc.name)}`}
-                        className="w-full inline-flex items-center justify-center rounded-xl bg-teal-50 dark:bg-teal-950/60 hover:bg-teal-600 text-teal-700 dark:text-teal-300 hover:text-white font-bold py-2 px-3 text-xs transition"
+                        to={`/book-appointment?doctorId=${doc.id}${doc.department_id ? `&departmentId=${doc.department_id}` : ''}`}
+                        className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#EAF2F8] hover:bg-[#0D9488] text-[#123B5D] hover:text-white font-bold py-2.5 px-3 text-xs transition"
                       >
-                        Book Consultation
+                        <Calendar className="w-3.5 h-3.5" />
+                        <span>Book Appointment</span>
                       </Link>
                     </div>
                   </div>
-                </div>
-              </Reveal>
-            ))}
-          </div>
-
+                );
+              })}
+            </div>
+          )}
         </div>
       </section>
 
-      {/* ── PATIENT TESTIMONIALS ────────────────────────────────────────────────── */}
-      <section className="py-20 bg-slate-950 text-white relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
+      {/* ── 7. PATIENT INFORMATION & HEALTH EDUCATION ───────────────────────── */}
+      <PatientInformationSection />
 
-        <div className="max-w-7xl mx-auto px-6 lg:px-8 relative z-10">
-          
-          <div className="text-center max-w-2xl mx-auto mb-14 space-y-3">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-800 px-3 py-1 text-xs font-bold uppercase tracking-wider text-teal-400">
-              Verified Reviews
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
-              What Families Say About Our Care
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {testimonials.map((t, idx) => (
-              <Reveal key={t.name} delay={idx * 100}>
-                <div className="p-6 rounded-3xl bg-slate-900/90 border border-slate-800 shadow-xl flex flex-col justify-between h-full space-y-4">
-                  
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-1 text-amber-400">
-                      {[...Array(t.stars)].map((_, i) => <Star key={i} className="w-4 h-4 fill-amber-400 text-amber-400" />)}
-                    </div>
-                    <p className="text-slate-300 text-xs sm:text-sm leading-relaxed italic">
-                      "{t.text}"
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-3 pt-3 border-t border-slate-800">
-                    <img src={t.img} alt={t.name} className="w-10 h-10 rounded-full object-cover border border-slate-700" />
-                    <div>
-                      <div className="font-bold text-white text-xs">{t.name}</div>
-                      <div className="text-[11px] text-slate-400">{t.role} • {t.date}</div>
-                    </div>
-                  </div>
-
-                </div>
-              </Reveal>
-            ))}
-          </div>
-
-        </div>
-      </section>
-
-      {/* ── FREQUENTLY ASKED QUESTIONS (FAQ) ────────────────────────────────────── */}
-      <section className="py-20 bg-white dark:bg-slate-900">
-        <div className="max-w-4xl mx-auto px-6 lg:px-8">
-          
-          <div className="text-center mb-14 space-y-3">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-100 dark:bg-blue-950 px-3 py-1 text-xs font-bold uppercase tracking-wider text-blue-700 dark:text-blue-300">
-              <HelpCircle className="w-3.5 h-3.5" /> FAQ
-            </span>
-            <h2 className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-              Frequently Asked Questions
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-500">Quick answers about our hospital services, appointments, and emergency procedures.</p>
-          </div>
-
-          <div className="space-y-4">
-            {faqs.map((faq, idx) => {
-              const isOpen = openFaq === idx;
-              return (
-                <div
-                  key={faq.q}
-                  className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 overflow-hidden transition"
-                >
-                  <button
-                    onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    className="w-full text-left p-5 flex items-center justify-between font-bold text-slate-900 dark:text-white text-sm"
-                  >
-                    <span>{faq.q}</span>
-                    <ChevronDown className={`w-4 h-4 text-teal-600 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-                  </button>
-
-                  {isOpen && (
-                    <div className="px-5 pb-5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed border-t border-slate-200/60 dark:border-slate-700/60 pt-3">
-                      {faq.a}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-        </div>
-      </section>
-
-      {/* ── FEATURED NEWS & PHOTO GALLERY SHOWCASE ────────────────────────────────── */}
-      <section id="news" className="py-20 bg-slate-100 dark:bg-slate-950 transition-colors border-t border-slate-200 dark:border-slate-800 scroll-mt-24">
-        <div className="max-w-7xl mx-auto px-6 lg:px-8 space-y-12">
-          
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+      {/* ── 8. NEWS & PHOTO GALLERY SHOWCASE ────────────────────────────────── */}
+      <section id="news" className="py-20 bg-[#F4F7FA] scroll-mt-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-widest bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 mb-3">
-                <Sparkles className="w-3.5 h-3.5" /> Media & Community Showcase
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EAF2F8] px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[#123B5D]">
+                Updates &amp; Media
               </span>
-              <h2 className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-                Hospital News & Photo Gallery
+              <h2 className="mt-2.5 text-2xl sm:text-4xl font-black text-[#123B5D] tracking-tight">
+                News, Announcements &amp; Gallery
               </h2>
-              <p className="text-xs md:text-sm text-slate-600 dark:text-slate-400 mt-1 font-medium max-w-xl">
-                Real-time press releases, clinical upgrades, and visual tours of Alem Ketema Enat General Hospital facilities in North Shewa Zone.
+              <p className="mt-1.5 text-sm text-[#64748B]">
+                Hospital announcements, public health education, and verified facility showcase.
               </p>
             </div>
-
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap gap-2.5">
               <Link
                 to="/news"
-                className="px-5 py-2.5 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-emerald-500 text-xs font-extrabold text-slate-900 dark:text-white transition flex items-center gap-1.5 shadow-sm"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-[#E2E8F0] hover:border-[#0D9488] text-xs font-bold text-[#123B5D] transition"
               >
-                <Newspaper className="w-4 h-4 text-emerald-500" /> Read Newsroom <ChevronRight className="w-4 h-4" />
+                <Newspaper className="w-4 h-4 text-[#0D9488]" />
+                <span>All News &amp; Events</span>
               </Link>
               <Link
                 to="/gallery"
-                className="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-xs font-extrabold text-white transition flex items-center gap-1.5 shadow-lg"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#123B5D] hover:bg-[#0D9488] text-xs font-bold text-white transition"
               >
-                <Camera className="w-4 h-4" /> View Full Gallery <ChevronRight className="w-4 h-4" />
+                <Camera className="w-4 h-4" />
+                <span>Open Photo Gallery</span>
               </Link>
             </div>
           </div>
 
           <div id="gallery" className="grid grid-cols-1 md:grid-cols-3 gap-6 scroll-mt-24">
-            {/* Gallery Card 1 */}
-            <Link to="/gallery" className="group relative rounded-3xl overflow-hidden shadow-xl bg-slate-950 h-72 border border-slate-700">
-              <img src="/images/hospital.jpg.webp" alt="Main Hospital Campus" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-transparent" />
-              <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-black/60 backdrop-blur-md text-emerald-300 border border-emerald-400/40">
-                Main Campus Tour
-              </div>
-              <div className="absolute bottom-4 left-4 right-4 text-white">
-                <h3 className="text-base font-extrabold leading-tight">24/7 Emergency Triage & Entrance</h3>
-                <p className="text-xs text-slate-300 mt-1 font-medium">Alem Ketema, Merhabete Woreda</p>
-              </div>
-            </Link>
-
-            {/* Gallery Card 2 */}
-            <Link to="/gallery" className="group relative rounded-3xl overflow-hidden shadow-xl bg-slate-950 h-72 border border-slate-700">
-              <img src="https://images.unsplash.com/photo-1559757175-5700dde675bc?w=900&q=80&auto=format&fit=crop" alt="Maternal Ward" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-transparent" />
-              <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-black/60 backdrop-blur-md text-pink-300 border border-pink-400/40">
-                Maternal Care
-              </div>
-              <div className="absolute bottom-4 left-4 right-4 text-white">
-                <h3 className="text-base font-extrabold leading-tight">Maternal Delivery Suite & NICU</h3>
-                <p className="text-xs text-slate-300 mt-1 font-medium">15 Neonatal Incubators & Obstetric Care</p>
-              </div>
-            </Link>
-
-            {/* Gallery Card 3 - News Teaser */}
-            <Link to="/news" className="group relative rounded-3xl overflow-hidden shadow-xl bg-gradient-to-br from-slate-900 to-emerald-950 h-72 p-6 flex flex-col justify-between border border-emerald-500/30">
-              <div className="space-y-3">
-                <span className="inline-block px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                  Latest Announcement
+            <Link to="/news/1" className="bg-white rounded-2xl border border-[#E2E8F0] overflow-hidden shadow-sm hover:shadow-md transition flex flex-col justify-between">
+              <img src="/images/hospital.jpg.webp" alt="Alem Ketema Enat General Hospital Entrance" className="w-full h-48 object-cover" />
+              <div className="p-5 space-y-2 flex-1 flex flex-col justify-between">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#0D9488]">Hospital Upgrade</span>
+                  <h3 className="font-bold text-[#123B5D] text-base mt-1">
+                    Integrated Digital Triage &amp; Electronic Health Record Workflow
+                  </h3>
+                  <p className="text-xs text-[#64748B] mt-1.5 line-clamp-2">
+                    Streamlined Reception, Triage, OPD, Laboratory, Pharmacy, and Cashier services for faster patient care.
+                  </p>
+                </div>
+                <span className="text-xs font-bold text-[#0D9488] pt-3 inline-flex items-center gap-1">
+                  Read More <ChevronRight className="w-3.5 h-3.5" />
                 </span>
-                <h3 className="text-lg font-black text-white group-hover:text-emerald-400 transition-colors leading-snug">
-                  24/7 EHR System & Dynamic Telebirr Payment Integration Live
+              </div>
+            </Link>
+
+            <Link to="/news/4" className="bg-white rounded-2xl border border-[#E2E8F0] overflow-hidden shadow-sm hover:shadow-md transition p-6 flex flex-col justify-between">
+              <div className="space-y-3">
+                <span className="inline-block px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#EAF2F8] text-[#123B5D]">
+                  Community Health
+                </span>
+                <h3 className="font-bold text-[#123B5D] text-lg leading-snug">
+                  Preventive Screening &amp; Maternal Health Awareness in Merhabete Woreda
                 </h3>
-                <p className="text-xs text-slate-300 line-clamp-3 leading-relaxed font-medium">
-                  Alem Ketema Enat Hospital cashier POS counters now support dynamic QR Telebirr and CBE Birr instant transfers.
+                <p className="text-xs text-[#64748B] leading-relaxed">
+                  Community outreach campaigns providing blood pressure, diabetes screening, immunization guidance, and maternal referrals.
                 </p>
               </div>
+              <span className="text-xs font-bold text-[#0D9488] pt-4 inline-flex items-center gap-1">
+                Read Full Article <ChevronRight className="w-3.5 h-3.5" />
+              </span>
+            </Link>
 
-              <div className="flex items-center gap-1.5 text-xs font-black text-emerald-400 group-hover:translate-x-1 transition-transform">
-                Read Press Release <ArrowRight className="w-4 h-4" />
+            <div className="bg-[#123B5D] text-white rounded-2xl p-6 flex flex-col justify-between">
+              <div className="space-y-3">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#5EEAD4]">
+                  <HelpCircle className="w-3.5 h-3.5" /> Quick Questions
+                </span>
+                <div className="space-y-2">
+                  {faqs.slice(0, 3).map((faq, idx) => (
+                    <div key={faq.q} className="rounded-xl bg-white/10 border border-white/10">
+                      <button
+                        type="button"
+                        onClick={() => setOpenFaq(openFaq === idx ? null : idx)}
+                        className="w-full text-left p-3 flex items-center justify-between gap-2 text-xs font-semibold cursor-pointer"
+                      >
+                        <span>{faq.q}</span>
+                        <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform ${openFaq === idx ? 'rotate-180' : ''}`} />
+                      </button>
+                      {openFaq === idx && (
+                        <p className="px-3 pb-3 text-[11px] text-slate-200 leading-relaxed">{faq.a}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
               </div>
-            </Link>
+              <Link to="/contact" className="mt-4 text-xs font-bold text-[#5EEAD4] hover:underline inline-flex items-center gap-1">
+                Contact Hospital Desk <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
           </div>
-
         </div>
       </section>
 
-      {/* ── EMERGENCY CONTACT BANNER ────────────────────────────────────────────── */}
-      <section id="contact" className="py-16 bg-gradient-to-r from-teal-600 via-blue-600 to-indigo-700 text-white shadow-2xl scroll-mt-24">
-        <div className="max-w-5xl mx-auto px-6 text-center space-y-6">
-          <h2 className="text-3xl sm:text-4xl font-black tracking-tight">
-            Need Immediate Medical Assistance or Appointment?
+      {/* ── 9. EMERGENCY & APPOINTMENT CTA BANNER ───────────────────────────── */}
+      <section id="contact" className="py-16 bg-[#123B5D] text-white scroll-mt-24">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 text-center space-y-5">
+          <h2 className="text-2xl sm:text-4xl font-black tracking-tight">
+            Need Medical Assistance or an Outpatient Appointment?
           </h2>
-          <p className="text-blue-100 text-sm sm:text-base max-w-2xl mx-auto">
-            Our medical staff and emergency triage team are available 24/7. Walk in or call our hotline right away.
+          <p className="text-slate-200 text-sm sm:text-base max-w-2xl mx-auto">
+            Our Emergency Triage unit operates 24/7. Call our hospital desk or submit an appointment request online.
           </p>
-          
-          <div className="flex flex-wrap gap-4 justify-center pt-2">
+          <div className="flex flex-wrap gap-3.5 justify-center pt-2">
             <a
-              href="tel:+251111234567"
-              className="inline-flex items-center gap-2 rounded-2xl bg-white text-blue-700 font-extrabold px-8 py-4 text-sm shadow-xl hover:bg-blue-50 transition"
+              href={`tel:${primaryPhone.replace(/\s+/g, '')}`}
+              className="inline-flex items-center gap-2 rounded-2xl bg-white text-[#123B5D] font-extrabold px-6 py-3.5 text-sm shadow-md hover:bg-[#EAF2F8] transition"
             >
-              <Phone className="w-4 h-4" /> Call Hotline: +251 11 123 4567
+              <Phone className="w-4 h-4 text-[#DC2626]" />
+              <span>Call: {primaryPhone}</span>
             </a>
-
             <Link
-              to="/contact"
-              className="inline-flex items-center gap-2 rounded-2xl bg-slate-900/40 hover:bg-slate-900/60 text-white font-bold px-8 py-4 text-sm border border-white/20 transition"
+              to="/book-appointment"
+              className="inline-flex items-center gap-2 rounded-2xl bg-[#0D9488] hover:bg-[#14B8A6] text-white font-bold px-6 py-3.5 text-sm shadow-md transition"
             >
-              <Calendar className="w-4 h-4" /> Schedule Visit Online
+              <Calendar className="w-4 h-4" />
+              <span>Book Doctor Appointment</span>
             </Link>
           </div>
         </div>
       </section>
-
     </PublicLayout>
   );
 };
