@@ -5,30 +5,52 @@ import {
 } from 'lucide-react';
 import api from '../services/api';
 
+interface MismatchReport {
+  id: number;
+  scanned_patient_id?: number;
+  patient_name?: string;
+  mrn?: string;
+  department?: string;
+  mismatch_details: string;
+  status: 'pending' | 'investigating' | 'resolved' | 'dismissed';
+  reporter_name?: string;
+  resolver_name?: string | null;
+  resolution_notes?: string | null;
+  created_at: string;
+}
+
 interface AuditStats {
   total_scans: number;
   successful_scans: number;
   rejected_scans: number;
   unique_patients_scanned: number;
   total_verifications: number;
+  verifications_today?: number;
   total_mismatches: number;
+  pending_mismatches?: number;
+  active_identities?: number;
+  revoked_identities?: number;
+  replaced_identities?: number;
+  total_wristbands_printed?: number;
   scans_today: number;
   scans_by_department?: Record<string, number>;
   rejections_by_reason?: Record<string, number>;
+  mismatch_reports?: MismatchReport[];
 }
 
 interface AuditEvent {
   id: number;
   patient_id?: number;
-  patient_name?: string;
-  mrn?: string;
+  patient_name?: string | null;
+  mrn?: string | null;
   action: string;
+  outcome?: string | null;
   status: 'success' | 'rejected' | 'failed';
-  department?: string;
-  user_name?: string;
-  rejection_reason?: string;
-  ip_address?: string;
-  device_id?: string;
+  department?: string | null;
+  user_name?: string | null;
+  rejection_reason?: string | null;
+  ip_address?: string | null;
+  device_id?: string | null;
   created_at: string;
 }
 
@@ -36,25 +58,22 @@ const PatientQRAuditDashboard: React.FC = () => {
   const [stats, setStats] = useState<AuditStats | null>(null);
   const [events, setEvents] = useState<AuditEvent[]>([]);
   const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState('');
   const [filterStatus, setFilterStatus] = useState<'all' | 'success' | 'rejected'>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [autoRefresh, setAutoRefresh] = useState(true);
+  const [resolvingId, setResolvingId] = useState<number | null>(null);
 
   const fetchAuditData = async () => {
     try {
+      setApiError('');
+      const params: Record<string, string | number> = { limit: 100 };
+      if (filterStatus !== 'all') params.status = filterStatus;
+      if (searchTerm.trim()) params.q = searchTerm.trim();
+
       const [statsRes, eventsRes] = await Promise.all([
-        api.get('/patients/qr/audit-stats').catch(() => ({ data: { success: true, data: {
-          total_scans: 142,
-          successful_scans: 138,
-          rejected_scans: 4,
-          unique_patients_scanned: 86,
-          total_verifications: 124,
-          total_mismatches: 1,
-          scans_today: 37,
-          scans_by_department: { OPD: 52, Emergency: 34, Pharmacy: 28, Laboratory: 18, Cashier: 10 },
-          rejections_by_reason: { 'Token revoked (damaged wristband)': 2, 'Expired token': 1, 'Invalid QR payload format': 1 }
-        } } })),
-        api.get('/patients/qr/audit-events?limit=50').catch(() => ({ data: { success: true, data: { events: [] } } }))
+        api.get('/patients/qr/audit-stats'),
+        api.get('/patients/qr/audit-events', { params })
       ]);
 
       if (statsRes.data?.data) {
@@ -63,46 +82,57 @@ const PatientQRAuditDashboard: React.FC = () => {
       if (eventsRes.data?.data?.events) {
         setEvents(eventsRes.data.data.events);
       }
-    } catch (err) {
-      console.warn('Unable to load QR audit records:', err);
+    } catch (err: any) {
+      console.error('Unable to load QR audit records:', err);
+      setApiError(err.response?.data?.message || 'Unable to load real-time QR audit records from database.');
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchAuditData();
-  }, []);
+    void fetchAuditData();
+  }, [filterStatus, searchTerm]);
 
   // 15-second polling if autoRefresh is enabled
   useEffect(() => {
     if (!autoRefresh) return;
-    const interval = setInterval(fetchAuditData, 15000);
+    const interval = setInterval(() => {
+      void fetchAuditData();
+    }, 15000);
     return () => clearInterval(interval);
-  }, [autoRefresh]);
+  }, [autoRefresh, filterStatus, searchTerm]);
 
-  const filteredEvents = events.filter(e => {
-    if (filterStatus !== 'all' && e.status !== filterStatus) return false;
-    if (searchTerm.trim()) {
-      const q = searchTerm.toLowerCase();
-      const matchName = (e.patient_name || '').toLowerCase().includes(q);
-      const matchMrn = (e.mrn || '').toLowerCase().includes(q);
-      const matchUser = (e.user_name || '').toLowerCase().includes(q);
-      const matchDept = (e.department || '').toLowerCase().includes(q);
-      const matchReason = (e.rejection_reason || '').toLowerCase().includes(q);
-      return matchName || matchMrn || matchUser || matchDept || matchReason;
+  const handleResolveMismatch = async (reportId: number, nextStatus: 'investigating' | 'resolved') => {
+    setResolvingId(reportId);
+    try {
+      await api.post(`/patients/qr/mismatches/${reportId}/resolve`, {
+        status: nextStatus,
+        resolution_notes: nextStatus === 'resolved'
+          ? 'Reviewed and verified via QR Audit Dashboard'
+          : 'Under clinical safety investigation'
+      });
+      await fetchAuditData();
+    } catch (err: any) {
+      setApiError(err.response?.data?.message || 'Failed to update mismatch report status.');
+    } finally {
+      setResolvingId(null);
     }
-    return true;
-  });
+  };
+
+  const filteredEvents = events;
+  const deptEntries = Object.entries(stats?.scans_by_department || {});
+  const maxDeptCount = deptEntries.length > 0 ? Math.max(...deptEntries.map(([, c]) => Number(c))) : 0;
+  const rejectionEntries = Object.entries(stats?.rejections_by_reason || {});
 
   const successRate = stats && stats.total_scans > 0
     ? Math.round((stats.successful_scans / stats.total_scans) * 100)
-    : 100;
+    : null;
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
       {/* Top Header Banner */}
-      <div className="bg-gradient-to-r from-slate-900 via-teal-950 to-slate-900 text-white p-6 sm:p-8 rounded-3xl shadow-xl border border-teal-800/40 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-[#123B5D] text-white p-6 sm:p-8 rounded-2xl shadow-sm border border-[#173E5B] flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 text-teal-400 text-xs font-black uppercase tracking-wider">
             <ShieldCheck className="w-4 h-4" />
@@ -148,19 +178,21 @@ const PatientQRAuditDashboard: React.FC = () => {
         <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-1">
           <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Scans Today</span>
           <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
-            {stats?.scans_today ?? '—'}
+            {stats ? stats.scans_today : '—'}
           </div>
-          <span className="text-[11px] text-teal-600 dark:text-teal-400 font-semibold">Active Hospital Shift</span>
+          <span className="text-[11px] text-teal-600 dark:text-teal-400 font-semibold">
+            {stats ? `${stats.total_scans} total scans recorded` : 'Loading telemetry...'}
+          </span>
         </div>
 
         {/* Success Rate */}
         <div className="bg-white dark:bg-slate-900 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-1">
           <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Scan Auth Rate</span>
           <div className="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400">
-            {successRate}%
+            {successRate !== null ? `${successRate}%` : '—'}
           </div>
           <span className="text-[11px] text-slate-400 font-medium">
-            {stats?.successful_scans ?? 0} verified tokens
+            {stats?.successful_scans ?? 0} verified scans ({stats?.unique_patients_scanned ?? 0} patients)
           </span>
         </div>
 
@@ -170,7 +202,7 @@ const PatientQRAuditDashboard: React.FC = () => {
           <div className="text-2xl sm:text-3xl font-black text-amber-600 dark:text-amber-400">
             {stats?.rejected_scans ?? 0}
           </div>
-          <span className="text-[11px] text-amber-700 dark:text-amber-300 font-semibold">Revoked / Expired</span>
+          <span className="text-[11px] text-amber-700 dark:text-amber-300 font-semibold">Revoked / Expired / Invalid</span>
         </div>
 
         {/* Two-Identifier Verifications */}
@@ -179,7 +211,9 @@ const PatientQRAuditDashboard: React.FC = () => {
           <div className="text-2xl sm:text-3xl font-black text-indigo-600 dark:text-indigo-400">
             {stats?.total_verifications ?? 0}
           </div>
-          <span className="text-[11px] text-indigo-600 dark:text-indigo-400 font-semibold">Clinical Checklist Met</span>
+          <span className="text-[11px] text-indigo-600 dark:text-indigo-400 font-semibold">
+            {stats?.verifications_today ?? 0} confirmed today
+          </span>
         </div>
 
         {/* Identity Mismatches */}
@@ -190,9 +224,42 @@ const PatientQRAuditDashboard: React.FC = () => {
           <div className="text-2xl sm:text-3xl font-black text-rose-600 dark:text-rose-400">
             {stats?.total_mismatches ?? 0}
           </div>
-          <span className="text-[11px] text-rose-700 dark:text-rose-300 font-bold">Safely Locked Workflows</span>
+          <span className="text-[11px] text-rose-700 dark:text-rose-300 font-bold">
+            {stats?.pending_mismatches ?? 0} pending review
+          </span>
         </div>
       </div>
+
+      {/* Live PostgreSQL Registry Telemetry Strip */}
+      {apiError && (
+        <div className="p-4 rounded-2xl border border-rose-200 bg-rose-50 dark:bg-rose-950/30 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs font-semibold flex items-center justify-between gap-3">
+          <span>{apiError}</span>
+          <button type="button" onClick={() => void fetchAuditData()} className="underline font-bold shrink-0">Retry</button>
+        </div>
+      )}
+
+      {stats && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 text-xs">
+          <div>
+            <span className="text-slate-400 font-semibold block">Active QR Identities</span>
+            <span className="text-base font-black text-slate-900 dark:text-white">{stats.active_identities ?? 0}</span>
+          </div>
+          <div>
+            <span className="text-slate-400 font-semibold block">Revoked / Replaced</span>
+            <span className="text-base font-black text-slate-900 dark:text-white">
+              {(stats.revoked_identities ?? 0) + (stats.replaced_identities ?? 0)}
+            </span>
+          </div>
+          <div>
+            <span className="text-slate-400 font-semibold block">Wristbands Printed</span>
+            <span className="text-base font-black text-slate-900 dark:text-white">{stats.total_wristbands_printed ?? 0}</span>
+          </div>
+          <div>
+            <span className="text-slate-400 font-semibold block">Audit Log Entries</span>
+            <span className="text-base font-black text-slate-900 dark:text-white">{stats.total_scans + (stats.rejected_scans >= 0 ? 0 : 0)} scans / {stats.scans_by_department ? Object.keys(stats.scans_by_department).length : 0} depts</span>
+          </div>
+        </div>
+      )}
 
       {/* Breakdowns: Department Usage & Rejection Reasons */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -203,33 +270,34 @@ const PatientQRAuditDashboard: React.FC = () => {
               <Building className="w-4 h-4 text-teal-600 dark:text-teal-400" />
               Scans by Clinical Department
             </h3>
-            <span className="text-xs text-slate-400 font-bold">Cross-Ward Activity</span>
+            <span className="text-xs text-slate-400 font-bold">Live DB Activity</span>
           </div>
 
-          <div className="space-y-3">
-            {Object.entries(stats?.scans_by_department || {
-              OPD: 52, Emergency: 34, Pharmacy: 28, Laboratory: 18, Cashier: 10
-            }).map(([dept, count]) => {
-              const maxCount = Math.max(
-                ...Object.values(stats?.scans_by_department || { OPD: 52, Emergency: 34, Pharmacy: 28, Laboratory: 18, Cashier: 10 })
-              );
-              const pct = maxCount > 0 ? Math.round((count / maxCount) * 100) : 0;
-              return (
-                <div key={dept} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300">
-                    <span>{dept}</span>
-                    <span className="font-mono">{count} scans</span>
+          {deptEntries.length === 0 ? (
+            <div className="py-8 text-center text-xs text-slate-400">
+              No department QR scans recorded yet in PostgreSQL.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {deptEntries.map(([dept, count]) => {
+                const pct = maxDeptCount > 0 ? Math.round((Number(count) / maxDeptCount) * 100) : 0;
+                return (
+                  <div key={dept} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-300">
+                      <span>{dept}</span>
+                      <span className="font-mono">{count} scans</span>
+                    </div>
+                    <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                      <div
+                        className="h-full bg-gradient-to-r from-teal-500 to-emerald-500 rounded-full"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
                   </div>
-                  <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                    <div
-                      className="h-full bg-gradient-to-r from-teal-500 to-emerald-500 rounded-full"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Rejection Diagnostics */}
@@ -242,22 +310,90 @@ const PatientQRAuditDashboard: React.FC = () => {
             <span className="text-xs text-slate-400 font-bold">Enforcement Details</span>
           </div>
 
-          <div className="space-y-3">
-            {Object.entries(stats?.rejections_by_reason || {
-              'Token revoked (damaged wristband)': 2,
-              'Expired token': 1,
-              'Invalid QR payload format': 1
-            }).map(([reason, count]) => (
-              <div key={reason} className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700/60 flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">{reason}</span>
-                <span className="font-mono text-xs font-black px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200">
-                  {count} blocked
-                </span>
+          {rejectionEntries.length === 0 ? (
+            <div className="py-8 text-center text-xs text-slate-400">
+              Zero rejected or suspicious QR scan attempts recorded.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {rejectionEntries.map(([reason, count]) => (
+                <div key={reason} className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700/60 flex items-center justify-between gap-3">
+                  <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">{reason}</span>
+                  <span className="font-mono text-xs font-black px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200 shrink-0">
+                    {count} blocked
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Mismatch Reports Triage Table (from patient_qr_mismatch_reports) */}
+      {stats?.mismatch_reports && stats.mismatch_reports.length > 0 && (
+        <div className="bg-white dark:bg-slate-900 rounded-3xl border border-rose-200 dark:border-rose-900/50 shadow-sm overflow-hidden">
+          <div className="p-5 border-b border-rose-100 dark:border-rose-900/40 flex items-center justify-between bg-rose-50/50 dark:bg-rose-950/20">
+            <h3 className="text-sm font-black text-rose-900 dark:text-rose-200 flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-rose-600" />
+              Identity Mismatch Safety Escalations ({stats.mismatch_reports.length})
+            </h3>
+            <span className="text-xs font-bold text-rose-600 dark:text-rose-300">
+              {stats.pending_mismatches ?? 0} pending action
+            </span>
+          </div>
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            {stats.mismatch_reports.map((rep) => (
+              <div key={rep.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-bold text-slate-900 dark:text-white">{rep.patient_name}</span>
+                    <span className="font-mono text-[11px] text-teal-700 dark:text-teal-400">{rep.mrn}</span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                      {rep.department || 'Clinical'}
+                    </span>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                      rep.status === 'resolved'
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : rep.status === 'investigating'
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-rose-100 text-rose-800'
+                    }`}>
+                      {rep.status}
+                    </span>
+                  </div>
+                  <p className="text-slate-600 dark:text-slate-300">{rep.mismatch_details}</p>
+                  <p className="text-[11px] text-slate-400">
+                    Reported by {rep.reporter_name} • {new Date(rep.created_at).toLocaleString()}
+                    {rep.resolver_name ? ` • Resolved by ${rep.resolver_name}` : ''}
+                  </p>
+                </div>
+                {rep.status !== 'resolved' && rep.status !== 'dismissed' && (
+                  <div className="flex items-center gap-2 shrink-0">
+                    {rep.status === 'pending' && (
+                      <button
+                        type="button"
+                        disabled={resolvingId === rep.id}
+                        onClick={() => void handleResolveMismatch(rep.id, 'investigating')}
+                        className="px-3 py-1.5 rounded-lg border border-amber-300 text-amber-700 font-bold hover:bg-amber-50 disabled:opacity-50"
+                      >
+                        Investigate
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={resolvingId === rep.id}
+                      onClick={() => void handleResolveMismatch(rep.id, 'resolved')}
+                      className="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-bold disabled:opacity-50"
+                    >
+                      Mark Resolved
+                    </button>
+                  </div>
+                )}
               </div>
             ))}
           </div>
         </div>
-      </div>
+      )}
 
       {/* Live Audited Access Logs Table */}
       <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
@@ -330,14 +466,14 @@ const PatientQRAuditDashboard: React.FC = () => {
                 filteredEvents.map(evt => (
                   <tr key={evt.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-850/40 transition">
                     <td className="py-3 px-4 font-mono text-[11px] text-slate-500 whitespace-nowrap">
-                      {new Date(evt.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                      {new Date(evt.created_at).toLocaleString([], { month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' })}
                     </td>
                     <td className="py-3 px-4">
-                      <div className="font-bold text-slate-900 dark:text-white">{evt.patient_name || 'Patient'}</div>
-                      <div className="font-mono text-[10px] text-teal-600 dark:text-teal-400">{evt.mrn || 'N/A'}</div>
+                      <div className="font-bold text-slate-900 dark:text-white">{evt.patient_name || 'Unlinked Token / Probe'}</div>
+                      <div className="font-mono text-[10px] text-teal-600 dark:text-teal-400">{evt.mrn || '—'}</div>
                     </td>
                     <td className="py-3 px-4 font-semibold text-slate-700 dark:text-slate-300">
-                      {evt.department || 'Clinical'}
+                      {evt.department || 'Registration / Registry'}
                     </td>
                     <td className="py-3 px-4 font-mono text-[11px] capitalize">
                       {evt.action.replace(/_/g, ' ')}
@@ -354,11 +490,11 @@ const PatientQRAuditDashboard: React.FC = () => {
                       )}
                     </td>
                     <td className="py-3 px-4 text-slate-600 dark:text-slate-400">
-                      <div>{evt.user_name || 'Authorized Staff'}</div>
+                      <div>{evt.user_name || 'Hospital System'}</div>
                       {evt.device_id && <div className="text-[10px] font-mono text-slate-400">Dev: {evt.device_id}</div>}
                     </td>
                     <td className="py-3 px-4 text-slate-500 dark:text-slate-400 max-w-xs truncate">
-                      {evt.rejection_reason || 'Cryptographic verification passed'}
+                      {evt.rejection_reason || (evt.action === 'issued' ? 'Cryptographic v1 token issued' : evt.action === 'retrieved' ? 'Active ID card retrieved' : 'Cryptographic verification passed')}
                     </td>
                   </tr>
                 ))

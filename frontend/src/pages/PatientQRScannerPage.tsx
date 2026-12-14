@@ -1,30 +1,69 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import {
   ShieldCheck, History, User,
   ArrowRight, Smartphone, Laptop, Clock,
-  FileText, Activity, Stethoscope, Pill, Receipt, FlaskConical
+  FileText, Activity, Stethoscope, Pill, Receipt, FlaskConical, RefreshCw
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import PatientQRScanner, { VerifiedPatient } from '../components/PatientQRScanner';
 import { useAuth } from '../contexts/AuthContext';
+import api from '../services/api';
 import { getRolePatientWorkflowUrl, getRoleWorkflowLabel } from '../utils/roleWorkflowRouting';
 
 interface ScanHistoryItem {
   patient: VerifiedPatient;
   scannedAt: Date;
+  department?: string;
+  scannedBy?: string;
 }
 
 const PatientQRScannerPage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [scanHistory, setScanHistory] = useState<ScanHistoryItem[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyScope, setHistoryScope] = useState<'all' | 'mine'>('all');
+
+  const fetchRecentScans = useCallback(async () => {
+    setHistoryLoading(true);
+    try {
+      const res = await api.get('/patients/qr/recent-scans', {
+        params: { limit: 10, mine: historyScope === 'mine' ? 'true' : 'false' }
+      });
+      const rows = res.data?.data?.scans || [];
+      setScanHistory(
+        rows.map((r: any) => ({
+          patient: r.patient,
+          scannedAt: new Date(r.scanned_at),
+          department: r.department,
+          scannedBy: r.scanned_by
+        }))
+      );
+    } catch (err) {
+      console.warn('Failed to load recent QR scans from database:', err);
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [historyScope]);
+
+  useEffect(() => {
+    void fetchRecentScans();
+  }, [fetchRecentScans]);
 
   const handlePatientVerified = (result: { patient: VerifiedPatient; verified_at?: string }) => {
     setScanHistory(prev => {
-      // Prevent duplicates in recent history
       const filtered = prev.filter(item => item.patient.id !== result.patient.id);
-      return [{ patient: result.patient, scannedAt: new Date() }, ...filtered].slice(0, 10);
+      return [
+        {
+          patient: result.patient,
+          scannedAt: result.verified_at ? new Date(result.verified_at) : new Date(),
+          department: user?.role?.toUpperCase(),
+          scannedBy: user ? `${user.firstName} ${user.lastName}` : undefined
+        },
+        ...filtered
+      ].slice(0, 10);
     });
+    void fetchRecentScans();
   };
 
   const getRoleQuickLinks = () => {
@@ -70,7 +109,7 @@ const PatientQRScannerPage: React.FC = () => {
   return (
     <div className="space-y-8 max-w-7xl mx-auto pb-12">
       {/* Top Banner */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-teal-900 via-indigo-950 to-slate-900 text-white p-6 sm:p-8 rounded-3xl shadow-xl border border-teal-800/40">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[#123B5D] text-white p-6 sm:p-8 rounded-2xl shadow-sm border border-[#173E5B]">
         <div className="space-y-2">
           <div className="flex items-center gap-2 text-teal-400 text-xs font-black uppercase tracking-wider">
             <ShieldCheck className="w-4 h-4" />
@@ -107,38 +146,71 @@ const PatientQRScannerPage: React.FC = () => {
 
       {/* Bottom Grid: Recent Scans & Security Specifications */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Recent Session Scans (7 cols) */}
+        {/* Recent Database Scans (7 cols) */}
         <div className="lg:col-span-7 bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
             <div className="flex items-center gap-2 font-black text-sm text-slate-900 dark:text-white">
               <History className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-              <span>Recent Patient Scans in this Session</span>
+              <span>Recent Audited Patient Scans (Live DB)</span>
             </div>
-            <span className="text-xs font-bold text-slate-400">
-              {scanHistory.length} identified
-            </span>
+            <div className="flex items-center gap-2">
+              <div className="flex items-center bg-slate-100 dark:bg-slate-800 rounded-lg p-0.5 text-[11px] font-bold">
+                <button
+                  type="button"
+                  onClick={() => setHistoryScope('all')}
+                  className={`px-2.5 py-1 rounded-md transition ${historyScope === 'all' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs' : 'text-slate-500'}`}
+                >
+                  All Staff
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHistoryScope('mine')}
+                  className={`px-2.5 py-1 rounded-md transition ${historyScope === 'mine' ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs' : 'text-slate-500'}`}
+                >
+                  My Scans
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => void fetchRecentScans()}
+                disabled={historyLoading}
+                className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-600 dark:text-slate-300 transition disabled:opacity-50"
+                title="Refresh scan history from PostgreSQL"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${historyLoading ? 'animate-spin' : ''}`} />
+              </button>
+              <span className="text-xs font-bold text-slate-400">
+                {scanHistory.length} identified
+              </span>
+            </div>
           </div>
 
-          {scanHistory.length === 0 ? (
+          {historyLoading && scanHistory.length === 0 ? (
+            <div className="py-8 text-center text-xs text-slate-400">
+              Loading persisted scan history from PostgreSQL…
+            </div>
+          ) : scanHistory.length === 0 ? (
             <div className="py-8 text-center text-xs text-slate-400 space-y-1">
               <Clock className="w-8 h-8 text-slate-300 dark:text-slate-700 mx-auto mb-2" />
-              <p className="font-semibold">No patients scanned yet in this session.</p>
-              <p>Position a patient QR code in front of the camera above to scan.</p>
+              <p className="font-semibold">No verified QR scans recorded yet.</p>
+              <p>Scan a patient QR card/wristband or look up by MRN above to verify and log to PostgreSQL.</p>
             </div>
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-slate-800">
-              {scanHistory.map(({ patient, scannedAt }) => (
+              {scanHistory.map(({ patient, scannedAt, department, scannedBy }) => (
                 <div key={`${patient.id}-${scannedAt.getTime()}`} className="py-3 flex items-center justify-between gap-4">
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 flex items-center justify-center font-bold text-xs shrink-0">
-                      {patient.first_name[0]}{patient.last_name[0]}
+                      {patient.first_name?.[0] || 'P'}{patient.last_name?.[0] || ''}
                     </div>
                     <div className="min-w-0">
                       <h4 className="text-sm font-bold text-slate-900 dark:text-white truncate">
                         {patient.first_name} {patient.last_name}
                       </h4>
-                      <p className="text-[11px] text-slate-500 font-mono">
-                        {patient.mrn} • {scannedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      <p className="text-[11px] text-slate-500 font-mono truncate">
+                        {patient.mrn} • {scannedAt.toLocaleString([], { month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                        {department ? ` • ${department}` : ''}
+                        {scannedBy ? ` • ${scannedBy}` : ''}
                       </p>
                     </div>
                   </div>

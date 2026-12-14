@@ -108,12 +108,17 @@ export const PatientQRScanner: React.FC<PatientQRScannerProps> = ({
   const [manualToken, setManualToken] = useState('');
   const [lastScannedPayload, setLastScannedPayload] = useState<string | null>(null);
 
-  // Hardware Torch & Barcode Gun & Two-Identifier States
+  // Hardware Torch & Barcode Gun & Two-Identifier & Live Lookup States
   const [torchOn, setTorchOn] = useState(false);
   const [hasTorch, setHasTorch] = useState(false);
   const [showVerifyDialog, setShowVerifyDialog] = useState(false);
   const [twoIdentifierConfirmed, setTwoIdentifierConfirmed] = useState(false);
   const [mismatchReported, setMismatchReported] = useState(false);
+  const [lookupQuery, setLookupQuery] = useState('');
+  const [lookupResults, setLookupResults] = useState<Array<{ id: number; first_name: string; last_name: string; phone?: string; temporary_mrn?: string; is_unidentified?: boolean }>>([]);
+  const [lookupLoading, setLookupLoading] = useState(false);
+
+  const canDirectoryLookup = Boolean(user?.role && ['super_admin', 'admin', 'hospital_manager', 'receptionist', 'doctor', 'nurse', 'lab_technician'].includes(user.role));
 
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -545,6 +550,28 @@ export const PatientQRScanner: React.FC<PatientQRScannerProps> = ({
     if (!manualToken.trim()) return;
     void verifyTokenWithBackend(manualToken);
   };
+
+  // Live PostgreSQL Patient Directory Lookup (replaces static hardcoded demo tokens)
+  useEffect(() => {
+    if (!allowManualInput || !canDirectoryLookup) return;
+    const trimmed = lookupQuery.trim();
+    if (trimmed.length < 2) {
+      setLookupResults([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      setLookupLoading(true);
+      try {
+        const res = await api.get('/patients', { params: { search: trimmed, limit: 5 } });
+        setLookupResults(res.data?.data?.patients || []);
+      } catch {
+        setLookupResults([]);
+      } finally {
+        setLookupLoading(false);
+      }
+    }, 280);
+    return () => clearTimeout(timer);
+  }, [lookupQuery, allowManualInput, canDirectoryLookup]);
 
   // Scan from uploaded image or native camera photo snapshot
   const handleScanImageFile = async (file: File) => {
@@ -1097,48 +1124,55 @@ export const PatientQRScanner: React.FC<PatientQRScannerProps> = ({
             </div>
           )}
 
-          {/* Quick 1-Click Demo Patients for Instant Testing */}
-          <div className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
-                Quick Test Verification (1-Click Test)
-              </span>
-              <span className="text-[10px] text-teal-600 dark:text-teal-400 font-bold">No Camera Needed</span>
+          {/* Live PostgreSQL Patient Directory Verification (Fallback without Camera) */}
+          {allowManualInput && canDirectoryLookup && (
+            <div className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                  <UserCheck className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                  Live Patient Directory Lookup (DB Verified)
+                </span>
+                <span className="text-[10px] text-teal-600 dark:text-teal-400 font-bold">PostgreSQL Registry</span>
+              </div>
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" />
+                <input
+                  type="text"
+                  value={lookupQuery}
+                  onChange={e => setLookupQuery(e.target.value)}
+                  placeholder="Search registered patient by name, phone, or PAT ID..."
+                  className="w-full pl-8 pr-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-teal-500"
+                />
+              </div>
+              {lookupLoading && (
+                <p className="text-[11px] text-slate-400">Searching patient registry…</p>
+              )}
+              {!lookupLoading && lookupQuery.trim().length >= 2 && lookupResults.length === 0 && (
+                <p className="text-[11px] text-slate-400">No matching patients found in PostgreSQL.</p>
+              )}
+              {lookupResults.length > 0 && (
+                <div className="flex flex-col gap-1.5 pt-1">
+                  {lookupResults.map((p) => {
+                    const mrn = p.is_unidentified && p.temporary_mrn
+                      ? p.temporary_mrn
+                      : `PAT-${String(p.id).padStart(4, '0')}`;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        disabled={loading}
+                        onClick={() => void verifyTokenWithBackend(mrn)}
+                        className="w-full px-3 py-2 bg-white dark:bg-slate-700 hover:bg-teal-50 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 transition shadow-2xs flex items-center justify-between gap-2 active:scale-[0.99] disabled:opacity-50"
+                      >
+                        <span className="truncate">{p.first_name} {p.last_name}</span>
+                        <span className="font-mono text-[11px] text-teal-700 dark:text-teal-300 shrink-0">{mrn}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-              Click any sample patient below to test end-to-end verification and role-based actions immediately:
-            </p>
-            <div className="flex flex-wrap gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => void verifyTokenWithBackend('1V4F8_NihlS0zk6DEspAqXAdrv0yXUfKTNPR4po-rnU')}
-                disabled={loading}
-                className="px-3 py-2 bg-white dark:bg-slate-700 hover:bg-teal-50 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 transition shadow-xs flex items-center gap-1.5 active:scale-95 disabled:opacity-50"
-              >
-                <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                <span>Azanaw Nega (PAT-0001)</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => void verifyTokenWithBackend('RoKtAwYAUMp-FRqVJxnL9lsFKyhovP8Ys9KqPK6d0AY')}
-                disabled={loading}
-                className="px-3 py-2 bg-white dark:bg-slate-700 hover:bg-teal-50 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 transition shadow-xs flex items-center gap-1.5 active:scale-95 disabled:opacity-50"
-              >
-                <span className="w-2 h-2 rounded-full bg-teal-500"></span>
-                <span>TestSafety Patient (PAT-0002)</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => void verifyTokenWithBackend('XJt3mGMewgZmrTwvTO2OsApNOS_hyb-sAmnbmUk3SHQ')}
-                disabled={loading}
-                className="px-3 py-2 bg-white dark:bg-slate-700 hover:bg-teal-50 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 transition shadow-xs flex items-center gap-1.5 active:scale-95 disabled:opacity-50"
-              >
-                <span className="w-2 h-2 rounded-full bg-indigo-500"></span>
-                <span>Dawit Kebede (PAT-0005)</span>
-              </button>
-            </div>
-          </div>
+          )}
 
           {/* Manual Token / Barcode Gun Input (Standard in hospital clinics) */}
           {allowManualInput && (

@@ -88,9 +88,8 @@ const PatientVerificationDialog: React.FC<PatientVerificationDialogProps> = ({
 
       onConfirm(patient);
     } catch (err: any) {
-      console.warn('Verification log warning:', err);
-      // Even if network audit log experiences slight delay, allow confirmed clinical flow to proceed
-      onConfirm(patient);
+      console.error('Verification confirmation error:', err);
+      setErrorMsg(err.response?.data?.message || 'Unable to save patient verification to hospital database. Please retry.');
     } finally {
       setSubmitting(false);
     }

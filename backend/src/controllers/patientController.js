@@ -661,25 +661,29 @@ const regeneratePatientQr = handleAsync(async (req, res) => {
 
 const scanPatientQr = handleAsync(async (req, res) => {
   const { qrContent, department, device_id } = req.body;
-  if (typeof qrContent !== 'string' || qrContent.length > 128) {
+  if (typeof qrContent !== 'string' || !qrContent.trim() || qrContent.length > 160) {
     return sendError(res, 'A valid patient QR code is required', 400);
   }
 
   const raw = qrContent.trim();
   const tokenMatch = raw.match(/^(?:AKEH:PATIENT:(?:v1:)?)?([A-Za-z0-9_-]{43,64})$/);
-  const mrnMatch = raw.match(/^\*?(?:PAT-|TEMP-)?0*(\d+)\*?$/i);
+  const tempMrnMatch = !tokenMatch ? raw.match(/^\*?(TEMP-\d{4}-\d+)\*?$/i) : null;
+  const mrnMatch = (!tokenMatch && !tempMrnMatch) ? raw.match(/^\*?(?:PAT-)?0*(\d+)\*?$/i) : null;
 
-  if (!tokenMatch && !mrnMatch) {
+  if (!tokenMatch && !tempMrnMatch && !mrnMatch) {
     await patientQrService.logQrAction(pool, {
       actorUserId: req.user.id,
       action: 'scan_rejected',
       outcome: 'rejected',
+      department: department || (req.user?.role ? req.user.role.toUpperCase() : 'GENERAL'),
+      deviceId: device_id || 'DEFAULT',
       rejectionReason: 'Invalid patient QR code',
       req
     });
     return sendError(res, 'Invalid patient QR code', 400);
   }
 
+  const effectiveDepartment = department || (req.user?.role ? req.user.role.toUpperCase() : 'GENERAL');
   const client = await pool.connect();
   let row;
   try {
@@ -689,26 +693,26 @@ const scanPatientQr = handleAsync(async (req, res) => {
       const tokenHash = patientQrService.hashToken(token);
       const identityResult = await client.query(
         `SELECT i.id AS identity_id, i.status, i.is_active, i.expires_at, i.revocation_reason, i.revoked_at,
-                p.id, p.first_name, p.last_name,
+                p.id, p.user_id, p.first_name, p.last_name,
                 p.date_of_birth, p.gender, p.blood_type, p.allergies, p.phone,
-                p.is_unidentified, p.temporary_mrn, p.profile_photo_updated_at,
-                (i.is_active = true) AS is_active_check,
-                (i.expires_at > CURRENT_TIMESTAMP) AS not_expired_check
+                p.is_unidentified, p.temporary_mrn, p.profile_photo_updated_at
          FROM patient_qr_identities i
          JOIN patients p ON p.id = i.patient_id
          WHERE (i.token_hash = $1 OR i.token = $2)
+           AND i.is_active = true
+           AND (i.expires_at IS NULL OR i.expires_at > CURRENT_TIMESTAMP)
          LIMIT 1
          FOR SHARE OF i`,
         [tokenHash, token]
       );
-      if (!identityResult.rows.length) {
+      if (!identityResult?.rows?.length) {
         await patientQrService.logQrAction(client, {
           actorUserId: req.user.id,
           action: 'scan_rejected',
           outcome: 'rejected',
           rejectionReason: 'Patient QR code is invalid, expired, or revoked',
-          department,
-          deviceId: device_id,
+          department: effectiveDepartment,
+          deviceId: device_id || 'DEFAULT',
           req
         });
         await client.query('COMMIT');
@@ -716,24 +720,34 @@ const scanPatientQr = handleAsync(async (req, res) => {
       }
       row = identityResult.rows[0];
     } else {
-      const patientId = parseInt(mrnMatch[1], 10);
-      const patientResult = await client.query(
-        `SELECT p.id, p.first_name, p.last_name,
-                p.date_of_birth, p.gender, p.blood_type, p.allergies, p.phone,
-                p.is_unidentified, p.temporary_mrn, p.profile_photo_updated_at
-         FROM patients p
-         WHERE p.id = $1
-         LIMIT 1`,
-        [patientId]
-      );
-      if (!patientResult.rows.length) {
+      const patientResult = tempMrnMatch
+        ? await client.query(
+            `SELECT p.id, p.user_id, p.first_name, p.last_name,
+                    p.date_of_birth, p.gender, p.blood_type, p.allergies, p.phone,
+                    p.is_unidentified, p.temporary_mrn, p.profile_photo_updated_at
+             FROM patients p
+             WHERE UPPER(p.temporary_mrn) = UPPER($1)
+             LIMIT 1`,
+            [tempMrnMatch[1]]
+          )
+        : await client.query(
+            `SELECT p.id, p.user_id, p.first_name, p.last_name,
+                    p.date_of_birth, p.gender, p.blood_type, p.allergies, p.phone,
+                    p.is_unidentified, p.temporary_mrn, p.profile_photo_updated_at
+             FROM patients p
+             WHERE p.id = $1
+             LIMIT 1`,
+            [parseInt(mrnMatch[1], 10)]
+          );
+
+      if (!patientResult?.rows?.length) {
         await patientQrService.logQrAction(client, {
           actorUserId: req.user.id,
           action: 'scan_rejected',
           outcome: 'rejected',
           rejectionReason: 'Patient record not found for scanned identifier',
-          department,
-          deviceId: device_id,
+          department: effectiveDepartment,
+          deviceId: device_id || 'DEFAULT',
           req
         });
         await client.query('COMMIT');
@@ -741,14 +755,24 @@ const scanPatientQr = handleAsync(async (req, res) => {
       }
       const p = patientResult.rows[0];
       const identRes = await client.query(
-        `SELECT id, status FROM patient_qr_identities WHERE patient_id = $1 AND is_active = true LIMIT 1`,
+        `SELECT id, status, is_active, revocation_reason
+         FROM patient_qr_identities
+         WHERE patient_id = $1
+         ORDER BY is_active DESC, created_at DESC
+         LIMIT 1`,
         [p.id]
       );
-      row = { ...p, identity_id: identRes.rows[0]?.id || null, status: identRes.rows[0]?.status || 'active' };
+      const latestIdent = identRes?.rows?.[0] || null;
+      row = {
+        ...p,
+        identity_id: latestIdent?.id || null,
+        status: latestIdent?.status || 'active',
+        is_active: latestIdent ? latestIdent.is_active : true,
+        revocation_reason: latestIdent?.revocation_reason || null
+      };
     }
 
     const patientId = row.id || row.patient_id;
-
     const isExpired = row.status === 'expired' || (row.expires_at && new Date(row.expires_at) < new Date());
     if (isExpired) {
       await patientQrService.logQrAction(client, {
@@ -758,15 +782,15 @@ const scanPatientQr = handleAsync(async (req, res) => {
         action: 'scan_rejected',
         outcome: 'rejected',
         rejectionReason: 'Token expired',
-        department,
-        deviceId: device_id,
+        department: effectiveDepartment,
+        deviceId: device_id || 'DEFAULT',
         req
       });
       await client.query('COMMIT');
       return sendError(res, 'Patient QR code has expired', 410);
     }
 
-    if (row.status === 'revoked' || row.status === 'replaced' || row.is_active === false) {
+    if (row.status === 'revoked' || row.status === 'replaced' || row.status === 'suspended' || row.is_active === false) {
       await patientQrService.logQrAction(client, {
         patientId,
         identityId: row.identity_id,
@@ -774,21 +798,21 @@ const scanPatientQr = handleAsync(async (req, res) => {
         action: 'scan_rejected',
         outcome: 'rejected',
         rejectionReason: `Attempted scan of ${row.status || 'inactive'} QR token`,
-        department,
-        deviceId: device_id,
+        department: effectiveDepartment,
+        deviceId: device_id || 'DEFAULT',
         req
       });
       await client.query('COMMIT');
-      return sendError(res, `Patient QR code has been revoked. Reason: ${row.revocation_reason || 'Replaced or deactivated'}`, 404);
+      return sendError(res, `Patient QR code is invalid, expired, or revoked (${row.revocation_reason || 'Deactivated'})`, 404);
     }
 
     await patientQrService.logQrAction(client, {
-      patientId: row.id,
+      patientId,
       identityId: row.identity_id,
       actorUserId: req.user.id,
       action: 'scan_succeeded',
       outcome: 'success',
-      department: department || (req.user?.role ? req.user.role.toUpperCase() : 'GENERAL'),
+      department: effectiveDepartment,
       deviceId: device_id || 'DEFAULT',
       req
     });
@@ -800,12 +824,35 @@ const scanPatientQr = handleAsync(async (req, res) => {
     client.release();
   }
 
+  const effectiveId = row.id || row.patient_id;
+  // Post-commit DB telemetry & active clinical encounter enrichment (non-fatal)
+  let activeEncounter = null;
+  try {
+    if (row.identity_id) {
+      await pool.query(
+        `UPDATE patient_qr_identities SET last_used_at = CURRENT_TIMESTAMP WHERE id = $1`,
+        [row.identity_id]
+      );
+    }
+    const encRes = await pool.query(
+      `SELECT e.id, e.encounter_number, e.status, e.priority, e.department_id, d.name AS department_name
+       FROM patient_encounters e
+       LEFT JOIN departments d ON d.id = e.department_id
+       WHERE e.patient_id = $1 AND e.status NOT IN ('completed', 'cancelled')
+       ORDER BY e.created_at DESC
+       LIMIT 1`,
+      [effectiveId]
+    );
+    activeEncounter = encRes?.rows?.[0] || null;
+  } catch {
+    // Non-fatal in lightweight test contexts
+  }
+
   const clinicalRoles = ['doctor', 'nurse', 'admin', 'super_admin'];
   const receptionistRoles = ['receptionist', 'hospital_manager'];
   const pharmacyRoles = ['pharmacist'];
   const labRoles = ['lab_technician'];
 
-  const effectiveId = row.id || row.patient_id;
   const effectiveMrn = row.is_unidentified && row.temporary_mrn
     ? row.temporary_mrn
     : patientQrService.formatMrn(effectiveId);
@@ -824,6 +871,9 @@ const scanPatientQr = handleAsync(async (req, res) => {
     patient.allergies = row.allergies;
     patient.phone = row.phone;
     patient.patient_photo_user_id = row.user_id || effectiveId;
+    if (activeEncounter) {
+      patient.encounter = activeEncounter;
+    }
   } else if (receptionistRoles.includes(req.user.role)) {
     patient.gender = row.gender;
     patient.date_of_birth = row.date_of_birth;
@@ -836,11 +886,16 @@ const scanPatientQr = handleAsync(async (req, res) => {
     patient.date_of_birth = row.date_of_birth;
   }
 
-  sendSuccess(res, {
+  const responsePayload = {
     patient,
     identity_status: 'active',
     verified_at: new Date().toISOString()
-  }, 'Patient QR verified successfully');
+  };
+  if (activeEncounter) {
+    responsePayload.encounter = activeEncounter;
+  }
+
+  sendSuccess(res, responsePayload, 'Patient QR verified successfully');
 });
 
 const confirmPatientIdentity = handleAsync(async (req, res) => {
@@ -965,16 +1020,46 @@ const getQrAuditStats = handleAsync(async (req, res) => {
 });
 
 const getQrAuditEvents = handleAsync(async (req, res) => {
-  const { startDate, endDate, department, action, limit, offset } = req.query;
+  const { startDate, endDate, department, action, status, q, limit, offset } = req.query;
   const eventsData = await patientQrService.getQrAuditEvents(pool, {
     startDate,
     endDate,
     department,
     action,
-    limit: limit ? parseInt(limit, 10) : 25,
+    status,
+    q,
+    limit: limit ? parseInt(limit, 10) : 50,
     offset: offset ? parseInt(offset, 10) : 0
   });
   sendSuccess(res, eventsData, 'QR audit event logs retrieved');
+});
+
+const getRecentQrScans = handleAsync(async (req, res) => {
+  const { mine, limit } = req.query;
+  const scans = await patientQrService.getRecentScannedPatients(pool, {
+    actorUserId: req.user?.id || null,
+    mineOnly: mine === 'true',
+    limit: limit ? parseInt(limit, 10) : 10
+  });
+  sendSuccess(res, { scans }, 'Recent scanned patients retrieved');
+});
+
+const resolveIdentityMismatch = handleAsync(async (req, res) => {
+  const reportId = Number(req.params.reportId);
+  if (!Number.isSafeInteger(reportId) || reportId < 1) {
+    return sendError(res, 'Valid mismatch report ID is required', 400);
+  }
+  const { status, resolution_notes } = req.body || {};
+  const updated = await patientQrService.resolveIdentityMismatchReport(pool, {
+    reportId,
+    resolverUserId: req.user.id,
+    status: status || 'resolved',
+    resolutionNotes: resolution_notes ? String(resolution_notes).trim() : null
+  });
+  if (!updated) {
+    return sendError(res, 'Mismatch report not found', 404);
+  }
+  sendSuccess(res, { report: updated }, 'Identity mismatch report updated');
 });
 
 const registerEmergencyUnidentified = handleAsync(async (req, res) => {
@@ -1051,5 +1136,7 @@ module.exports = {
   getPatientQrHistory,
   getQrAuditStats,
   getQrAuditEvents,
+  getRecentQrScans,
+  resolveIdentityMismatch,
   registerEmergencyUnidentified
 };

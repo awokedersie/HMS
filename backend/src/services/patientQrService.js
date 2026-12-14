@@ -296,10 +296,11 @@ const verifyQrPayload = async (poolOrClient, {
   const v1Match = raw.match(/^AKEH:PATIENT:v1:([A-Za-z0-9_-]{30,64})$/);
   // 2. Legacy token format: AKEH:PATIENT:<token> or raw 43-char token
   const legacyMatch = raw.match(/^(?:AKEH:PATIENT:)?([A-Za-z0-9_-]{43})$/);
-  // 3. Barcode MRN fallback: *PAT-0001* or PAT-0001 or numeric
-  const mrnMatch = raw.match(/^\*?(?:PAT-|TEMP-)?0*(\d+)\*?$/i);
+  // 3. Barcode MRN fallback: *PAT-0001* or PAT-0001 or TEMP-2026-00001 or numeric
+  const tempMrnMatch = raw.match(/^\*?(TEMP-\d{4}-\d+)\*?$/i);
+  const mrnMatch = !tempMrnMatch ? raw.match(/^\*?(?:PAT-)?0*(\d+)\*?$/i) : null;
 
-  if (!v1Match && !legacyMatch && !mrnMatch) {
+  if (!v1Match && !legacyMatch && !tempMrnMatch && !mrnMatch) {
     await logQrAction(poolOrClient, {
       actorUserId,
       action: 'scan_rejected',
@@ -321,7 +322,7 @@ const verifyQrPayload = async (poolOrClient, {
     const identityResult = await poolOrClient.query(
       `SELECT i.id AS identity_id, i.status, i.is_active, i.expires_at,
               i.revocation_reason, i.revoked_at,
-              p.id AS patient_id, p.first_name, p.last_name, p.date_of_birth,
+              p.id AS patient_id, p.user_id, p.first_name, p.last_name, p.date_of_birth,
               p.gender, p.blood_type, p.allergies, p.phone, p.is_unidentified, p.temporary_mrn,
               p.profile_photo_updated_at
        FROM patient_qr_identities i
@@ -428,16 +429,24 @@ const verifyQrPayload = async (poolOrClient, {
     };
   }
 
-  // Fallback: MRN scan
-  const patientId = parseInt(mrnMatch[1], 10);
-  const patientResult = await poolOrClient.query(
-    `SELECT p.id AS patient_id, p.first_name, p.last_name, p.date_of_birth,
-            p.gender, p.blood_type, p.allergies, p.phone, p.is_unidentified, p.temporary_mrn,
-            p.profile_photo_updated_at
-     FROM patients p
-     WHERE p.id = $1 LIMIT 1`,
-    [patientId]
-  );
+  // Fallback: MRN / temporary MRN scan
+  const patientResult = tempMrnMatch
+    ? await poolOrClient.query(
+        `SELECT p.id AS patient_id, p.user_id, p.first_name, p.last_name, p.date_of_birth,
+                p.gender, p.blood_type, p.allergies, p.phone, p.is_unidentified, p.temporary_mrn,
+                p.profile_photo_updated_at
+         FROM patients p
+         WHERE UPPER(p.temporary_mrn) = UPPER($1) LIMIT 1`,
+        [tempMrnMatch[1]]
+      )
+    : await poolOrClient.query(
+        `SELECT p.id AS patient_id, p.user_id, p.first_name, p.last_name, p.date_of_birth,
+                p.gender, p.blood_type, p.allergies, p.phone, p.is_unidentified, p.temporary_mrn,
+                p.profile_photo_updated_at
+         FROM patients p
+         WHERE p.id = $1 LIMIT 1`,
+        [parseInt(mrnMatch[1], 10)]
+      );
 
   if (!patientResult.rows.length) {
     await logQrAction(poolOrClient, {
@@ -446,7 +455,7 @@ const verifyQrPayload = async (poolOrClient, {
       department,
       deviceId,
       outcome: 'rejected',
-      rejectionReason: `MRN ${patientId} not found`,
+      rejectionReason: `MRN ${raw} not found`,
       req
     });
     return { success: false, status: 404, message: 'Patient record not found for scanned MRN identifier' };
@@ -454,10 +463,40 @@ const verifyQrPayload = async (poolOrClient, {
 
   const row = patientResult.rows[0];
   const identRes = await poolOrClient.query(
-    `SELECT id FROM patient_qr_identities WHERE patient_id = $1 AND status = 'active' LIMIT 1`,
+    `SELECT id, status, is_active, revoked_at, revocation_reason
+     FROM patient_qr_identities
+     WHERE patient_id = $1
+     ORDER BY is_active DESC, created_at DESC
+     LIMIT 1`,
     [row.patient_id]
   );
-  const identityId = identRes.rows[0]?.id || null;
+  const latestIdent = identRes.rows[0] || null;
+  if (latestIdent && !latestIdent.is_active && ['revoked', 'suspended'].includes(latestIdent.status)) {
+    await logQrAction(poolOrClient, {
+      patientId: row.patient_id,
+      identityId: latestIdent.id,
+      actorUserId,
+      action: 'scan_rejected',
+      department,
+      deviceId,
+      outcome: 'rejected',
+      rejectionReason: `MRN scan blocked: patient QR identity is ${latestIdent.status}`,
+      req
+    });
+    return {
+      success: false,
+      status: 403,
+      errorType: 'revoked',
+      message: `This patient wristband identity was ${latestIdent.status.toUpperCase()}. Please issue a replacement wristband.`
+    };
+  }
+  const identityId = latestIdent?.id || null;
+  if (identityId) {
+    await poolOrClient.query(
+      `UPDATE patient_qr_identities SET last_used_at = CURRENT_TIMESTAMP WHERE id = $1`,
+      [identityId]
+    );
+  }
 
   const encounterRes = await poolOrClient.query(
     `SELECT e.id, e.encounter_number, e.status, e.priority, e.department_id, d.name AS department_name
@@ -616,22 +655,57 @@ const getQrAuditStats = async (poolOrClient, { startDate = null, endDate = null,
     whereClauses.push(`department = $${params.length}`);
   }
   const whereSql = whereClauses.length ? `WHERE ${whereClauses.join(' AND ')}` : '';
+  const scanWhereSql = whereClauses.length
+    ? `${whereSql} AND action IN ('scan_succeeded', 'scan_rejected')`
+    : `WHERE action IN ('scan_succeeded', 'scan_rejected')`;
+  const rejectWhereSql = whereClauses.length
+    ? `${whereSql} AND action = 'scan_rejected'`
+    : `WHERE action = 'scan_rejected'`;
 
   const totalsRes = await poolOrClient.query(
     `SELECT
-       COUNT(*) AS total_scans,
+       COUNT(*) FILTER (WHERE action IN ('scan_succeeded', 'scan_rejected')) AS total_scans,
        COUNT(*) FILTER (WHERE action = 'scan_succeeded') AS successful_scans,
        COUNT(*) FILTER (WHERE action = 'scan_rejected') AS rejected_scans,
-       COUNT(*) FILTER (WHERE action = 'replacement_issued' OR action = 'regenerated') AS replacements_count
+       COUNT(*) FILTER (WHERE action IN ('scan_succeeded', 'scan_rejected') AND created_at >= CURRENT_DATE) AS scans_today,
+       COUNT(DISTINCT patient_id) FILTER (WHERE action = 'scan_succeeded') AS unique_patients_scanned,
+       COUNT(*) FILTER (WHERE action IN ('replacement_issued', 'regenerated')) AS replacements_count,
+       COUNT(*) AS total_events
      FROM patient_qr_audit_logs
      ${whereSql}`,
     params
+  );
+
+  const verificationsRes = await poolOrClient.query(
+    `SELECT
+       COUNT(*) AS total_verifications,
+       COUNT(*) FILTER (WHERE verified_at >= CURRENT_DATE) AS verifications_today
+     FROM patient_identity_verifications`
+  );
+
+  const wristbandRes = await poolOrClient.query(
+    `SELECT COUNT(*) AS total_wristbands_printed FROM patient_wristband_logs`
   );
 
   const mismatchRes = await poolOrClient.query(
     `SELECT COUNT(*) AS total_mismatches,
             COUNT(*) FILTER (WHERE status = 'pending') AS pending_mismatches
      FROM patient_qr_mismatch_reports`
+  );
+
+  const recentMismatchesRes = await poolOrClient.query(
+    `SELECT r.id, r.scanned_patient_id, r.department, r.mismatch_details, r.status,
+            r.resolution_notes, r.resolved_at, r.created_at,
+            p.first_name AS patient_first, p.last_name AS patient_last,
+            p.is_unidentified, p.temporary_mrn,
+            u1.first_name AS reporter_first, u1.last_name AS reporter_last,
+            u2.first_name AS resolver_first, u2.last_name AS resolver_last
+     FROM patient_qr_mismatch_reports r
+     LEFT JOIN patients p ON p.id = r.scanned_patient_id
+     LEFT JOIN users u1 ON u1.id = r.reported_by_user_id
+     LEFT JOIN users u2 ON u2.id = r.resolved_by
+     ORDER BY CASE WHEN r.status = 'pending' THEN 0 ELSE 1 END, r.created_at DESC
+     LIMIT 20`
   );
 
   const activeIdentitiesRes = await poolOrClient.query(
@@ -643,22 +717,83 @@ const getQrAuditStats = async (poolOrClient, { startDate = null, endDate = null,
   );
 
   const departmentActivityRes = await poolOrClient.query(
-    `SELECT COALESCE(department, 'General') AS department,
+    `SELECT COALESCE(NULLIF(TRIM(department), ''), 'General') AS department,
             COUNT(*) AS total,
             COUNT(*) FILTER (WHERE action = 'scan_succeeded') AS success,
             COUNT(*) FILTER (WHERE action = 'scan_rejected') AS rejected
      FROM patient_qr_audit_logs
-     ${whereSql}
-     GROUP BY COALESCE(department, 'General')
+     ${scanWhereSql}
+     GROUP BY COALESCE(NULLIF(TRIM(department), ''), 'General')
      ORDER BY total DESC
      LIMIT 10`,
     params
   );
 
+  const rejectionsByReasonRes = await poolOrClient.query(
+    `SELECT COALESCE(NULLIF(TRIM(rejection_reason), ''), 'Unspecified rejection reason') AS reason,
+            COUNT(*) AS count
+     FROM patient_qr_audit_logs
+     ${rejectWhereSql}
+     GROUP BY COALESCE(NULLIF(TRIM(rejection_reason), ''), 'Unspecified rejection reason')
+     ORDER BY count DESC
+     LIMIT 10`,
+    params
+  );
+
+  const totals = totalsRes.rows[0] || {};
+  const verifications = verificationsRes.rows[0] || {};
+  const wristbands = wristbandRes.rows[0] || {};
+  const mismatches = mismatchRes.rows[0] || {};
+  const identities = activeIdentitiesRes.rows[0] || {};
+
+  const scans_by_department = {};
+  for (const row of departmentActivityRes.rows) {
+    scans_by_department[row.department] = parseInt(row.total || '0', 10);
+  }
+
+  const rejections_by_reason = {};
+  for (const row of rejectionsByReasonRes.rows) {
+    rejections_by_reason[row.reason] = parseInt(row.count || '0', 10);
+  }
+
+  const mismatch_reports = recentMismatchesRes.rows.map((r) => ({
+    ...r,
+    patient_name: r.patient_first || r.patient_last
+      ? `${r.patient_first || ''} ${r.patient_last || ''}`.trim()
+      : 'Unknown Patient',
+    mrn: r.scanned_patient_id
+      ? (r.is_unidentified && r.temporary_mrn ? r.temporary_mrn : formatMrn(r.scanned_patient_id))
+      : 'N/A',
+    reporter_name: r.reporter_first || r.reporter_last
+      ? `${r.reporter_first || ''} ${r.reporter_last || ''}`.trim()
+      : 'Staff',
+    resolver_name: r.resolver_first || r.resolver_last
+      ? `${r.resolver_first || ''} ${r.resolver_last || ''}`.trim()
+      : null
+  }));
+
   return {
-    totals: totalsRes.rows[0],
-    mismatches: mismatchRes.rows[0],
-    identities: activeIdentitiesRes.rows[0],
+    total_scans: parseInt(totals.total_scans || '0', 10),
+    successful_scans: parseInt(totals.successful_scans || '0', 10),
+    rejected_scans: parseInt(totals.rejected_scans || '0', 10),
+    scans_today: parseInt(totals.scans_today || '0', 10),
+    unique_patients_scanned: parseInt(totals.unique_patients_scanned || '0', 10),
+    replacements_count: parseInt(totals.replacements_count || '0', 10),
+    total_events: parseInt(totals.total_events || '0', 10),
+    total_verifications: parseInt(verifications.total_verifications || '0', 10),
+    verifications_today: parseInt(verifications.verifications_today || '0', 10),
+    total_wristbands_printed: parseInt(wristbands.total_wristbands_printed || '0', 10),
+    total_mismatches: parseInt(mismatches.total_mismatches || '0', 10),
+    pending_mismatches: parseInt(mismatches.pending_mismatches || '0', 10),
+    active_identities: parseInt(identities.active_identities || '0', 10),
+    revoked_identities: parseInt(identities.revoked_identities || '0', 10),
+    replaced_identities: parseInt(identities.replaced_identities || '0', 10),
+    scans_by_department,
+    rejections_by_reason,
+    mismatch_reports,
+    totals,
+    mismatches,
+    identities,
     departmentActivity: departmentActivityRes.rows
   };
 };
@@ -671,6 +806,8 @@ const getQrAuditEvents = async (poolOrClient, {
   endDate = null,
   department = null,
   action = null,
+  status = null,
+  q = null,
   limit = 25,
   offset = 0
 } = {}) => {
@@ -693,12 +830,32 @@ const getQrAuditEvents = async (poolOrClient, {
     params.push(action);
     whereClauses.push(`l.action = $${params.length}`);
   }
+  if (status === 'success') {
+    whereClauses.push(`(l.outcome = 'success' OR l.action IN ('scan_succeeded', 'issued', 'retrieved', 'regenerated', 'replacement_issued', 'revoked', 'verified'))`);
+  } else if (status === 'rejected') {
+    whereClauses.push(`(l.outcome IN ('rejected', 'mismatch_flagged') OR l.action IN ('scan_rejected', 'mismatch_reported'))`);
+  }
+  if (q && String(q).trim()) {
+    params.push(`%${String(q).trim()}%`);
+    const pIdx = `$${params.length}`;
+    whereClauses.push(`(
+      COALESCE(p.first_name, '') || ' ' || COALESCE(p.last_name, '') ILIKE ${pIdx}
+      OR COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '') ILIKE ${pIdx}
+      OR COALESCE(l.department, '') ILIKE ${pIdx}
+      OR COALESCE(l.rejection_reason, '') ILIKE ${pIdx}
+      OR COALESCE(p.temporary_mrn, '') ILIKE ${pIdx}
+      OR ('PAT-' || LPAD(l.patient_id::text, 4, '0')) ILIKE ${pIdx}
+    )`);
+  }
 
   const whereSql = whereClauses.length ? `WHERE ${whereClauses.join(' AND ')}` : '';
 
-  params.push(limit);
+  const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 25, 1), 100);
+  const safeOffset = Math.max(parseInt(offset, 10) || 0, 0);
+
+  params.push(safeLimit);
   const limitClause = `$${params.length}`;
-  params.push(offset);
+  params.push(safeOffset);
   const offsetClause = `$${params.length}`;
 
   const rowsRes = await poolOrClient.query(
@@ -706,6 +863,7 @@ const getQrAuditEvents = async (poolOrClient, {
             l.department, l.device_id, l.outcome, l.rejection_reason,
             l.ip_address, l.created_at,
             p.first_name AS patient_first, p.last_name AS patient_last,
+            p.is_unidentified, p.temporary_mrn,
             u.first_name AS actor_first, u.last_name AS actor_last, u.role AS actor_role
      FROM patient_qr_audit_logs l
      LEFT JOIN patients p ON p.id = l.patient_id
@@ -717,14 +875,123 @@ const getQrAuditEvents = async (poolOrClient, {
   );
 
   const countRes = await poolOrClient.query(
-    `SELECT COUNT(*) AS total FROM patient_qr_audit_logs l ${whereSql}`,
+    `SELECT COUNT(*) AS total
+     FROM patient_qr_audit_logs l
+     LEFT JOIN patients p ON p.id = l.patient_id
+     LEFT JOIN users u ON u.id = l.actor_user_id
+     ${whereSql}`,
     params.slice(0, -2)
   );
 
+  const events = rowsRes.rows.map((r) => {
+    const isSuccess = r.outcome === 'success' || ['scan_succeeded', 'issued', 'retrieved', 'regenerated', 'replacement_issued', 'revoked', 'verified'].includes(r.action);
+    const patientName = (r.patient_first || r.patient_last)
+      ? `${r.patient_first || ''} ${r.patient_last || ''}`.trim()
+      : null;
+    const mrn = r.patient_id
+      ? (r.is_unidentified && r.temporary_mrn ? r.temporary_mrn : formatMrn(r.patient_id))
+      : null;
+    const userName = (r.actor_first || r.actor_last)
+      ? `${r.actor_first || ''} ${r.actor_last || ''}`.trim()
+      : null;
+
+    return {
+      ...r,
+      patient_name: patientName,
+      mrn,
+      user_name: userName,
+      status: isSuccess ? 'success' : 'rejected'
+    };
+  });
+
   return {
-    events: rowsRes.rows,
+    events,
     total: parseInt(countRes.rows[0]?.total || '0', 10)
   };
+};
+
+/**
+ * Recent Scanned Patients from Database for Clinical Scanner Page
+ */
+const getRecentScannedPatients = async (poolOrClient, {
+  actorUserId = null,
+  mineOnly = false,
+  limit = 10
+} = {}) => {
+  const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 10, 1), 25);
+  const params = [safeLimit];
+  let actorFilter = '';
+  if (mineOnly && actorUserId) {
+    params.push(actorUserId);
+    actorFilter = `AND l.actor_user_id = $${params.length}`;
+  }
+
+  const res = await poolOrClient.query(
+    `SELECT sub.scan_id, sub.patient_id, sub.scanned_at, sub.department,
+            sub.first_name, sub.last_name, sub.gender, sub.date_of_birth,
+            sub.blood_type, sub.allergies, sub.is_unidentified, sub.temporary_mrn,
+            sub.actor_first, sub.actor_last, sub.actor_role
+     FROM (
+       SELECT DISTINCT ON (l.patient_id)
+              l.id AS scan_id, l.patient_id, l.created_at AS scanned_at, l.department,
+              p.first_name, p.last_name, p.gender, p.date_of_birth,
+              p.blood_type, p.allergies, p.is_unidentified, p.temporary_mrn,
+              u.first_name AS actor_first, u.last_name AS actor_last, u.role AS actor_role
+       FROM patient_qr_audit_logs l
+       JOIN patients p ON p.id = l.patient_id
+       LEFT JOIN users u ON u.id = l.actor_user_id
+       WHERE l.action = 'scan_succeeded' ${actorFilter}
+       ORDER BY l.patient_id, l.created_at DESC
+     ) sub
+     ORDER BY sub.scanned_at DESC
+     LIMIT $1`,
+    params
+  );
+
+  return res.rows.map((r) => ({
+    scan_id: r.scan_id,
+    scanned_at: r.scanned_at,
+    department: r.department || 'Clinical',
+    scanned_by: (r.actor_first || r.actor_last)
+      ? `${r.actor_first || ''} ${r.actor_last || ''}`.trim()
+      : 'Hospital Staff',
+    patient: {
+      id: r.patient_id,
+      mrn: r.is_unidentified && r.temporary_mrn ? r.temporary_mrn : formatMrn(r.patient_id),
+      first_name: r.first_name,
+      last_name: r.last_name,
+      gender: r.gender,
+      date_of_birth: r.date_of_birth,
+      blood_type: r.blood_type,
+      allergies: r.allergies
+    }
+  }));
+};
+
+/**
+ * Resolve or update a clinical identity mismatch report
+ */
+const resolveIdentityMismatchReport = async (poolOrClient, {
+  reportId,
+  resolverUserId,
+  status = 'resolved',
+  resolutionNotes = null
+}) => {
+  const allowedStatuses = ['investigating', 'resolved', 'dismissed'];
+  const safeStatus = allowedStatuses.includes(status) ? status : 'resolved';
+
+  const res = await poolOrClient.query(
+    `UPDATE patient_qr_mismatch_reports
+     SET status = $1,
+         resolved_by = $2,
+         resolved_at = CASE WHEN $1 IN ('resolved', 'dismissed') THEN CURRENT_TIMESTAMP ELSE NULL END,
+         resolution_notes = COALESCE($3, resolution_notes)
+     WHERE id = $4
+     RETURNING *`,
+    [safeStatus, resolverUserId, resolutionNotes, reportId]
+  );
+
+  return res.rows[0] || null;
 };
 
 /**
@@ -822,6 +1089,8 @@ module.exports = {
   getPatientQrHistory,
   getQrAuditStats,
   getQrAuditEvents,
+  getRecentScannedPatients,
+  resolveIdentityMismatchReport,
   registerEmergencyUnidentifiedPatient,
   logQrAction
 };

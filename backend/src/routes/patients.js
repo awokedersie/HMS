@@ -90,6 +90,22 @@ router.get(
   patientController.getQrAuditEvents
 );
 
+// Recent Scanned Patients from PostgreSQL for Scanner Page
+router.get(
+  '/qr/recent-scans',
+  authenticate,
+  authorize(...qrRoles),
+  patientController.getRecentQrScans
+);
+
+// Resolve / Investigate Identity Mismatch Report
+router.post(
+  '/qr/mismatches/:reportId/resolve',
+  authenticate,
+  authorize('super_admin', 'admin', 'hospital_manager'),
+  patientController.resolveIdentityMismatch
+);
+
 // Emergency Unidentified Patient Registration (Phase 15)
 router.post(
   '/emergency-unidentified',
