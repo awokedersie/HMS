@@ -1,5 +1,5 @@
 import React from 'react';
-import { CreditCard, Smartphone, Building2, Shield, DollarSign } from 'lucide-react';
+import { CreditCard, Smartphone, Building2, Shield, Banknote } from 'lucide-react';
 
 interface PaymentMethodSelectorProps {
   value: string;
@@ -8,7 +8,7 @@ interface PaymentMethodSelectorProps {
 }
 
 const paymentMethods = [
-  { value: 'cash', label: 'Cash', sublabel: 'Physical', icon: DollarSign, color: 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-700' },
+  { value: 'cash', label: 'Cash', sublabel: 'Physical', icon: Banknote, color: 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-700' },
   { value: 'card', label: 'Card', sublabel: 'POS Terminal', icon: CreditCard, color: 'bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-700' },
   { value: 'telebirr', label: 'Telebirr', sublabel: 'QR / Mobile', icon: Smartphone, color: 'bg-purple-50 text-purple-700 border-purple-400 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-600', badge: 'Telebirr' },
   { value: 'bank_transfer', label: 'CBE Birr', sublabel: 'Direct Bank', icon: Building2, color: 'bg-amber-50 text-amber-800 border-amber-400 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-600', badge: 'CBE' },

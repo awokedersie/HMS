@@ -1,4 +1,6 @@
 import React, { createContext, useContext, useState, useCallback } from 'react';
+import * as ToastPrimitive from '@radix-ui/react-toast';
+import { CheckCircle2, XCircle, AlertTriangle, Info, X } from 'lucide-react';
 
 interface Toast {
   id: string;
@@ -35,12 +37,6 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const toast: Toast = { id, type, message, duration };
 
     setToasts(prev => [...prev, toast]);
-
-    if (duration > 0) {
-      setTimeout(() => {
-        setToasts(prev => prev.filter(t => t.id !== id));
-      }, duration);
-    }
   }, []);
 
   const removeToast = useCallback((id: string) => {
@@ -54,20 +50,13 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   return (
     <ToastContext.Provider value={{ toasts, showToast, removeToast, clearToasts }}>
       {children}
-      <ToastContainer toasts={toasts} onRemove={removeToast} />
+      <ToastPrimitive.Provider swipeDirection="right">
+        {toasts.map(toast => (
+          <ToastItem key={toast.id} toast={toast} onRemove={removeToast} />
+        ))}
+        <ToastPrimitive.Viewport className="fixed top-20 right-4 z-[120] flex flex-col gap-2 w-full max-w-[calc(100vw-2rem)] sm:max-w-md outline-none" />
+      </ToastPrimitive.Provider>
     </ToastContext.Provider>
-  );
-};
-
-const ToastContainer: React.FC<{ toasts: Toast[]; onRemove: (id: string) => void }> = ({ toasts, onRemove }) => {
-  if (toasts.length === 0) return null;
-
-  return (
-    <div className="fixed top-20 right-4 z-[120] flex flex-col gap-2 pointer-events-none max-w-[calc(100vw-2rem)] sm:max-w-md">
-      {toasts.map(toast => (
-        <ToastItem key={toast.id} toast={toast} onRemove={onRemove} />
-      ))}
-    </div>
   );
 };
 
@@ -75,45 +64,50 @@ const ToastItem: React.FC<{ toast: Toast; onRemove: (id: string) => void }> = ({
   const getToastStyles = (type: Toast['type']) => {
     switch (type) {
       case 'success':
-        return 'bg-[#0a1329]/95 border-emerald-500/50 text-emerald-100';
+        return 'bg-green-50 dark:bg-green-950/95 border-green-500 text-green-800 dark:text-green-100';
       case 'error':
-        return 'bg-[#0a1329]/95 border-rose-500/50 text-rose-100';
+        return 'bg-rose-50 dark:bg-rose-950/40 border-rose-500 text-rose-900 dark:text-rose-100';
       case 'warning':
-        return 'bg-[#0a1329]/95 border-amber-500/50 text-amber-100';
+        return 'bg-amber-50 dark:bg-amber-950/40 border-amber-500 text-amber-900 dark:text-amber-100';
       case 'info':
-        return 'bg-[#0a1329]/95 border-cyan-500/50 text-cyan-100';
+        return 'bg-blue-50 dark:bg-blue-950/40 border-primary text-blue-900 dark:text-blue-100';
       default:
-        return 'bg-[#0a1329]/95 border-navy-700 text-slate-100';
+        return 'bg-card border-border text-foreground';
     }
   };
 
   const getIcon = (type: Toast['type']) => {
+    const className = "w-5 h-5 shrink-0";
     switch (type) {
       case 'success':
-        return '✓';
+        return <CheckCircle2 className={`${className} text-green-600 dark:text-green-400`} />;
       case 'error':
-        return '✕';
+        return <XCircle className={className} />;
       case 'warning':
-        return '⚠';
+        return <AlertTriangle className={className} />;
       case 'info':
-        return 'ℹ';
+        return <Info className={className} />;
       default:
-        return '';
+        return null;
     }
   };
 
   return (
-    <div
-      className={`pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border shadow-lg backdrop-blur-sm animate-in slide-in-from-right-full duration-300 ${getToastStyles(toast.type)}`}
+    <ToastPrimitive.Root
+      duration={toast.duration}
+      onOpenChange={(open) => !open && onRemove(toast.id)}
+      className={`group flex items-center gap-3 px-4 py-3 rounded-xl border-2 shadow-lg backdrop-blur-sm data-[swipe=move]:translate-x-[var(--radix-toast-swipe-move-x)] data-[swipe=cancel]:translate-x-0 data-[swipe=end]:translate-x-[var(--radix-toast-swipe-end-x)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[swipe=end]:animate-out data-[state=closed]:fade-out-80 data-[state=closed]:slide-out-to-right-full data-[state=open]:slide-in-from-top-full data-[state=open]:sm:slide-in-from-right-full ${getToastStyles(toast.type)}`}
     >
-      <span className="text-lg font-bold">{getIcon(toast.type)}</span>
-      <p className="text-sm font-medium flex-1">{toast.message}</p>
-      <button
-        onClick={() => onRemove(toast.id)}
-        className="text-current/70 hover:text-current transition"
+      {getIcon(toast.type)}
+      <ToastPrimitive.Description className="text-sm font-semibold flex-1">
+        {toast.message}
+      </ToastPrimitive.Description>
+      <ToastPrimitive.Close
+        className="text-current/70 hover:text-current transition rounded-md p-1 hover:bg-black/10 dark:hover:bg-white/10"
+        aria-label="Close"
       >
-        ✕
-      </button>
-    </div>
+        <X className="w-4 h-4" />
+      </ToastPrimitive.Close>
+    </ToastPrimitive.Root>
   );
 };

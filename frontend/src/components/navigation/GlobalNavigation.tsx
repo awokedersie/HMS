@@ -15,22 +15,21 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRoleAccess } from '../../hooks/useRoleAccess';
 import { useTheme } from '../../contexts/ThemeContext';
-import { useLanguage } from '../../contexts/LanguageContext';
 import { getDashboardRouteForRole } from '../../utils/roleRoutes';
-import NetworkSyncStatus from '../common/NetworkSyncStatus';
 import PrinterSettingsModal from '../common/PrinterSettingsModal';
 import PatientQuickSearchModal from '../PatientQuickSearchModal';
 import WristbandScannerModal from '../WristbandScannerModal';
 import CriticalAlertChimeModal from '../CriticalAlertChimeModal';
 import ProfileAvatar from '../ProfileAvatar';
 import api from '../../services/api';
+import { getUserDisplayName, getUserInitials } from '../../utils/format';
 import {
   LayoutDashboard, Users, User, Stethoscope, Calendar, Clock, LogOut, Menu, X,
   Activity, Pill, FlaskConical, Bed, FileText, Shield, ShieldCheck,
   BarChart2, CreditCard, Settings, Bell,
   Palette, Sun, Moon, RefreshCw,
   UserCheck, Building2, Receipt, Package, Scan,
-  ChevronLeft, ChevronRight, ChevronDown, Search, Printer,
+  ChevronLeft, ChevronRight, ChevronDown, Search, Printer, KeyRound,
   Baby, GraduationCap, BookOpen, Radio, Landmark
 } from 'lucide-react';
 
@@ -60,7 +59,6 @@ export interface GlobalNavigationProps {
 
 export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) => {
   const { user, logout } = useAuth();
-  const { language } = useLanguage();
   const { isDark, setIsDark, hue, saturation, setHue, setSaturation, resetTheme } = useTheme();
   const { can } = useRoleAccess();
   const location = useLocation();
@@ -75,7 +73,9 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
   });
   const [notifOpen, setNotifOpen] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [currentDate, setCurrentDate] = useState<Date>(() => new Date());
   const [dutyModalOpen, setDutyModalOpen] = useState(false);
   const [quickSearchOpen, setQuickSearchOpen] = useState(false);
   const [patientScannerOpen, setPatientScannerOpen] = useState(false);
@@ -133,6 +133,7 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
     fetchDutyStatus();
     fetchWorkloadMetrics();
     const interval = setInterval(() => {
+      setCurrentDate(new Date());
       fetchNotifications();
       fetchDutyStatus();
       fetchWorkloadMetrics();
@@ -143,9 +144,11 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
   // Click outside listener for popovers
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
+      const target = e.target as Element | null;
+      if (!target || typeof target.closest !== 'function') return;
       if (!target.closest('[data-notif-panel]')) setNotifOpen(false);
       if (!target.closest('[data-theme-panel]')) setThemeOpen(false);
+      if (!target.closest('[data-profile-panel]')) setProfileOpen(false);
       if (!target.closest('[data-settings-panel]')) setSettingsOpen(false);
     };
     document.addEventListener('click', handleClickOutside);
@@ -224,23 +227,21 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
 
   const formatRoleName = (role?: string) => {
     if (!role) return '';
-    if (role === 'hospital_manager') return language === 'am' ? 'ሜዲካል ዳይሬክተር' : 'Medical Director';
-    if (role === 'super_admin') return language === 'am' ? 'ዋና አስተዳዳሪ' : 'Super Admin';
-    if (role === 'admin') return language === 'am' ? 'አስተዳዳሪ' : 'Admin';
-    if (role === 'doctor') return language === 'am' ? 'ሀኪም' : 'Doctor';
-    if (role === 'nurse') return language === 'am' ? 'ነርስ' : 'Nurse';
-    if (role === 'pharmacist') return language === 'am' ? 'ፋርማሲስት' : 'Pharmacist';
-    if (role === 'lab_technician') return language === 'am' ? 'ላብራቶሪ ቴክኒሻን' : 'Lab Technician';
-    if (role === 'cashier') return language === 'am' ? 'ገንዘብ ተቀባይ' : 'Cashier';
-    if (role === 'receptionist') return language === 'am' ? 'እንግዳ ተቀባይ' : 'Receptionist';
-    if (role === 'patient') return language === 'am' ? 'ታካሚ' : 'Patient';
+    if (role === 'hospital_manager') return 'Medical Director';
+    if (role === 'super_admin') return 'Super Admin';
+    if (role === 'doctor') return 'Doctor';
+    if (role === 'nurse') return 'Nurse';
+    if (role === 'pharmacist') return 'Pharmacist';
+    if (role === 'lab_technician') return 'Lab Technician';
+    if (role === 'cashier') return 'Cashier';
+    if (role === 'receptionist') return 'Receptionist';
+    if (role === 'patient') return 'Patient';
     return role.replace(/_/g, ' ');
   };
 
   const getRoleColor = (role: string) => {
     switch (role) {
       case 'super_admin': return 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300';
-      case 'admin': return 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300';
       case 'hospital_manager': return 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300';
       case 'doctor': return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300';
       case 'nurse': return 'bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300';
@@ -293,8 +294,8 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
   };
 
   const allUserMgmtItems: NavItem[] = [
-    { id: 'user_management', name: 'Staff User Directory', href: '/admin/users', icon: Users, group: 'Records & Schedule', permission: 'users:view', translationKey: 'nav.users' },
-    { id: 'role_descriptions', name: 'Staff Roles & Access', href: '/admin/roles', icon: ShieldCheck, group: 'Records & Schedule', permission: 'roles:view', translationKey: 'nav.roles' }
+    { id: 'user_management', name: 'Staff Management', href: '/admin/users', icon: Users, group: 'Records & Schedule', permission: 'admin:users', translationKey: 'nav.users' },
+    { id: 'role_descriptions', name: 'Staff Roles & Access', href: '/admin/roles', icon: ShieldCheck, group: 'Records & Schedule', permission: 'admin:users', translationKey: 'nav.roles' }
   ];
 
   const getNavigationByRole = (role: string): NavItem[] => {
@@ -380,20 +381,6 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
           { id: 'finance_reports', name: 'Financial Reports', href: '/finance-reports', icon: BarChart2, group: 'Duty & Account', permission: 'finance_reports:view', translationKey: 'nav.finance_reports' }
         ];
 
-      case 'admin':
-        return [
-          { id: 'dashboard', name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, group: 'Daily Workbench', translationKey: 'nav.dashboard' },
-          QR_SCANNER_NAV_ITEM,
-          QUEUE_NAV_ITEM,
-          ...allUserMgmtItems,
-          { id: 'shifts', name: 'Staff Shifts & Rosters', href: '/shifts', icon: Clock, group: 'Records & Schedule', translationKey: 'nav.shifts' },
-          { id: 'departments_admin', name: 'Hospital Departments', href: '/departments-admin', icon: Building2, group: 'Records & Schedule', permission: 'admin:departments', translationKey: 'nav.departments' },
-          { id: 'services_admin', name: 'Clinical Services', href: '/services-admin', icon: Package, group: 'Records & Schedule', permission: 'admin:departments', translationKey: 'nav.services' },
-          INSTITUTIONAL_AFFAIRS_ITEM,
-          { id: 'reports', name: 'Operational Analytics', href: '/reports', icon: BarChart2, group: 'Duty & Account', permission: 'reports:view', translationKey: 'nav.reports' },
-          { id: 'finance_reports', name: 'Financial Reports', href: '/finance-reports', icon: BarChart2, group: 'Duty & Account', permission: 'finance_reports:view', translationKey: 'nav.finance_reports' }
-        ];
-
       case 'super_admin':
         return [
           { id: 'dashboard', name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, group: 'Daily Workbench', translationKey: 'nav.dashboard' },
@@ -442,7 +429,7 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
   };
 
   const canScanPatientQr = !!user && [
-    'super_admin', 'admin', 'hospital_manager', 'receptionist',
+    'super_admin', 'hospital_manager', 'receptionist',
     'doctor', 'nurse', 'lab_technician', 'pharmacist', 'cashier'
   ].includes(user.role);
 
@@ -453,143 +440,193 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
 
   const isCollapsed = sidebarCollapsed && !sidebarHovered;
 
+  const isPathActive = (pathname: string, href: string) =>
+    pathname === href || (href !== '/' && pathname.startsWith(`${href}/`));
+
   const renderNavLinks = (isDrawer = false) => {
+    let lastGroup = '';
+
     return (
       <nav className="p-3 space-y-1">
-        {navItems.map(item => {
+        {navItems.map((item, idx) => {
           const Icon = item.icon;
           const hasChildren = !!(item.children && item.children.length > 0);
+          const showGroupHeader =
+            (!isCollapsed || isDrawer) &&
+            item.group !== lastGroup &&
+            (idx > 0 || item.group !== 'Daily Workbench');
+          lastGroup = item.group;
+
+          const groupDivider = showGroupHeader ? (
+            <div className="pt-3 pb-1.5 px-3">
+              <div className="h-px mb-2.5" style={{ backgroundColor: 'var(--sidebar-border)' }} />
+              <span
+                className="text-[10px] font-bold uppercase tracking-wider"
+                style={{ color: 'var(--sidebar-fg-muted)' }}
+              >
+                {item.group}
+              </span>
+            </div>
+          ) : null;
 
           if (hasChildren && item.children) {
             const visibleChildren = item.children.filter(child => !child.permission || can(child.permission));
             if (visibleChildren.length === 0) return null;
 
             const hasActiveChild = visibleChildren.some(
-              child => location.pathname === child.href || (child.href !== '/' && location.pathname.startsWith(child.href))
+              child => isPathActive(location.pathname, child.href)
             );
             const isExpanded = !!expandedMenus[item.id];
 
             return (
-              <div key={item.id} className="relative group">
-                <button
-                  type="button"
-                  onClick={() => setExpandedMenus(prev => ({ ...prev, [item.id]: !prev[item.id] }))}
-                  aria-expanded={isExpanded}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${
-                    hasActiveChild
-                      ? 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 shadow-xs'
-                      : 'text-slate-300 hover:text-white hover:bg-navy-800/70 border border-transparent'
-                  }`}
-                  title={isCollapsed && !isDrawer ? item.name : undefined}
-                >
-                  <Icon className={`w-4 h-4 shrink-0 transition-transform ${hasActiveChild ? 'text-cyan-400 scale-110' : 'group-hover:text-cyan-400 group-hover:scale-105'}`} />
-                  {(!isCollapsed || isDrawer) && (
-                    <>
-                      <span className="truncate flex-1 text-left">{item.name}</span>
-                      <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-navy-900/90 text-slate-400 border border-navy-700/70">
-                        {visibleChildren.length}
-                      </span>
-                      <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${isExpanded ? 'rotate-180 text-cyan-400' : 'text-slate-400'}`} />
-                    </>
-                  )}
-                </button>
-
-                {/* Nested Submenus (Expanded Desktop Sidebar or Mobile Drawer) */}
-                {isExpanded && (!isCollapsed || isDrawer) && (
-                  <div className="mt-1 ml-3.5 pl-2.5 border-l border-navy-800 space-y-1">
-                    {visibleChildren.map(child => {
-                      const ChildIcon = child.icon;
-                      const isChildActive = location.pathname === child.href || (child.href !== '/' && location.pathname.startsWith(child.href));
-                      return (
-                        <Link
-                          key={child.id}
-                          to={child.href}
-                          onClick={() => isDrawer && setSidebarOpen(false)}
-                          className={`flex items-center gap-2.5 px-2.5 py-2 rounded-xl font-semibold text-[11px] transition-all cursor-pointer ${
-                            isChildActive
-                              ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 shadow-2xs'
-                              : 'text-slate-400 hover:text-white hover:bg-navy-800/70 border border-transparent'
-                          }`}
+              <React.Fragment key={item.id}>
+                {groupDivider}
+                <div className="relative group">
+                  <button
+                    type="button"
+                    onClick={() => setExpandedMenus(prev => ({ ...prev, [item.id]: !prev[item.id] }))}
+                    aria-expanded={isExpanded}
+                    style={{
+                      backgroundColor: hasActiveChild ? 'rgba(255, 255, 255, 0.22)' : undefined,
+                      color: hasActiveChild ? 'var(--sidebar-active-fg)' : 'var(--sidebar-fg-muted)',
+                    }}
+                    className={`relative w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-semibold text-xs transition-all cursor-pointer hover:bg-[var(--sidebar-hover-bg)] hover:text-[var(--sidebar-fg)] ${
+                      hasActiveChild ? 'font-bold shadow-sm ring-1 ring-teal-300/35' : ''
+                    }`}
+                    title={isCollapsed && !isDrawer ? item.name : undefined}
+                  >
+                    {hasActiveChild && (
+                      <span className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r-full bg-teal-300 dark:bg-teal-400 shadow-[0_0_8px_rgba(45,212,191,0.5)]" />
+                    )}
+                    <Icon className={`w-4 h-4 shrink-0 transition-transform group-hover:scale-105 ${hasActiveChild ? 'text-teal-200 dark:text-teal-300' : ''}`} />
+                    {(!isCollapsed || isDrawer) && (
+                      <>
+                        <span className="truncate flex-1 text-left">{item.name}</span>
+                        <span
+                          className="px-1.5 py-0.5 rounded-md text-[10px] font-bold"
+                          style={{ backgroundColor: 'var(--sidebar-hover-bg)', color: 'var(--sidebar-fg)' }}
                         >
-                          <ChildIcon className={`w-3.5 h-3.5 shrink-0 ${isChildActive ? 'text-cyan-400' : 'text-slate-400'}`} />
-                          <span className="truncate">{child.name}</span>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                )}
+                          {visibleChildren.length}
+                        </span>
+                        <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`} />
+                      </>
+                    )}
+                  </button>
 
-                {/* Hover Flyout Submenu when Desktop Sidebar is Collapsed */}
-                {isCollapsed && !isDrawer && (
-                  <div className="hidden group-hover:flex flex-col absolute left-full top-0 ml-2 w-60 p-2 bg-navy-900 text-white rounded-2xl shadow-2xl border border-navy-700 z-50 space-y-1">
-                    <div className="px-2.5 py-1.5 text-[11px] font-extrabold text-cyan-300 border-b border-navy-800 mb-0.5">
-                      {item.name}
+                  {/* Nested Submenus (Expanded Desktop Sidebar or Mobile Drawer) */}
+                  {isExpanded && (!isCollapsed || isDrawer) && (
+                    <div
+                      className="mt-1 ml-3.5 pl-2.5 space-y-1 border-l"
+                      style={{ borderColor: 'var(--sidebar-border)' }}
+                    >
+                      {visibleChildren.map(child => {
+                        const ChildIcon = child.icon;
+                        const isChildActive = isPathActive(location.pathname, child.href);
+                        return (
+                          <Link
+                            key={child.id}
+                            to={child.href}
+                            onClick={() => isDrawer && setSidebarOpen(false)}
+                            style={{
+                              backgroundColor: isChildActive ? 'rgba(255, 255, 255, 0.22)' : undefined,
+                              color: isChildActive ? 'var(--sidebar-active-fg)' : 'var(--sidebar-fg-muted)',
+                            }}
+                            className={`relative flex items-center gap-2.5 px-2.5 py-2 rounded-xl font-medium text-[11px] transition-all cursor-pointer hover:bg-[var(--sidebar-hover-bg)] hover:text-[var(--sidebar-fg)] ${
+                              isChildActive ? 'font-bold shadow-xs ring-1 ring-teal-300/30' : ''
+                            }`}
+                          >
+                            {isChildActive && (
+                              <span className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r-full bg-teal-300 dark:bg-teal-400" />
+                            )}
+                            <ChildIcon className={`w-3.5 h-3.5 shrink-0 ${isChildActive ? 'text-teal-200 dark:text-teal-300' : ''}`} />
+                            <span className="truncate">{child.name}</span>
+                          </Link>
+                        );
+                      })}
                     </div>
-                    {visibleChildren.map(child => {
-                      const ChildIcon = child.icon;
-                      const isChildActive = location.pathname === child.href || (child.href !== '/' && location.pathname.startsWith(child.href));
-                      return (
-                        <Link
-                          key={child.id}
-                          to={child.href}
-                          className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                            isChildActive
-                              ? 'bg-cyan-500/20 text-cyan-300'
-                              : 'text-slate-300 hover:text-white hover:bg-navy-800'
-                          }`}
-                        >
-                          <ChildIcon className="w-3.5 h-3.5 shrink-0 text-cyan-400" />
-                          <span className="truncate">{child.name}</span>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
+                  )}
+
+                  {/* Hover Flyout Submenu when Desktop Sidebar is Collapsed */}
+                  {isCollapsed && !isDrawer && (
+                    <div className="hidden group-hover:flex flex-col absolute left-full top-0 ml-2 w-60 p-2 bg-popover text-popover-foreground rounded-2xl shadow-xl border border-border z-50 space-y-1">
+                      <div className="px-2.5 py-1.5 text-[11px] font-extrabold text-primary border-b border-border mb-0.5">
+                        {item.name}
+                      </div>
+                      {visibleChildren.map(child => {
+                        const ChildIcon = child.icon;
+                        const isChildActive = isPathActive(location.pathname, child.href);
+                        return (
+                          <Link
+                            key={child.id}
+                            to={child.href}
+                            className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                              isChildActive
+                                ? 'bg-primary/10 text-primary'
+                                : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
+                            }`}
+                          >
+                            <ChildIcon className="w-3.5 h-3.5 shrink-0 text-primary" />
+                            <span className="truncate">{child.name}</span>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </React.Fragment>
             );
           }
 
-          const isActive = location.pathname === item.href || (item.href !== '/' && location.pathname.startsWith(item.href));
+          const isActive = isPathActive(location.pathname, item.href);
           const badgeCount = getWorkloadBadge(item.id, item.href);
 
           return (
-            <Link
-              key={item.id}
-              to={item.href}
-              onClick={() => isDrawer && setSidebarOpen(false)}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl font-bold text-xs transition-all relative group cursor-pointer ${
-                isActive
-                  ? 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 shadow-xs'
-                  : 'text-slate-400 hover:text-white hover:bg-navy-800/70 border border-transparent'
-              }`}
-              title={isCollapsed && !isDrawer ? item.name : undefined}
-            >
-              <Icon className={`w-4 h-4 shrink-0 transition-transform ${isActive ? 'text-cyan-400 scale-110' : 'group-hover:text-cyan-400 group-hover:scale-105'}`} />
-              {(!isCollapsed || isDrawer) && (
-                <span className="truncate">{item.name}</span>
-              )}
-              {badgeCount !== null && (
-                <span className={`ml-auto px-1.5 py-0.5 rounded-full text-[10px] font-black shrink-0 ${
-                  isActive
-                    ? 'bg-cyan-500 text-white'
-                    : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
-                }`}>
-                  {badgeCount}
-                </span>
-              )}
+            <React.Fragment key={item.id}>
+              {groupDivider}
+              <Link
+                to={item.href}
+                onClick={() => isDrawer && setSidebarOpen(false)}
+                style={{
+                  backgroundColor: isActive ? 'rgba(255, 255, 255, 0.22)' : undefined,
+                  color: isActive ? 'var(--sidebar-active-fg)' : 'var(--sidebar-fg-muted)',
+                }}
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-xs transition-all relative group cursor-pointer hover:bg-[var(--sidebar-hover-bg)] hover:text-[var(--sidebar-fg)] ${
+                  isActive ? 'font-bold shadow-sm ring-1 ring-teal-300/35' : ''
+                }`}
+                title={isCollapsed && !isDrawer ? item.name : undefined}
+              >
+                {isActive && (
+                  <span className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r-full bg-teal-300 dark:bg-teal-400 shadow-[0_0_8px_rgba(45,212,191,0.5)]" />
+                )}
+                <Icon className={`w-4 h-4 shrink-0 transition-transform ${isActive ? 'scale-105 text-teal-200 dark:text-teal-300' : 'group-hover:scale-105'}`} />
+                {(!isCollapsed || isDrawer) && (
+                  <span className="truncate">{item.name}</span>
+                )}
+                {badgeCount !== null && (
+                  <span
+                    className="ml-auto px-1.5 py-0.5 rounded-full text-[10px] font-black shrink-0"
+                    style={{
+                      backgroundColor: isActive ? 'var(--sidebar-logo-bg)' : 'var(--sidebar-active-bg)',
+                      color: isActive ? 'var(--sidebar-logo-fg)' : 'var(--sidebar-fg)',
+                    }}
+                  >
+                    {badgeCount}
+                  </span>
+                )}
 
-              {/* Collapsed Tooltip */}
-              {isCollapsed && !isDrawer && (
-                <div className="hidden group-hover:flex absolute left-full ml-3 px-3 py-1.5 bg-navy-900 text-white text-xs font-bold rounded-xl shadow-2xl border border-navy-700 whitespace-nowrap z-50 pointer-events-none items-center gap-2">
-                  <span>{item.name}</span>
-                  {badgeCount !== null && (
-                    <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-cyan-500 text-white font-mono">
-                      {badgeCount}
-                    </span>
-                  )}
-                </div>
-              )}
-            </Link>
+                {/* Collapsed Tooltip */}
+                {isCollapsed && !isDrawer && (
+                  <div className="hidden group-hover:flex absolute left-full ml-3 px-3 py-1.5 bg-popover text-popover-foreground text-xs font-bold rounded-xl shadow-xl border border-border whitespace-nowrap z-50 pointer-events-none items-center gap-2">
+                    <span>{item.name}</span>
+                    {badgeCount !== null && (
+                      <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-primary text-primary-foreground font-mono">
+                        {badgeCount}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </Link>
+            </React.Fragment>
           );
         })}
       </nav>
@@ -598,31 +635,55 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
 
   return (
     <>
-      {/* ── DESKTOP COLLAPSIBLE SIDEBAR (>= lg) ────────────────────── */}
+      {/* ── DESKTOP COLLAPSIBLE SIDEBAR (>= lg, sits cleanly below top bar) ── */}
       <aside
         onMouseEnter={() => sidebarCollapsed && setSidebarHovered(true)}
         onMouseLeave={() => sidebarCollapsed && setSidebarHovered(false)}
-        className={`hidden lg:flex flex-col fixed inset-y-0 left-0 z-40 bg-navy-950/95 backdrop-blur-md border-r border-navy-800/80 transition-all duration-300 select-none ${
-          isCollapsed ? 'w-18' : 'w-64'
+        className={`hidden lg:flex flex-col fixed top-16 bottom-0 left-0 z-40 brand-sidebar border-r transition-all duration-300 select-none shadow-sm ${
+          isCollapsed ? 'w-[72px]' : 'w-64'
         }`}
       >
-        {/* Brand Header */}
-        <div className="h-16 px-4 flex items-center justify-between border-b border-navy-800/80 shrink-0">
-          <Link to="/" className="flex items-center gap-3 min-w-0 group">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-600 via-blue-600 to-indigo-600 flex items-center justify-center text-white font-black text-sm shadow-md group-hover:scale-105 transition-transform shrink-0">
-              AKEH
+        {/* Role Header Strip & Floating Collapse Toggle */}
+        <div
+          className="px-4 py-3 flex items-center justify-between border-b shrink-0 relative"
+          style={{ borderColor: 'var(--sidebar-border)' }}
+        >
+          {!isCollapsed ? (
+            <div className="min-w-0 leading-tight">
+              <span
+                className="block text-[10px] font-bold uppercase tracking-wider truncate"
+                style={{ color: 'var(--sidebar-fg-muted)' }}
+              >
+                Workspace
+              </span>
+              <span
+                className="block text-xs font-extrabold capitalize truncate mt-0.5"
+                style={{ color: 'var(--sidebar-fg)' }}
+              >
+                {formatRoleName(user?.role)}
+              </span>
             </div>
-            {!isCollapsed && (
-              <div className="min-w-0 leading-tight">
-                <span className="block font-black text-xs text-white truncate">
-                  {language === 'am' ? 'ዓለም ከተማ ሆስፒታል' : 'Alem Ketema Hospital'}
-                </span>
-                <span className="block text-[10px] font-bold text-cyan-400 capitalize truncate">
-                  {formatRoleName(user?.role)}
-                </span>
-              </div>
-            )}
-          </Link>
+          ) : (
+            <div className="w-full flex justify-center">
+              <span
+                className="text-[10px] font-black uppercase tracking-wider"
+                style={{ color: 'var(--sidebar-fg-muted)' }}
+              >
+                Menu
+              </span>
+            </div>
+          )}
+
+          {/* Floating Circular Collapse Toggle */}
+          <button
+            type="button"
+            onClick={() => setSidebarCollapsed(prev => !prev)}
+            className="hidden lg:flex items-center justify-center absolute -right-3.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-card text-foreground border border-border shadow-md hover:scale-105 transition cursor-pointer z-50"
+            title={sidebarCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
+            aria-label={sidebarCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
+          >
+            {sidebarCollapsed ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
+          </button>
         </div>
 
         {/* Scrollable Navigation List */}
@@ -630,107 +691,105 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
           {renderNavLinks(false)}
         </div>
 
-        {/* Sidebar Footer with Collapse Toggle */}
-        <div className="p-3 border-t border-navy-800/80 shrink-0">
+        {/* Sidebar Footer with Logout */}
+        <div
+          className="p-3 border-t shrink-0"
+          style={{ borderColor: 'var(--sidebar-border)' }}
+        >
           <button
             type="button"
-            onClick={() => setSidebarCollapsed(prev => !prev)}
-            className="w-full flex items-center justify-center gap-2 p-2 rounded-xl text-slate-400 hover:text-slate-100 hover:bg-navy-800/60 transition cursor-pointer text-xs font-semibold"
-            title={sidebarCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
+            onClick={() => { logout(); navigate('/login'); }}
+            className={`w-full flex items-center ${isCollapsed ? 'justify-center' : 'justify-center gap-2.5'} px-3 py-2.5 rounded-xl bg-transparent hover:bg-[var(--sidebar-hover-bg)] text-red-300 hover:text-red-200 [html[data-brand='minimal']:not(.dark)_&]:text-red-600 [html[data-brand='minimal']:not(.dark)_&]:hover:text-red-700 transition cursor-pointer text-xs font-bold`}
+            title="Logout"
           >
-            {sidebarCollapsed ? (
-              <ChevronRight className="w-4 h-4" />
-            ) : (
-              <>
-                <ChevronLeft className="w-4 h-4" />
-                <span className="truncate">{language === 'am' ? 'ማሳነሻ' : 'Collapse'}</span>
-              </>
-            )}
+            <LogOut className="w-4 h-4 shrink-0" />
+            {!isCollapsed && <span className="truncate">Logout</span>}
           </button>
         </div>
       </aside>
 
-      {/* ── TOP NAVIGATION BAR (All screen sizes) ───────────────────── */}
-      <header className={`sticky top-0 z-[80] h-14 sm:h-16 px-2.5 sm:px-6 bg-navy-950/98 backdrop-blur-md border-b border-navy-800/80 shadow-md transition-all duration-300 ${
-        isCollapsed ? 'lg:pl-22' : 'lg:pl-70'
-      }`}>
-        <div className="h-full flex items-center justify-between gap-2 sm:gap-3">
-          {/* Left: Mobile Hamburger & Hospital Logo */}
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => setSidebarOpen(true)}
-              className="lg:hidden flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-navy-900 border border-navy-700/80 text-cyan-400 active:scale-95 transition cursor-pointer"
-              aria-label="Open Navigation Menu"
-            >
-              <Menu className="w-5 h-5 text-cyan-400" />
-            </button>
-
-            {/* Mobile Logo Brand */}
-            <Link to="/" className="lg:hidden flex items-center gap-1.5 sm:gap-2 select-none shrink-0">
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-cyan-600 via-blue-600 to-indigo-600 flex items-center justify-center text-white font-black text-xs shadow-xs shrink-0">
-                AKEH
+      {/* ── TOP NAVIGATION BAR (All screen sizes, full width) ──────── */}
+      <header
+        className="sticky top-0 z-[80] h-14 sm:h-16 px-3 sm:px-5 bg-card/95 backdrop-blur-md border-b border-border shadow-2xs transition-all duration-300"
+      >
+        <div className="h-full flex items-center justify-between gap-2 sm:gap-4">
+          {/* Left: Logo at the very start, followed by Enhanced Hospital Name */}
+          <div className="flex items-center min-w-0 flex-1">
+            {/* Mobile Enhanced Hospital Logo & Wordmark (< sm) */}
+            <Link to={getDashboardRouteForRole(user?.role)} className="sm:hidden flex items-center gap-2.5 min-w-0 select-none group">
+              <div className="w-9 h-9 rounded-xl bg-white border border-primary/25 shadow-xs overflow-hidden flex items-center justify-center shrink-0">
+                <img
+                  src="/images/hospital-emblem.jpg"
+                  alt="Alem Ketema Enat Hospital Logo"
+                  className="w-full h-full object-cover scale-125"
+                />
               </div>
-              <span className="hidden min-[380px]:inline-block font-extrabold text-xs text-white truncate max-w-[75px] min-[420px]:max-w-[120px] sm:max-w-none">
-                Alem Ketema
-              </span>
+              <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 leading-tight min-w-0">
+                <span className="font-hospital text-[14px] font-extrabold tracking-tight">
+                  <span className="text-foreground">Alem Ketema </span>
+                  <span className="bg-gradient-to-r from-primary to-blue-500 bg-clip-text text-transparent">Enat Hospital</span>
+                </span>
+                <span className="text-[11px] font-semibold text-primary/80 dark:text-blue-300/90 truncate">
+                  - Health Management System
+                </span>
+              </div>
             </Link>
 
-            {/* Desktop Patient Search & QR Scanner Pill (>= sm) */}
-            <div className="hidden sm:flex items-center rounded-xl border border-navy-700/80 bg-navy-900/60 p-0.5 shadow-2xs hover:border-cyan-500/50 transition">
-              <button
-                type="button"
-                onClick={() => setQuickSearchOpen(true)}
-                className="flex items-center gap-2 px-2.5 py-1 text-slate-300 hover:text-cyan-400 text-xs transition rounded-lg cursor-pointer"
-                title="Search patient by Name, Phone, or MRN (Ctrl + K)"
-              >
-                <Search className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                <span className="truncate max-w-[130px] sm:max-w-xs font-semibold">
-                  {language === 'am' ? 'ታካሚ ፈልግ...' : 'Find patient...'}
+            {/* Desktop Enhanced Hospital Logo & Inline Name Branding (>= sm) */}
+            <Link
+              to={getDashboardRouteForRole(user?.role)}
+              className="hidden sm:flex items-center gap-3 py-1 group min-w-0"
+            >
+              <div className="w-10 h-10 rounded-xl bg-white border border-primary/25 shadow-sm group-hover:shadow-md group-hover:border-primary/50 group-hover:scale-105 transition-all overflow-hidden flex items-center justify-center shrink-0">
+                <img
+                  src="/images/hospital-emblem.jpg"
+                  alt="Alem Ketema Enat Hospital Logo"
+                  className="w-full h-full object-cover scale-125"
+                />
+              </div>
+              <div className="flex items-baseline gap-2 min-w-0 leading-none">
+                <span className="font-hospital text-lg md:text-xl xl:text-[21px] font-extrabold tracking-tight whitespace-nowrap">
+                  <span className="text-foreground">Alem Ketema </span>
+                  <span className="bg-gradient-to-r from-primary via-blue-600 to-blue-500 dark:from-blue-400 dark:to-blue-300 bg-clip-text text-transparent">
+                    Enat Hospital
+                  </span>
                 </span>
-                <kbd className="hidden md:inline-block font-mono text-[10px] bg-navy-800 px-1.5 py-0.5 rounded border border-navy-700 text-slate-400">
-                  Ctrl+K
-                </kbd>
-              </button>
-
-              {canScanPatientQr && (
-                <>
-                  <div className="h-4 w-px bg-navy-700 mx-0.5" />
-                  <button
-                    type="button"
-                    onClick={() => setPatientScannerOpen(true)}
-                    className="flex items-center gap-1 px-2 py-1 text-xs font-bold text-teal-400 hover:bg-teal-950/40 rounded-lg transition cursor-pointer"
-                    title="Scan Patient QR Wristband"
-                  >
-                    <Scan className="h-3.5 w-3.5 text-teal-400" />
-                    <span className="hidden md:inline">Scan QR</span>
-                  </button>
-                </>
-              )}
-            </div>
+                <span className="text-primary/50 dark:text-blue-400/60 font-bold text-base md:text-lg shrink-0">-</span>
+                <span className="font-hospital text-xs md:text-sm xl:text-[15px] font-semibold tracking-wide text-primary/85 dark:text-blue-300/90 truncate">
+                  Health Management System
+                </span>
+              </div>
+            </Link>
           </div>
 
-          {/* Right Action Icons */}
-          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-            {/* Mobile Search Button (< sm) */}
-            <button
-              type="button"
-              onClick={() => setQuickSearchOpen(true)}
-              className="sm:hidden flex items-center justify-center w-8 h-8 rounded-xl border border-navy-700/80 bg-navy-900/60 text-cyan-400 hover:bg-navy-800 transition cursor-pointer shrink-0"
-              title="Search patient"
+          {/* Right Action Controls */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+
+            {/* Current Date Indicator on Nav Bar (>= md, slightly larger & shifted left) */}
+            <div
+              className="hidden md:flex items-center gap-2 h-10 px-4 mr-2 md:mr-4 lg:mr-6 rounded-xl bg-secondary/80 border border-border text-sm md:text-[15px] font-bold text-foreground shrink-0 select-none"
+              title={currentDate.toDateString()}
             >
-              <Search className="w-4 h-4" />
-            </button>
+              <Calendar className="w-4 h-4 text-primary shrink-0" />
+              <span className="whitespace-nowrap">
+                {new Intl.DateTimeFormat('en-US', {
+                  weekday: 'short',
+                  month: 'short',
+                  day: 'numeric',
+                  year: 'numeric',
+                }).format(currentDate)}
+              </span>
+            </div>
 
             {/* Authoritative Duty Status Pill (>= md) */}
             {['doctor', 'nurse', 'lab_technician', 'pharmacist', 'cashier'].includes(user?.role || '') && (
               <button
                 type="button"
                 onClick={() => setDutyModalOpen(true)}
-                className={`hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border transition cursor-pointer shrink-0 ${
+                className={`hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition cursor-pointer shrink-0 ${
                   dutyStatus?.isOnDuty
-                    ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                    : 'bg-navy-800 text-slate-400 border-navy-700'
+                    ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                    : 'bg-secondary text-muted-foreground border-border'
                 }`}
                 title="Click to view duty details and clock in / out"
               >
@@ -738,122 +797,101 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
                 <span>
                   {dutyStatus?.isOnDuty
                     ? (dutyStatus?.shiftLabel || 'On Duty')
-                    : (language === 'am' ? 'ተረኛ አይደለም' : 'Off Duty')}
+                    : 'Off Duty'}
                 </span>
               </button>
             )}
 
-            {/* Staff Role Badge (>= lg) */}
-            <div className="hidden lg:flex items-center gap-2 pl-2 pr-3 h-9 rounded-xl bg-navy-900 border border-navy-700/80 shadow-2xs">
-              <ProfileAvatar
-                userId={user?.id || 0}
-                hasPhoto={!!user?.profilePhotoUpdatedAt}
-                photoVersion={user?.profilePhotoUpdatedAt}
-                initials={(user?.firstName?.[0] || 'U').toUpperCase()}
-                className="w-6 h-6 rounded-lg bg-gradient-to-tr from-cyan-600 to-blue-600 text-white flex items-center justify-center font-bold text-[11px] shrink-0"
-              />
-              <div className="text-left leading-tight min-w-0">
-                <span className="block text-xs font-bold text-white truncate max-w-[120px]">
-                  {user?.firstName} {user?.lastName}
-                </span>
-                <span className="block text-[9px] font-extrabold uppercase tracking-wider text-cyan-400">
-                  {formatRoleName(user?.role)}
-                </span>
-              </div>
-            </div>
-
-            {/* Network & Offline Synchronization Status */}
-            <NetworkSyncStatus />
-
-            {/* Theme Customizer (Visible across mobile, tablet, and desktop) */}
+            {/* Brand & Theme Selection Icon (Circle 1) */}
             <div className="relative shrink-0" data-theme-panel>
               <button
                 type="button"
                 onClick={() => setThemeOpen(!themeOpen)}
-                className={`h-8 w-8 sm:h-9 sm:w-9 rounded-xl flex items-center justify-center transition cursor-pointer shrink-0 border ${
+                className={`h-9 w-9 rounded-full flex items-center justify-center transition cursor-pointer shrink-0 border ${
                   themeOpen
-                    ? 'bg-cyan-500/15 border-cyan-500/50 text-cyan-300 shadow-xs ring-2 ring-cyan-500/20'
-                    : 'bg-navy-900 hover:bg-navy-800 border-navy-700/80 hover:border-cyan-500/40 text-cyan-400'
+                    ? 'bg-primary/10 border-primary/50 text-primary shadow-xs ring-2 ring-primary/20'
+                    : 'bg-secondary/70 hover:bg-secondary border-border/80 hover:border-primary/40 text-primary'
                 }`}
-                title="Customize Theme Accent & Appearance"
-                aria-label="Customize Theme Accent & Appearance"
+                title="Select Light/Dark Mode & Color Theme"
+                aria-label="Select Light/Dark Mode & Color Theme"
               >
-                <Palette className="w-4 h-4 text-cyan-400" />
+                <Palette className="w-4 h-4" />
               </button>
 
               {themeOpen && (
-                <div
-                  className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-1.5rem)] bg-[#0a1329] rounded-2xl shadow-2xl border border-cyan-500/30 p-4 z-[90] text-white"
-                  style={{ backgroundColor: '#0a1329' }}
-                >
-                  <div className="flex items-center justify-between pb-2 border-b border-navy-800 mb-3">
-                    <span className="text-xs font-bold text-white flex items-center gap-1.5">
-                      <Palette className="w-4 h-4 text-cyan-400" /> Theme Accent & Mode
+                <div className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-1.5rem)] bg-popover text-popover-foreground rounded-2xl shadow-2xl border border-border p-4 z-[90]">
+                  <div className="flex items-center justify-between pb-2.5 border-b border-border mb-3">
+                    <span className="text-xs font-extrabold text-foreground flex items-center gap-1.5">
+                      <Palette className="w-4 h-4 text-primary" /> Theme & Appearance
                     </span>
                     <button
                       type="button"
                       onClick={resetTheme}
-                      className="text-[11px] font-semibold text-slate-400 hover:text-cyan-400 flex items-center gap-1 cursor-pointer transition-colors"
+                      className="text-[11px] font-semibold text-muted-foreground hover:text-primary flex items-center gap-1 cursor-pointer transition-colors"
                     >
-                      <RefreshCw className="w-3 h-3 text-cyan-400" /> Reset
+                      <RefreshCw className="w-3 h-3 text-primary" /> Reset
                     </button>
                   </div>
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between p-2 rounded-xl bg-navy-950/60 border border-navy-800">
-                      <div className="flex items-center gap-2">
-                        {isDark ? <Moon className="w-4 h-4 text-cyan-400" /> : <Sun className="w-4 h-4 text-amber-400" />}
-                        <span className="text-xs text-slate-200 font-bold">
-                          {isDark ? 'Dark Mode (Active)' : 'Light Mode (Active)'}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setIsDark(!isDark)}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition cursor-pointer flex items-center gap-1.5 ${
-                          isDark
-                            ? 'bg-cyan-500/15 border-cyan-500/40 text-cyan-300'
-                            : 'bg-amber-500/15 border-amber-500/40 text-amber-400'
-                        }`}
-                      >
-                        {isDark ? (
-                          <>
-                            <Sun className="w-3.5 h-3.5 text-amber-400" />
-                            <span>Light</span>
-                          </>
-                        ) : (
-                          <>
-                            <Moon className="w-3.5 h-3.5 text-cyan-400" />
-                            <span>Dark</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
+
+                  {/* Light / Dark Mode Switch */}
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
+                    Display Mode
+                  </span>
+                  <div className="grid grid-cols-2 gap-2 mb-3">
+                    <button
+                      type="button"
+                      onClick={() => setIsDark(false)}
+                      className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                        !isDark
+                          ? 'bg-primary text-primary-foreground border-primary shadow-2xs'
+                          : 'bg-secondary/60 text-foreground border-border hover:border-primary/40'
+                      }`}
+                    >
+                      <Sun className="w-3.5 h-3.5" />
+                      <span>Light</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsDark(true)}
+                      className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                        isDark
+                          ? 'bg-primary text-primary-foreground border-primary shadow-2xs'
+                          : 'bg-secondary/60 text-foreground border-border hover:border-primary/40'
+                      }`}
+                    >
+                      <Moon className="w-3.5 h-3.5" />
+                      <span>Dark</span>
+                    </button>
+                  </div>
+
+                  {/* Color Hue & Saturation Controls */}
+                  <div className="pt-3 border-t border-border space-y-2.5">
                     <div>
                       <div className="flex justify-between items-center mb-1">
-                        <span className="text-xs text-slate-300 font-medium">Color Hue</span>
-                        <span className="text-xs font-mono font-bold text-cyan-300">{Math.round(hue)}°</span>
+                        <span className="text-[11px] text-muted-foreground font-medium">Color</span>
+                        <span className="text-[11px] font-mono font-bold text-primary">{Math.round(hue)}°</span>
                       </div>
                       <input
                         type="range"
                         min="0"
                         max="360"
                         value={hue}
-                        onChange={(e) => setHue(parseInt(e.target.value))}
-                        className="w-full h-2 bg-navy-800 rounded-lg appearance-none cursor-pointer accent-cyan-400"
+                        onChange={(e) => setHue(parseInt(e.target.value, 10))}
+                        className="w-full h-1.5 bg-secondary rounded-lg appearance-none cursor-pointer accent-primary"
                       />
                     </div>
                     <div>
                       <div className="flex justify-between items-center mb-1">
-                        <span className="text-xs text-slate-300 font-medium">Saturation</span>
-                        <span className="text-xs font-mono font-bold text-cyan-300">{Math.round(saturation)}%</span>
+                        <span className="text-[11px] text-muted-foreground font-medium">Saturation</span>
+                        <span className="text-[11px] font-mono font-bold text-primary">{Math.round(saturation)}%</span>
                       </div>
                       <input
                         type="range"
                         min="0"
                         max="100"
                         value={saturation}
-                        onChange={(e) => setSaturation(parseInt(e.target.value))}
-                        className="w-full h-2 bg-navy-800 rounded-lg appearance-none cursor-pointer accent-cyan-400"
+                        onChange={(e) => setSaturation(parseInt(e.target.value, 10))}
+                        className="w-full h-1.5 bg-secondary rounded-lg appearance-none cursor-pointer accent-primary"
                       />
                     </div>
                   </div>
@@ -861,47 +899,44 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
               )}
             </div>
 
-            {/* Notification Bell */}
+            {/* Notification Bell (Circle 2) */}
             <div className="relative shrink-0" data-notif-panel>
               <button
                 type="button"
                 onClick={() => setNotifOpen(!notifOpen)}
-                className={`relative h-8 w-8 sm:h-9 sm:w-9 rounded-xl flex items-center justify-center transition cursor-pointer shrink-0 border ${
+                className={`relative h-9 w-9 rounded-full flex items-center justify-center transition cursor-pointer shrink-0 border ${
                   notifOpen
-                    ? 'bg-cyan-500/15 border-cyan-500/50 text-cyan-300 shadow-xs'
-                    : 'bg-navy-900 hover:bg-navy-800 border-navy-700/80 hover:border-cyan-500/40 text-slate-200'
+                    ? 'bg-primary/10 border-primary/50 text-primary shadow-xs ring-2 ring-primary/20'
+                    : 'bg-secondary/70 hover:bg-secondary border-border/80 hover:border-primary/40 text-primary'
                 }`}
                 aria-label="Notifications"
                 title="Notifications"
               >
-                <Bell className="w-4 h-4 text-cyan-400" />
+                <Bell className="w-4 h-4 text-primary" />
                 {unreadCount > 0 && (
-                  <span className="absolute -top-1 -right-1 w-4 h-4 bg-rose-500 text-white text-[10px] rounded-full flex items-center justify-center font-bold leading-none animate-pulse">
+                  <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-rose-500 text-white text-[10px] rounded-full flex items-center justify-center font-bold leading-none animate-pulse">
                     {unreadCount > 9 ? '9+' : unreadCount}
                   </span>
                 )}
               </button>
 
               {notifOpen && (
-                <div
-                  className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-1.5rem)] bg-[#0a1329] rounded-2xl shadow-2xl border border-cyan-500/30 z-[90] overflow-hidden text-white"
-                  style={{ backgroundColor: '#0a1329' }}
-                >
-                  <div className="flex items-center justify-between px-4 py-3 border-b border-navy-800">
-                    <span className="text-xs font-bold text-white">Notifications</span>
+                <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-1.5rem)] bg-popover text-popover-foreground rounded-2xl shadow-2xl border border-border z-[90] overflow-hidden">
+                  <div className="flex items-center justify-between px-4 py-3 border-b border-border">
+                    <span className="text-xs font-bold text-foreground">Notifications</span>
                     {unreadCount > 0 && (
-                      <button onClick={markAllRead} className="text-[11px] text-cyan-400 hover:underline cursor-pointer">Mark all read</button>
+                      <button onClick={markAllRead} className="text-[11px] text-primary hover:underline cursor-pointer">Mark all read</button>
                     )}
                   </div>
-                  <div className="max-h-72 overflow-y-auto divide-y divide-navy-800/80">
+                  <div className="max-h-72 overflow-y-auto divide-y divide-border">
                     {notifications.length === 0 ? (
-                      <p className="text-xs text-slate-400 text-center py-6">No notifications</p>
+                      <p className="text-xs text-muted-foreground text-center py-6">No notifications</p>
                     ) : (
                       notifications.map(n => (
-                        <div key={n.id} className={`p-3 text-xs ${!n.is_read ? 'bg-cyan-950/30' : ''}`}>
-                          <p className="font-bold text-white">{n.title}</p>
-                          <p className="text-slate-300 mt-0.5 line-clamp-2">{n.message}</p>
-                          <span className="text-[10px] text-slate-400 mt-1 block">{new Date(n.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                        <div key={n.id} className={`p-3 text-xs ${!n.is_read ? 'bg-primary/5' : ''}`}>
+                          <p className="font-bold text-foreground">{n.title}</p>
+                          <p className="text-muted-foreground mt-0.5 line-clamp-2">{n.message}</p>
+                          <span className="text-[10px] text-muted-foreground mt-1 block">{new Date(n.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                         </div>
                       ))
                     )}
@@ -910,76 +945,166 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
               )}
             </div>
 
-            {/* Account Settings Cog */}
+            {/* Workstation Settings Cog (Circle 3) */}
             <div className="relative shrink-0" data-settings-panel>
               <button
                 type="button"
                 onClick={() => setSettingsOpen(prev => !prev)}
-                className={`h-8 w-8 sm:h-9 sm:w-9 rounded-xl border transition flex items-center justify-center cursor-pointer shrink-0 ${
+                className={`h-9 w-9 rounded-full border transition flex items-center justify-center cursor-pointer shrink-0 ${
                   settingsOpen
-                    ? 'bg-cyan-500/15 border-cyan-500/50 text-cyan-300 shadow-xs ring-2 ring-cyan-500/20'
-                    : 'bg-navy-900 hover:bg-navy-800 border-navy-700/80 hover:border-cyan-500/40 text-cyan-400'
+                    ? 'bg-primary/10 border-primary/50 text-primary shadow-xs ring-2 ring-primary/20'
+                    : 'bg-secondary/70 hover:bg-secondary border-border/80 hover:border-primary/40 text-primary'
                 }`}
-                title="Account Settings"
-                aria-label="Account Settings"
+                title="Workstation Settings"
+                aria-label="Workstation Settings"
               >
-                <Settings className={`w-4 h-4 text-cyan-400 transition-transform duration-200 ${settingsOpen ? 'rotate-90' : ''}`} />
+                <Settings className={`w-4 h-4 transition-transform duration-200 ${settingsOpen ? 'rotate-90' : ''}`} />
               </button>
 
               {/* Settings Dropdown Popover */}
               {settingsOpen && (
-                <div
-                  className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-1.5rem)] bg-[#0a1329] border border-cyan-500/30 rounded-2xl shadow-2xl p-2 z-[90] text-white"
-                  style={{ backgroundColor: '#0a1329' }}
-                >
-                  <div className="px-3 py-2.5 border-b border-navy-800 mb-1">
-                    <p className="text-xs font-bold text-white truncate">{user?.firstName} {user?.lastName}</p>
-                    <p className="text-[10px] text-cyan-400/80 truncate">{user?.email}</p>
-                    <span className={`mt-1.5 text-[9px] px-2 py-0.5 rounded-full font-bold uppercase inline-block ${getRoleColor(user?.role || 'patient')}`}>
-                      {formatRoleName(user?.role)}
-                    </span>
+                <div className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-1.5rem)] bg-popover text-popover-foreground border border-border rounded-2xl shadow-2xl p-2 z-[110]">
+                  <div className="px-3 py-2 border-b border-border mb-1">
+                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-primary">
+                      Workstation Settings
+                    </p>
                   </div>
 
                   <button
                     type="button"
                     onClick={() => { setSettingsOpen(false); navigate(getDashboardRouteForRole(user?.role)); }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-100 hover:text-white hover:bg-navy-800/80 text-left cursor-pointer transition-colors"
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-foreground hover:bg-primary/10 hover:text-primary text-left cursor-pointer transition-colors"
                   >
-                    <User className="w-4 h-4 text-cyan-400 shrink-0" />
-                    <span>Dashboard & Profile</span>
+                    <LayoutDashboard className="w-4 h-4 text-primary shrink-0" />
+                    <span>My Dashboard</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => { setSettingsOpen(false); setDutyModalOpen(true); }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-100 hover:text-white hover:bg-navy-800/80 text-left cursor-pointer transition-colors"
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-foreground hover:bg-primary/10 hover:text-primary text-left cursor-pointer transition-colors"
                   >
-                    <Clock className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span>{language === 'am' ? 'የተረኝነት ሁኔታ' : 'Duty Clock In / Out'}</span>
+                    <Clock className="w-4 h-4 text-emerald-500 shrink-0" />
+                    <span>Duty Clock In / Out</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => { setSettingsOpen(false); setPrinterModalOpen(true); }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-100 hover:text-white hover:bg-navy-800/80 text-left cursor-pointer transition-colors"
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-foreground hover:bg-primary/10 hover:text-primary text-left cursor-pointer transition-colors"
                   >
-                    <Printer className="w-4 h-4 text-cyan-400 shrink-0" />
-                    <span>{language === 'am' ? 'የፕሪንተር ማስተካከያ' : 'Thermal Printer Setup'}</span>
-                  </button>
-
-                  <div className="h-px bg-navy-800/80 my-1" />
-
-                  <button
-                    type="button"
-                    onClick={() => { setSettingsOpen(false); logout(); navigate('/login'); }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-400 hover:text-rose-300 hover:bg-rose-950/40 text-left cursor-pointer transition-colors"
-                  >
-                    <LogOut className="w-4 h-4 text-rose-400 shrink-0" />
-                    <span>{language === 'am' ? 'ውጣ' : 'Sign Out'}</span>
+                    <Printer className="w-4 h-4 text-primary shrink-0" />
+                    <span>Thermal Printer Setup</span>
                   </button>
                 </div>
               )}
             </div>
+
+            <div className="hidden sm:block h-6 w-px bg-border mx-1 shrink-0" />
+
+            {/* Account Management — Circular User Avatar + Name & Role + Dropdown */}
+            <div className="relative shrink-0" data-profile-panel>
+              <button
+                type="button"
+                onClick={() => {
+                  setThemeOpen(false);
+                  setNotifOpen(false);
+                  setSettingsOpen(false);
+                  setProfileOpen(prev => !prev);
+                }}
+                className={`group flex items-center gap-2.5 py-1 pl-1 pr-2.5 rounded-full border transition-all cursor-pointer shrink-0 active:scale-[0.98] ${
+                  profileOpen
+                    ? 'bg-primary/10 border-primary/45 shadow-xs ring-2 ring-primary/15'
+                    : 'bg-secondary/50 hover:bg-primary/10 border-border/80 hover:border-primary/40 shadow-2xs'
+                }`}
+                title="Account Management"
+                aria-label="Account Management"
+                aria-expanded={profileOpen}
+              >
+                <ProfileAvatar
+                  userId={user?.id || 0}
+                  hasPhoto={!!user?.profilePhotoUpdatedAt}
+                  photoVersion={user?.profilePhotoUpdatedAt}
+                  initials={getUserInitials(user)}
+                  className="w-9 h-9 rounded-full bg-primary text-primary-foreground flex items-center justify-center font-extrabold text-xs tracking-tight shrink-0 ring-2 ring-primary/15 group-hover:ring-primary/40 shadow-xs transition-all"
+                />
+                <div className="hidden lg:block text-left leading-tight min-w-0">
+                  <span className="block text-xs sm:text-[13px] font-bold text-foreground group-hover:text-primary truncate max-w-[140px] transition-colors">
+                    {getUserDisplayName(user)}
+                  </span>
+                  <span className="block text-[11px] font-medium text-muted-foreground truncate max-w-[140px]">
+                    {formatRoleName(user?.role)}
+                  </span>
+                </div>
+                <ChevronDown className={`hidden sm:block w-3.5 h-3.5 text-muted-foreground group-hover:text-primary transition-all duration-200 ${profileOpen ? 'rotate-180 text-primary' : ''}`} />
+              </button>
+
+              {profileOpen && (
+                <div className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-1.5rem)] bg-popover text-popover-foreground border border-border rounded-2xl shadow-2xl p-2 z-[110]">
+                  <div className="px-3 py-2.5 rounded-xl bg-secondary/50 border border-border/60 mb-2">
+                    <div className="flex items-center gap-2 mb-1">
+                      <User className="w-3.5 h-3.5 text-primary shrink-0" />
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-primary">
+                        Account Management
+                      </span>
+                    </div>
+                    <p className="text-xs font-bold text-foreground truncate">
+                      {getUserDisplayName(user)}
+                    </p>
+                    <p className="text-[10px] text-muted-foreground truncate">{user?.email}</p>
+                    <span className={`mt-1.5 text-[9px] px-2 py-0.5 rounded-full font-bold uppercase inline-block ${getRoleColor(user?.role || 'patient')}`}>
+                      {formatRoleName(user?.role)}
+                    </span>
+                  </div>
+
+                  <div className="space-y-1">
+                    <Link
+                      to="/my-profile"
+                      onClick={() => setProfileOpen(false)}
+                      className="group w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs text-foreground border border-transparent hover:border-primary/20 hover:bg-primary/10 hover:text-primary active:scale-[0.98] cursor-pointer transition-all"
+                    >
+                      <span className="w-8 h-8 rounded-lg bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground flex items-center justify-center shrink-0 transition-colors">
+                        <User className="w-4 h-4" />
+                      </span>
+                      <div className="min-w-0 flex-1 text-left">
+                        <span className="block font-bold leading-tight">My Profile</span>
+                        <span className="block text-[10px] text-muted-foreground group-hover:text-primary/80">
+                          View account details
+                        </span>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-muted-foreground/70 group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0" />
+                    </Link>
+
+                    <Link
+                      to="/change-password"
+                      onClick={() => setProfileOpen(false)}
+                      className="group w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs text-foreground border border-transparent hover:border-primary/20 hover:bg-primary/10 hover:text-primary active:scale-[0.98] cursor-pointer transition-all"
+                    >
+                      <span className="w-8 h-8 rounded-lg bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground flex items-center justify-center shrink-0 transition-colors">
+                        <KeyRound className="w-4 h-4" />
+                      </span>
+                      <div className="min-w-0 flex-1 text-left">
+                        <span className="block font-bold leading-tight">Change Password</span>
+                        <span className="block text-[10px] text-muted-foreground group-hover:text-primary/80">
+                          Update security password
+                        </span>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-muted-foreground/70 group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0" />
+                    </Link>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Mobile Drawer Trigger (< lg, on right so Logo sits first on left) */}
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              className="lg:hidden flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-secondary border border-border text-primary active:scale-95 transition cursor-pointer shrink-0"
+              aria-label="Open Navigation Menu"
+            >
+              <Menu className="w-4 h-4 sm:w-5 sm:h-5" />
+            </button>
           </div>
         </div>
       </header>
@@ -989,26 +1114,36 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
         <div className="fixed inset-0 z-[95] lg:hidden flex">
           {/* Backdrop */}
           <div
-            className="fixed inset-0 bg-black/70 backdrop-blur-xs transition-opacity"
+            className="fixed inset-0 bg-black/50 backdrop-blur-xs transition-opacity"
             onClick={() => setSidebarOpen(false)}
           />
 
           {/* Drawer Content */}
-          <div className="relative w-72 max-w-[85vw] bg-navy-950 h-full flex flex-col shadow-2xl border-r border-navy-800 z-10">
+          <div className="relative w-72 max-w-[85vw] brand-sidebar h-full flex flex-col shadow-2xl border-r z-10">
             {/* Drawer Header */}
-            <div className="h-16 px-4 flex items-center justify-between border-b border-navy-800 shrink-0">
+            <div
+              className="h-16 px-4 flex items-center justify-between border-b shrink-0"
+              style={{ borderColor: 'var(--sidebar-border)' }}
+            >
               <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-cyan-600 via-blue-600 to-indigo-600 flex items-center justify-center text-white font-black text-xs shadow-xs">
-                  AKEH
+                <div
+                  className="w-8 h-8 rounded-xl flex items-center justify-center shadow-xs overflow-hidden bg-white border border-white/30 shrink-0"
+                >
+                  <img
+                    src="/images/hospital-emblem.jpg"
+                    alt="Alem Ketema Enat Hospital"
+                    className="w-full h-full object-cover scale-125"
+                  />
                 </div>
-                <span className="font-extrabold text-sm text-white truncate">
-                  {language === 'am' ? 'ዓለም ከተማ ሆስፒታል' : 'Alem Ketema Hospital'}
+                <span className="font-hospital font-extrabold text-sm truncate" style={{ color: 'var(--sidebar-fg)' }}>
+                  Alem Ketema HMS
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setSidebarOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-white cursor-pointer"
+                className="p-1.5 rounded-lg hover:bg-[var(--sidebar-hover-bg)] cursor-pointer"
+                style={{ color: 'var(--sidebar-fg-muted)' }}
                 aria-label="Close Navigation Menu"
               >
                 <X className="w-5 h-5" />
@@ -1016,41 +1151,46 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
             </div>
 
             {/* Drawer User Card */}
-            <div className="px-4 py-3 border-b border-navy-800 bg-navy-900/60 flex items-center gap-3 shrink-0">
+            <div
+              className="px-4 py-3 border-b flex items-center gap-3 shrink-0"
+              style={{ borderColor: 'var(--sidebar-border)', backgroundColor: 'var(--sidebar-hover-bg)' }}
+            >
               <ProfileAvatar
                 userId={user?.id || 0}
                 hasPhoto={!!user?.profilePhotoUpdatedAt}
                 photoVersion={user?.profilePhotoUpdatedAt}
-                initials={(user?.firstName?.[0] || 'U').toUpperCase()}
-                className="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-600 to-blue-600 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs"
+                initials={getUserInitials(user)}
+                className="w-9 h-9 rounded-xl bg-white/20 text-white flex items-center justify-center font-extrabold text-xs shrink-0 shadow-xs"
               />
               <div className="min-w-0 flex-1 leading-tight">
-                <span className="block text-xs font-extrabold text-white truncate">
+                <span className="block text-xs font-extrabold truncate" style={{ color: 'var(--sidebar-fg)' }}>
                   {user?.firstName} {user?.lastName}
                 </span>
-                <span className="block text-[10px] text-cyan-400 font-bold uppercase tracking-wider truncate">
+                <span className="block text-[10px] font-bold uppercase tracking-wider truncate" style={{ color: 'var(--sidebar-fg-muted)' }}>
                   {formatRoleName(user?.role)}
                 </span>
               </div>
             </div>
 
             {/* Quick Actions in Drawer */}
-            <div className="p-3 border-b border-navy-800 flex items-center gap-2 shrink-0">
+            <div className="p-3 border-b flex items-center gap-2 shrink-0" style={{ borderColor: 'var(--sidebar-border)' }}>
               <button
                 type="button"
                 onClick={() => { setSidebarOpen(false); setQuickSearchOpen(true); }}
-                className="flex-1 py-2 px-3 bg-navy-900 hover:bg-navy-800 rounded-xl text-xs font-bold text-slate-200 border border-navy-700/80 flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                style={{ backgroundColor: 'var(--sidebar-hover-bg)', color: 'var(--sidebar-fg)' }}
+                className="flex-1 py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
               >
-                <Search className="w-3.5 h-3.5 text-cyan-400" />
+                <Search className="w-3.5 h-3.5" />
                 <span>Search</span>
               </button>
               {canScanPatientQr && (
                 <button
                   type="button"
                   onClick={() => { setSidebarOpen(false); setPatientScannerOpen(true); }}
-                  className="flex-1 py-2 px-3 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                  style={{ backgroundColor: 'var(--sidebar-active-bg)', color: 'var(--sidebar-active-fg)' }}
+                  className="flex-1 py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                 >
-                  <Scan className="w-3.5 h-3.5 text-teal-400" />
+                  <Scan className="w-3.5 h-3.5" />
                   <span>Scan QR</span>
                 </button>
               )}
@@ -1062,25 +1202,29 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
             </div>
 
             {/* Drawer Theme & Appearance Quick Switcher */}
-            <div className="p-3 border-t border-navy-800/80 bg-navy-900/40 space-y-2 shrink-0">
+            <div
+              className="p-3 border-t space-y-2.5 shrink-0"
+              style={{ borderColor: 'var(--sidebar-border)', backgroundColor: 'var(--sidebar-hover-bg)' }}
+            >
               <div className="flex items-center justify-between text-xs">
-                <span className="text-slate-300 font-bold flex items-center gap-1.5">
-                  <Palette className="w-3.5 h-3.5 text-cyan-400" />
-                  <span>Theme & Mode</span>
+                <span className="font-bold flex items-center gap-1.5" style={{ color: 'var(--sidebar-fg)' }}>
+                  <Palette className="w-3.5 h-3.5" />
+                  <span>Appearance</span>
                 </span>
                 <button
                   type="button"
                   onClick={() => setIsDark(!isDark)}
-                  className="px-2.5 py-1 rounded-lg bg-navy-950 border border-navy-700 text-xs font-bold flex items-center gap-1.5 text-slate-200 hover:text-cyan-400 cursor-pointer transition-colors"
+                  style={{ backgroundColor: 'var(--sidebar-active-bg)', color: 'var(--sidebar-active-fg)' }}
+                  className="px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
                   {isDark ? (
                     <>
-                      <Sun className="w-3.5 h-3.5 text-amber-400" />
+                      <Sun className="w-3.5 h-3.5 text-amber-300" />
                       <span>Light</span>
                     </>
                   ) : (
                     <>
-                      <Moon className="w-3.5 h-3.5 text-cyan-400" />
+                      <Moon className="w-3.5 h-3.5" />
                       <span>Dark</span>
                     </>
                   )}
@@ -1091,26 +1235,28 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
               <button
                 type="button"
                 onClick={() => { setSidebarOpen(false); setPrinterModalOpen(true); }}
-                className="w-full py-1.5 px-3 rounded-xl border border-navy-800 bg-navy-950/70 text-xs font-semibold text-slate-300 hover:text-cyan-400 flex items-center gap-2 cursor-pointer transition-colors"
+                style={{ color: 'var(--sidebar-fg-muted)' }}
+                className="w-full py-1.5 px-3 rounded-xl hover:bg-[var(--sidebar-hover-bg)] text-xs font-semibold flex items-center gap-2 cursor-pointer transition-colors"
               >
-                <Printer className="w-3.5 h-3.5 text-cyan-400" />
+                <Printer className="w-3.5 h-3.5" />
                 <span>Thermal Printer Setup</span>
               </button>
             </div>
 
             {/* Drawer Footer with Duty & Logout */}
-            <div className="p-3 border-t border-navy-800 space-y-2 shrink-0">
+            <div className="p-3 border-t space-y-2 shrink-0" style={{ borderColor: 'var(--sidebar-border)' }}>
               {['doctor', 'nurse', 'lab_technician', 'pharmacist', 'cashier'].includes(user?.role || '') && (
                 <button
                   type="button"
                   onClick={() => { setSidebarOpen(false); setDutyModalOpen(true); }}
-                  className="w-full py-2 px-3 rounded-xl border border-navy-700 bg-navy-900 text-xs font-bold flex items-center justify-between cursor-pointer text-slate-200 hover:border-cyan-500/40 transition-colors"
+                  style={{ backgroundColor: 'var(--sidebar-hover-bg)', color: 'var(--sidebar-fg)' }}
+                  className="w-full py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-between cursor-pointer transition-colors"
                 >
                   <span className="flex items-center gap-2">
-                    <span className={`w-2 h-2 rounded-full ${dutyStatus?.isOnDuty ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
+                    <span className={`w-2 h-2 rounded-full ${dutyStatus?.isOnDuty ? 'bg-emerald-400 animate-pulse' : 'bg-slate-400'}`} />
                     <span>Duty Shift Status</span>
                   </span>
-                  <span className="text-[11px] text-cyan-400 font-extrabold">
+                  <span className="text-[11px] font-extrabold">
                     {dutyStatus?.isOnDuty ? 'On Duty' : 'Off Duty'}
                   </span>
                 </button>
@@ -1118,10 +1264,10 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
               <button
                 type="button"
                 onClick={() => { setSidebarOpen(false); logout(); navigate('/login'); }}
-                className="w-full py-2 px-3 rounded-xl bg-rose-950/40 border border-rose-900/40 text-rose-300 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer hover:bg-rose-900/50 transition-colors"
+                className="w-full py-2.5 px-3 rounded-xl bg-transparent hover:bg-[var(--sidebar-hover-bg)] text-red-300 hover:text-red-200 [html[data-brand='minimal']:not(.dark)_&]:text-red-600 [html[data-brand='minimal']:not(.dark)_&]:hover:text-red-700 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors"
               >
-                <LogOut className="w-4 h-4 text-rose-400" />
-                <span>{language === 'am' ? 'ውጣ' : 'Sign Out'}</span>
+                <LogOut className="w-4 h-4" />
+                <span>Logout</span>
               </button>
             </div>
           </div>
@@ -1130,7 +1276,7 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
 
       {/* ── MAIN CONTENT WORKSPACE WRAPPER ─────────────────────────── */}
       <div className={`transition-all duration-300 min-w-0 ${
-        isCollapsed ? 'lg:pl-18' : 'lg:pl-64'
+        isCollapsed ? 'lg:pl-[72px]' : 'lg:pl-64'
       }`}>
         {children}
       </div>

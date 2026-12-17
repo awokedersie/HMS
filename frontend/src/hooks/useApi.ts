@@ -8,13 +8,14 @@
  * Use fmt/toNum from utils/format before displaying or computing.
  */
 
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import api from '../services/api';
 
 // ─── Shared Types ────────────────────────────────────────────────────────────
 
 export interface Patient {
   id: number;
+  mrn?: string;
   first_name: string;
   last_name: string;
   email: string;
@@ -28,6 +29,10 @@ export interface Patient {
   emergency_contact_phone?: string;
   insurance_number?: string;
   medical_history?: string;
+  status?: 'active' | 'inactive' | string;
+  last_visit?: string | null;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface Appointment {
@@ -223,13 +228,39 @@ const buildParams = (obj: Record<string, unknown>) => {
 // PATIENTS
 // ═══════════════════════════════════════════════════════════════════════════
 
-export function usePatients(params: { page?: number; search?: string; limit?: number } = {}) {
+export interface PatientQueryParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  gender?: string;
+  bloodType?: string;
+  status?: string;
+  registrationDate?: string;
+  sortBy?: string;
+  sortOrder?: 'asc' | 'desc';
+}
+
+export function usePatients(params: PatientQueryParams = {}) {
   return useQuery({
     queryKey: qk.patients(params),
+    placeholderData: keepPreviousData,
     queryFn: async () => {
-      const qs = buildParams({ page: params.page ?? 1, limit: params.limit ?? 12, search: params.search });
+      const qs = buildParams({
+        page: params.page ?? 1,
+        limit: params.limit ?? 10,
+        search: params.search,
+        gender: params.gender,
+        bloodType: params.bloodType,
+        status: params.status,
+        registrationDate: params.registrationDate,
+        sortBy: params.sortBy,
+        sortOrder: params.sortOrder,
+      });
       const res = await api.get(`/patients?${qs}`);
-      return res.data.data as { patients: Patient[]; pagination: { totalPages: number; total: number } };
+      return res.data.data as {
+        patients: Patient[];
+        pagination: { totalPages: number; total: number; page: number; limit: number };
+      };
     },
   });
 }

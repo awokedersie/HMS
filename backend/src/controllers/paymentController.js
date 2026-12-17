@@ -97,7 +97,7 @@ async function generateReceipt(paymentIntent) {
     // Payment Details
     doc.text(`Invoice ID: ${paymentIntent.metadata.invoiceId || 'N/A'}`);
     doc.text(`Patient ID: ${paymentIntent.metadata.patientId || 'N/A'}`);
-    doc.text(`Amount: $${(paymentIntent.amount / 100).toFixed(2)} ${paymentIntent.currency.toUpperCase()}`);
+    doc.text(`Amount: ${(paymentIntent.amount / 100).toFixed(2)} ${paymentIntent.currency.toUpperCase()}`);
     doc.text(`Status: ${paymentIntent.status.toUpperCase()}`);
     doc.moveDown();
 

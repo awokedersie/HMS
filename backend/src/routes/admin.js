@@ -11,7 +11,7 @@ const { sendSuccess, sendError, handleAsync } = require('../utils/response');
 router.get('/users', authenticate, authorize('super_admin', 'admin'), handleAsync(async (req, res) => {
   const { role, search } = req.query;
   let q = `
-    SELECT u.id, u.email, u.role, u.is_active, u.last_login, u.created_at,
+    SELECT u.id, u.email, u.role, u.is_active, u.failed_login_attempts, u.locked_until, u.last_login, u.created_at,
       (u.profile_photo IS NOT NULL) AS has_profile_photo, u.profile_photo_updated_at,
       u.phone, u.gender, u.address, u.emergency_contact,
       COALESCE(
@@ -237,8 +237,18 @@ router.put('/users/:id/reset-password', authenticate, authorize('super_admin', '
   }
   if (!newPassword || newPassword.length < 6) return sendError(res, 'Password must be at least 6 characters', 400);
   const hash = await bcrypt.hash(newPassword, 10);
-  await pool.query('UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2', [hash, req.params.id]);
+  await pool.query('UPDATE users SET password_hash = $1, failed_login_attempts = 0, locked_until = NULL, updated_at = NOW() WHERE id = $2', [hash, req.params.id]);
   res.json({ success: true, message: 'Password reset successfully' });
+}));
+
+// POST unlock user account (admin)
+router.post('/users/:id/unlock', authenticate, authorize('super_admin', 'admin'), handleAsync(async (req, res) => {
+  const result = await pool.query(
+    'UPDATE users SET failed_login_attempts = 0, locked_until = NULL, updated_at = NOW() WHERE id = $1 RETURNING id, email',
+    [req.params.id]
+  );
+  if (!result.rows.length) return sendError(res, 'User not found', 404);
+  res.json({ success: true, message: `Account ${result.rows[0].email} unlocked successfully`, data: { user: result.rows[0] } });
 }));
 
 // ── Departments ───────────────────────────────────────────────────────────────

@@ -13,115 +13,170 @@ const toSnakeCase = (obj) => {
   return result;
 };
 
+// Capitalize the first letter of each word in a person's name
+const capitalizePersonName = (value) => {
+  return String(value || '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/(^|\s)([a-z\u00e0-\u00ff])/g, (_, sep, ch) => `${sep}${ch.toUpperCase()}`);
+};
+
+// Build parameterized WHERE clause restricting patient search to Name, PID, and Phone only
+const buildPatientSearchClause = (rawInput, params, alias = 'p') => {
+  const col = (name) => (alias ? `${alias}.${name}` : name);
+  const rawSearch = String(rawInput || '').trim();
+  const patMatch = rawSearch.match(/^(?:PAT-?|PID-?|#)?(\d+)$/i);
+  const numericPart = patMatch ? patMatch[1] : null;
+
+  let altPhone = null;
+  if (rawSearch.startsWith('09') || rawSearch.startsWith('07')) {
+    altPhone = `+251${rawSearch.slice(1)}`;
+  } else if (rawSearch.startsWith('+2519') || rawSearch.startsWith('+2517')) {
+    altPhone = `0${rawSearch.slice(5)}`;
+  } else if (rawSearch.startsWith('2519') || rawSearch.startsWith('2517')) {
+    altPhone = `0${rawSearch.slice(4)}`;
+  }
+
+  params.push(`%${rawSearch}%`);
+  const sIdx = params.length;
+
+  let searchClause = `(${col('first_name')} ILIKE $${sIdx} OR ${col('last_name')} ILIKE $${sIdx} OR ${col('phone')} ILIKE $${sIdx} OR (${col('first_name')} || ' ' || ${col('last_name')}) ILIKE $${sIdx} OR ${col('id')}::text ILIKE $${sIdx})`;
+
+  if (numericPart) {
+    params.push(parseInt(numericPart, 10));
+    searchClause += ` OR ${col('id')} = $${params.length}`;
+  }
+
+  if (altPhone) {
+    params.push(`%${altPhone}%`);
+    searchClause += ` OR ${col('phone')} ILIKE $${params.length}`;
+  }
+
+  return searchClause;
+};
+
+// Shared filter builder for list & count queries to avoid filter drift
+const buildPatientWhereClause = ({ search, gender, bloodType, status, registrationDate }, params) => {
+  const clauses = ['1=1'];
+
+  if (search && String(search).trim()) {
+    clauses.push(`(${buildPatientSearchClause(search, params, 'p')})`);
+  }
+
+  if (gender && gender !== 'all') {
+    params.push(String(gender).trim().toLowerCase());
+    clauses.push(`LOWER(p.gender) = $${params.length}`);
+  }
+
+  if (bloodType && bloodType !== 'all') {
+    params.push(String(bloodType).trim());
+    clauses.push(`p.blood_type = $${params.length}`);
+  }
+
+  if (status && status !== 'all') {
+    const normalizedStatus = String(status).trim().toLowerCase();
+    params.push(normalizedStatus);
+    clauses.push(`COALESCE(p.status, 'active') = $${params.length}`);
+  }
+
+  if (registrationDate && registrationDate !== 'all') {
+    switch (registrationDate) {
+      case 'today':
+        clauses.push('p.created_at >= CURRENT_DATE');
+        break;
+      case '7d':
+        clauses.push("p.created_at >= NOW() - INTERVAL '7 days'");
+        break;
+      case '30d':
+        clauses.push("p.created_at >= NOW() - INTERVAL '30 days'");
+        break;
+      case 'year':
+        clauses.push("p.created_at >= DATE_TRUNC('year', CURRENT_DATE)");
+        break;
+      default:
+        if (/^\d{4}-\d{2}-\d{2}$/.test(String(registrationDate))) {
+          params.push(String(registrationDate));
+          clauses.push(`p.created_at::date = $${params.length}::date`);
+        }
+        break;
+    }
+  }
+
+  return clauses.join(' AND ');
+};
+
+const resolvePatientSortClause = (sortBy, sortOrder) => {
+  const dir = String(sortOrder || '').toLowerCase() === 'asc' ? 'ASC' : 'DESC';
+  switch (sortBy) {
+    case 'patient':
+      return `p.first_name ${dir}, p.last_name ${dir}, p.id ${dir}`;
+    case 'contact':
+      return `COALESCE(p.phone, '') ${dir}, p.id DESC`;
+    case 'dob':
+      return `p.date_of_birth ${dir}, p.id DESC`;
+    case 'gender':
+      return `p.gender ${dir}, p.id DESC`;
+    case 'blood_type':
+      return `COALESCE(p.blood_type, 'ZZZ') ${dir}, p.id DESC`;
+    case 'last_visit':
+      return `last_visit ${dir} NULLS LAST, p.created_at DESC`;
+    case 'status':
+      return `COALESCE(p.status, 'active') ${dir}, p.id DESC`;
+    default:
+      return 'last_visit DESC NULLS LAST, p.created_at DESC, p.id DESC';
+  }
+};
+
 const getAllPatients = handleAsync(async (req, res) => {
-  const { page = 1, limit = 10, search, bloodType } = req.query;
-  const offset = (page - 1) * limit;
+  const pageNum = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const limitNum = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 10));
+  const offset = (pageNum - 1) * limitNum;
+  const { search, gender, bloodType, status, registrationDate, sortBy, sortOrder } = req.query;
 
-  let query = 'SELECT * FROM patients WHERE 1=1';
   const params = [];
-  let paramCount = 0;
+  const whereSql = buildPatientWhereClause({ search, gender, bloodType, status, registrationDate }, params);
+  const orderSql = resolvePatientSortClause(sortBy, sortOrder);
 
-  if (search) {
-    const rawSearch = search.trim();
-    const patMatch = rawSearch.match(/^(?:PAT-?|#)?(\d+)$/i);
-    const numericPart = patMatch ? patMatch[1] : null;
+  const query = `
+    SELECT
+      p.*,
+      CONCAT('PAT-', LPAD(p.id::text, 4, '0')) AS mrn,
+      COALESCE(p.status, 'active') AS status,
+      NULLIF(
+        GREATEST(
+          COALESCE((SELECT MAX(COALESCE(pe.updated_at, pe.created_at)) FROM patient_encounters pe WHERE pe.patient_id = p.id), TO_TIMESTAMP(0)),
+          COALESCE((SELECT MAX(a.appointment_date) FROM appointments a WHERE a.patient_id = p.id AND a.status != 'cancelled'), TO_TIMESTAMP(0))
+        ),
+        TO_TIMESTAMP(0)
+      ) AS last_visit
+    FROM patients p
+    LEFT JOIN users u ON u.id = p.user_id
+    WHERE ${whereSql}
+    ORDER BY ${orderSql}
+    LIMIT $${params.length + 1} OFFSET $${params.length + 2}
+  `;
 
-    let altPhone = null;
-    if (rawSearch.startsWith('09') || rawSearch.startsWith('07')) {
-      altPhone = `+251${rawSearch.slice(1)}`;
-    } else if (rawSearch.startsWith('+2519') || rawSearch.startsWith('+2517')) {
-      altPhone = `0${rawSearch.slice(5)}`;
-    } else if (rawSearch.startsWith('2519') || rawSearch.startsWith('2517')) {
-      altPhone = `0${rawSearch.slice(4)}`;
-    }
+  const result = await pool.query(query, [...params, limitNum, offset]);
 
-    paramCount++;
-    const sIdx = paramCount;
-    params.push(`%${rawSearch}%`);
-
-    let searchClause = `(first_name ILIKE $${sIdx} OR last_name ILIKE $${sIdx} OR email ILIKE $${sIdx} OR phone ILIKE $${sIdx} OR (first_name || ' ' || last_name) ILIKE $${sIdx} OR id::text ILIKE $${sIdx})`;
-
-    if (numericPart) {
-      paramCount++;
-      searchClause += ` OR id = $${paramCount}`;
-      params.push(parseInt(numericPart, 10));
-    }
-
-    if (altPhone) {
-      paramCount++;
-      searchClause += ` OR phone ILIKE $${paramCount}`;
-      params.push(`%${altPhone}%`);
-    }
-
-    query += ` AND (${searchClause})`;
-  }
-
-  if (bloodType) {
-    paramCount++;
-    query += ` AND blood_type = $${paramCount}`;
-    params.push(bloodType);
-  }
-
-  query += ` ORDER BY created_at DESC LIMIT $${paramCount + 1} OFFSET $${paramCount + 2}`;
-  params.push(limit, offset);
-
-  const result = await pool.query(query, params);
-
-  // Safe parameterized count query matching same conditions
-  let countQuery = 'SELECT COUNT(*) FROM patients WHERE 1=1';
   const countParams = [];
-  let countIdx = 0;
-
-  if (search) {
-    const rawSearch = search.trim();
-    const patMatch = rawSearch.match(/^(?:PAT-?|#)?(\d+)$/i);
-    const numericPart = patMatch ? patMatch[1] : null;
-
-    let altPhone = null;
-    if (rawSearch.startsWith('09') || rawSearch.startsWith('07')) {
-      altPhone = `+251${rawSearch.slice(1)}`;
-    } else if (rawSearch.startsWith('+2519') || rawSearch.startsWith('+2517')) {
-      altPhone = `0${rawSearch.slice(5)}`;
-    } else if (rawSearch.startsWith('2519') || rawSearch.startsWith('2517')) {
-      altPhone = `0${rawSearch.slice(4)}`;
-    }
-
-    countIdx++;
-    const sIdx = countIdx;
-    countParams.push(`%${rawSearch}%`);
-
-    let searchClause = `(first_name ILIKE $${sIdx} OR last_name ILIKE $${sIdx} OR email ILIKE $${sIdx} OR phone ILIKE $${sIdx} OR (first_name || ' ' || last_name) ILIKE $${sIdx} OR id::text ILIKE $${sIdx})`;
-
-    if (numericPart) {
-      countIdx++;
-      searchClause += ` OR id = $${countIdx}`;
-      countParams.push(parseInt(numericPart, 10));
-    }
-
-    if (altPhone) {
-      countIdx++;
-      searchClause += ` OR phone ILIKE $${countIdx}`;
-      countParams.push(`%${altPhone}%`);
-    }
-
-    countQuery += ` AND (${searchClause})`;
-  }
-
-  if (bloodType) {
-    countIdx++;
-    countQuery += ` AND blood_type = $${countIdx}`;
-    countParams.push(bloodType);
-  }
+  const countWhereSql = buildPatientWhereClause({ search, gender, bloodType, status, registrationDate }, countParams);
+  const countQuery = `
+    SELECT COUNT(*)
+    FROM patients p
+    LEFT JOIN users u ON u.id = p.user_id
+    WHERE ${countWhereSql}
+  `;
 
   const countResult = await pool.query(countQuery, countParams);
+  const total = parseInt(countResult.rows[0].count, 10) || 0;
 
   sendSuccess(res, {
     patients: result.rows,
     pagination: {
-      total: parseInt(countResult.rows[0].count),
-      page: parseInt(page),
-      limit: parseInt(limit),
-      totalPages: Math.ceil(parseInt(countResult.rows[0].count) / limit)
+      total,
+      page: pageNum,
+      limit: limitNum,
+      totalPages: Math.max(1, Math.ceil(total / limitNum))
     }
   });
 });
@@ -244,13 +299,16 @@ const registerPatient = handleAsync(async (req, res) => {
     return sendError(res, 'first_name, last_name, date_of_birth, and gender are required', 400);
   }
 
+  const formattedFirstName = capitalizePersonName(first_name);
+  const formattedLastName = capitalizePersonName(last_name);
+
   // Duplicate patient prevention (when requested or on strict check)
   if (data.check_duplicate && phone && String(phone).trim().length >= 8) {
     const dupCheck = await pool.query(
       `SELECT id, first_name, last_name, phone FROM patients
        WHERE (phone = $1 OR (LOWER(first_name) = LOWER($2) AND LOWER(last_name) = LOWER($3) AND date_of_birth = $4::date))
        LIMIT 1`,
-      [phone.trim(), first_name.trim(), last_name.trim(), date_of_birth]
+      [phone.trim(), formattedFirstName, formattedLastName, date_of_birth]
     );
     if (dupCheck.rows.length) {
       const match = dupCheck.rows[0];
@@ -290,7 +348,7 @@ const registerPatient = handleAsync(async (req, res) => {
       `INSERT INTO patients (user_id, first_name, last_name, date_of_birth, gender, phone, email, address, blood_type,
         allergies, emergency_contact_name, emergency_contact_phone, insurance_number, medical_history)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING *`,
-      [userId, first_name, last_name, date_of_birth, gender, phone || null,
+      [userId, formattedFirstName, formattedLastName, date_of_birth, gender, phone || null,
         effectiveEmail, address || null, blood_type || null, allergies || null,
         emergency_contact_name || null, emergency_contact_phone || null,
         insurance_number || null, medical_history || null]
@@ -405,6 +463,13 @@ const registerPatient = handleAsync(async (req, res) => {
 const updatePatient = handleAsync(async (req, res) => {
   const { id } = req.params;
   const updates = toSnakeCase(req.body);
+
+  if (typeof updates.first_name === 'string' && updates.first_name.trim()) {
+    updates.first_name = capitalizePersonName(updates.first_name);
+  }
+  if (typeof updates.last_name === 'string' && updates.last_name.trim()) {
+    updates.last_name = capitalizePersonName(updates.last_name);
+  }
 
   const setClause = Object.keys(updates)
     .map((key, index) => `${key} = $${index + 2}`)

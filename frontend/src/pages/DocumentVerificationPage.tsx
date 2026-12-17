@@ -49,23 +49,22 @@ export const DocumentVerificationPage: React.FC = () => {
   }, [token]);
 
   const documentTypeLabels: Record<string, { en: string; am: string }> = {
-    prescription: { en: 'Official Medical Prescription', am: 'የህክምና ማዘዣ ወረቀት' },
-    lab_result: { en: 'Laboratory Diagnostic Certificate', am: 'የላብራቶሪ ምርመራ የምስክር ወረቀት' },
-    discharge_summary: { en: 'Inpatient Clinical Discharge Summary', am: 'የታካሚ ሆስፒታል መልቀቂያ ማጠቃለያ' },
-    medical_certificate: { en: 'Official Medical Certificate & Sick Leave', am: 'ኦፊሴላዊ የህክምና የምስክር ወረቀት እና የእረፍት ፈቃድ' }
+    prescription: { en: 'Official Medical Prescription', am: 'Official Medical Prescription' },
+    lab_result: { en: 'Laboratory Diagnostic Certificate', am: 'Laboratory Diagnostic Certificate' },
+    discharge_summary: { en: 'Inpatient Clinical Discharge Summary', am: 'Inpatient Clinical Discharge Summary' },
+    medical_certificate: { en: 'Official Medical Certificate & Sick Leave', am: 'Official Medical Certificate & Sick Leave' }
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-100 to-slate-200 dark:from-slate-900 dark:to-slate-950 flex flex-col justify-center items-center p-4 sm:p-6">
-      <div className="max-w-md w-full bg-white dark:bg-slate-800 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+    <div className="min-h-screen bg-background flex flex-col justify-center items-center p-4 sm:p-6">
+      <div className="max-w-md w-full bg-card rounded-3xl shadow-2xl border border-border overflow-hidden">
         {/* Hospital Branding Header */}
-        <div className="bg-blue-900 text-white p-6 text-center">
-          <div className="w-14 h-14 bg-white/10 rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-inner">
+        <div className="bg-primary text-primary-foreground p-6 text-center">
+          <div className="w-14 h-14 bg-white/15 rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-inner">
             <Building2 className="w-8 h-8 text-white" />
           </div>
-          <h1 className="text-lg font-black tracking-wide">ዓለም ከተማ እናት ሆስፒታል</h1>
-          <h2 className="text-sm font-bold text-blue-200 uppercase tracking-wider">Alem Ketema Enat Hospital</h2>
-          <p className="text-[11px] text-blue-300 mt-1">North Shewa, Amhara Region, Ethiopia</p>
+          <h1 className="text-lg font-black tracking-wide">Alem Ketema Enat Hospital</h1>
+          <p className="text-[11px] opacity-85 mt-1">North Shewa, Amhara Region, Ethiopia</p>
         </div>
 
         {/* Verification Content */}

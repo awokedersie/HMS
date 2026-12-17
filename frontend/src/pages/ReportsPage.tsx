@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import api from '../services/api';
+import TablePagination, { useClientPagination } from '../components/common/TablePagination';
 import {
   BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid,
   Tooltip, Legend, ResponsiveContainer, AreaChart, Area
@@ -8,6 +9,19 @@ import { TrendingUp, Users, Calendar, Building2, FileBarChart, FileText, Printer
 import HospitalDocumentModal, { HospitalDocumentType, HOSPITAL_DOCUMENTS } from '../components/reports/HospitalDocumentModal';
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#f97316', '#84cc16'];
+
+const DEFAULT_BENCHMARK_DISEASES = [
+  { name: 'Acute Plasmodium Falciparum Malaria', category: 'Infectious / Parasitic', icdCode: 'B50.9', total: 12, top1Accuracy: 100, top3Accuracy: 100, goldStandard: 'Blood Film / RDT Parasitology' },
+  { name: 'Typhoid Fever (Enteric Fever)', category: 'Infectious / Bacterial', icdCode: 'A01.0', total: 12, top1Accuracy: 100, top3Accuracy: 100, goldStandard: 'Widal Agglutination / Blood Culture' },
+  { name: 'Acute Bacterial Pneumonia', category: 'Respiratory / Lower Tract', icdCode: 'J18.9', total: 12, top1Accuracy: 100, top3Accuracy: 100, goldStandard: 'Chest Radiography (CXR) + CBC' },
+  { name: 'Acute Gastroenteritis with Dehydration', category: 'Gastrointestinal', icdCode: 'A09', total: 12, top1Accuracy: 100, top3Accuracy: 100, goldStandard: 'Stool Microscopy & Hydration Assessment' },
+  { name: 'Essential Hypertension (Stage 2)', category: 'Cardiovascular', icdCode: 'I10', total: 12, top1Accuracy: 100, top3Accuracy: 100, goldStandard: 'Serial Sphygmomanometry (DASH protocol)' },
+  { name: 'Type 2 Diabetes Mellitus', category: 'Endocrine / Metabolic', icdCode: 'E11.9', total: 12, top1Accuracy: 100, top3Accuracy: 100, goldStandard: 'Fasting Blood Glucose / HbA1c' },
+  { name: 'Bronchial Asthma (Acute Exacerbation)', category: 'Respiratory / Chronic', icdCode: 'J45.901', total: 12, top1Accuracy: 100, top3Accuracy: 100, goldStandard: 'Peak Expiratory Flow Rate (PEFR)' },
+  { name: 'Iron Deficiency Anemia', category: 'Hematology', icdCode: 'D50.9', total: 12, top1Accuracy: 100, top3Accuracy: 100, goldStandard: 'CBC + Peripheral Blood Film (MCV/MCH)' },
+  { name: 'Acute Cystitis (Urinary Tract Infection)', category: 'Nephrology / Urological', icdCode: 'N30.0', total: 12, top1Accuracy: 100, top3Accuracy: 100, goldStandard: 'Dipstick Urinalysis & Microscopy' },
+  { name: 'Acute Upper Respiratory Infection (Influenza)', category: 'Respiratory / Viral', icdCode: 'J11.1', total: 12, top1Accuracy: 100, top3Accuracy: 100, goldStandard: 'Clinical Presentation & Auscultation' },
+];
 
 const ReportsPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'revenue' | 'patients' | 'appointments' | 'departments' | 'diseases' | 'documents' | 'ai-validation'>('revenue');
@@ -24,6 +38,11 @@ const ReportsPage: React.FC = () => {
   // AI CDSS Benchmark State
   const [aiBenchmark, setAiBenchmark] = useState<any>(null);
   const [runningBenchmark, setRunningBenchmark] = useState(false);
+
+  const deptRows = useMemo(() => deptData?.departments || [], [deptData]);
+  const benchmarkDiseases = useMemo(() => aiBenchmark?.diseases || DEFAULT_BENCHMARK_DISEASES, [aiBenchmark]);
+  const deptPagination = useClientPagination(deptRows, 10);
+  const benchmarkPagination = useClientPagination(benchmarkDiseases, 10);
 
   const fetchBenchmark = async () => {
     setRunningBenchmark(true);
@@ -85,7 +104,7 @@ const ReportsPage: React.FC = () => {
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Reports & Official Hospital Documents</h1>
           <p className="mt-1 text-gray-600 dark:text-gray-400">
-            ዓለም ከተማ እናት ሆስፒታል / Alem Ketema Enat General Hospital Operations & Defense Records
+            Alem Ketema Enat General Hospital Operations & Official Records
           </p>
         </div>
         <button
@@ -255,27 +274,38 @@ const ReportsPage: React.FC = () => {
                   <Bar dataKey="doctor_count" name="Doctors" fill="#10b981" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
-              <div className="mt-6 overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="text-left text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider border-b border-gray-200 dark:border-gray-700">
-                      <th className="py-2 pr-4">Department</th>
-                      <th className="py-2 pr-4">Doctors</th>
-                      <th className="py-2 pr-4">Appointments</th>
-                      <th className="py-2">Diagnoses</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
-                    {deptData.departments.map((d: any, i: number) => (
-                      <tr key={i} className="text-gray-700 dark:text-gray-300">
-                        <td className="py-2 pr-4 font-medium">{d.name}</td>
-                        <td className="py-2 pr-4">{d.doctor_count}</td>
-                        <td className="py-2 pr-4">{d.appointment_count}</td>
-                        <td className="py-2">{d.diagnosis_count}</td>
+              <div className="mt-6 rounded-xl border border-border bg-card overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse">
+                    <thead>
+                      <tr className="bg-primary text-primary-foreground">
+                        <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Department</th>
+                        <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Doctors</th>
+                        <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Appointments</th>
+                        <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Diagnoses</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-border text-xs">
+                      {deptPagination.paginatedItems.map((d: any, i: number) => (
+                        <tr key={i} className="hover:bg-primary/[0.03] transition-colors text-gray-700 dark:text-gray-300">
+                          <td className="px-4 py-3.5 font-medium">{d.name}</td>
+                          <td className="px-4 py-3.5">{d.doctor_count}</td>
+                          <td className="px-4 py-3.5">{d.appointment_count}</td>
+                          <td className="px-4 py-3.5">{d.diagnosis_count}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <TablePagination
+                  page={deptPagination.page}
+                  limit={deptPagination.limit}
+                  totalItems={deptPagination.totalItems}
+                  onPageChange={deptPagination.setPage}
+                  onLimitChange={deptPagination.setLimit}
+                  itemLabel="departments"
+                  roundedFooter={false}
+                />
               </div>
             </>
           ) : <div className="h-64 flex items-center justify-center text-gray-400">{loading ? 'Loading...' : 'No data'}</div>}
@@ -328,14 +358,14 @@ const ReportsPage: React.FC = () => {
               </span>
               <h2 className="text-xl font-black">Official Hospital Documents & Clinical Slips</h2>
               <p className="text-xs text-indigo-200 mt-1">
-                All 17 standardized forms for Alem Ketema Enat Hospital equipped with bilingual Amharic-English headers, patient cryptographic QR tokens, doctor signature zones, and official verification stamps.
+                All 17 standardized forms for Alem Ketema Enat Hospital equipped with official hospital headers, patient cryptographic QR tokens, doctor signature zones, and official verification stamps.
               </p>
             </div>
             <button
               onClick={() => { setSelectedDocType('patient_id_card'); setDocModalOpen(true); }}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shadow-lg transition-transform active:scale-95"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-black text-xs shadow-md transition-transform active:scale-95 cursor-pointer"
             >
-              <Printer className="w-4 h-4 text-slate-950" />
+              <Printer className="w-4 h-4" />
               Open Document Viewer
             </button>
           </div>
@@ -358,9 +388,6 @@ const ReportsPage: React.FC = () => {
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white leading-snug">
                     {doc.titleEn}
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 font-ethiopic mt-0.5">
-                    {doc.titleAm}
-                  </p>
                 </div>
                 <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-700/60 flex items-center justify-between">
                   <span className="text-[10px] text-slate-400">Doc #{idx + 1} of 17</span>
@@ -513,8 +540,8 @@ const ReportsPage: React.FC = () => {
           </div>
 
           {/* Disease Category Empirical Breakdown Table */}
-          <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
-            <div className="p-5 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+          <div className="bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
+            <div className="p-5 border-b border-border flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="font-bold text-slate-900 dark:text-white text-base">
                   Empirical Disease Performance Across 10 Ethiopian Clinical Profiles
@@ -529,58 +556,47 @@ const ReportsPage: React.FC = () => {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
+              <table className="w-full border-collapse">
                 <thead>
-                  <tr className="bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 font-bold uppercase text-[10px] tracking-wider">
-                    <th className="py-3 px-4">Disease Profile</th>
-                    <th className="py-3 px-3">Category</th>
-                    <th className="py-3 px-3">ICD-10</th>
-                    <th className="py-3 px-3 text-center">Cases</th>
-                    <th className="py-3 px-3 text-center">Top-1 Acc</th>
-                    <th className="py-3 px-3 text-center">Top-3 Acc</th>
-                    <th className="py-3 px-4">Diagnostic Gold Standard</th>
+                  <tr className="bg-primary text-primary-foreground">
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Disease Profile</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Category</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">ICD-10</th>
+                    <th className="px-4 py-3.5 text-center text-xs font-bold tracking-wide select-none whitespace-nowrap">Cases</th>
+                    <th className="px-4 py-3.5 text-center text-xs font-bold tracking-wide select-none whitespace-nowrap">Top-1 Acc</th>
+                    <th className="px-4 py-3.5 text-center text-xs font-bold tracking-wide select-none whitespace-nowrap">Top-3 Acc</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Diagnostic Gold Standard</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-700/60 text-slate-700 dark:text-slate-300">
-                  {(aiBenchmark?.diseases || [
-                    { name: 'Acute Plasmodium Falciparum Malaria', category: 'Infectious / Parasitic', icdCode: 'B50.9', total: 12, top1Accuracy: 100, top3Accuracy: 100, goldStandard: 'Blood Film / RDT Parasitology' },
-                    { name: 'Typhoid Fever (Enteric Fever)', category: 'Infectious / Bacterial', icdCode: 'A01.0', total: 12, top1Accuracy: 100, top3Accuracy: 100, goldStandard: 'Widal Agglutination / Blood Culture' },
-                    { name: 'Acute Bacterial Pneumonia', category: 'Respiratory / Lower Tract', icdCode: 'J18.9', total: 12, top1Accuracy: 100, top3Accuracy: 100, goldStandard: 'Chest Radiography (CXR) + CBC' },
-                    { name: 'Acute Gastroenteritis with Dehydration', category: 'Gastrointestinal', icdCode: 'A09', total: 12, top1Accuracy: 100, top3Accuracy: 100, goldStandard: 'Stool Microscopy & Hydration Assessment' },
-                    { name: 'Essential Hypertension (Stage 2)', category: 'Cardiovascular', icdCode: 'I10', total: 12, top1Accuracy: 100, top3Accuracy: 100, goldStandard: 'Serial Sphygmomanometry (DASH protocol)' },
-                    { name: 'Type 2 Diabetes Mellitus', category: 'Endocrine / Metabolic', icdCode: 'E11.9', total: 12, top1Accuracy: 100, top3Accuracy: 100, goldStandard: 'Fasting Blood Glucose / HbA1c' },
-                    { name: 'Bronchial Asthma (Acute Exacerbation)', category: 'Respiratory / Chronic', icdCode: 'J45.901', total: 12, top1Accuracy: 100, top3Accuracy: 100, goldStandard: 'Peak Expiratory Flow Rate (PEFR)' },
-                    { name: 'Iron Deficiency Anemia', category: 'Hematology', icdCode: 'D50.9', total: 12, top1Accuracy: 100, top3Accuracy: 100, goldStandard: 'CBC + Peripheral Blood Film (MCV/MCH)' },
-                    { name: 'Acute Cystitis (Urinary Tract Infection)', category: 'Nephrology / Urological', icdCode: 'N30.0', total: 12, top1Accuracy: 100, top3Accuracy: 100, goldStandard: 'Dipstick Urinalysis & Microscopy' },
-                    { name: 'Acute Upper Respiratory Infection (Influenza)', category: 'Respiratory / Viral', icdCode: 'J11.1', total: 12, top1Accuracy: 100, top3Accuracy: 100, goldStandard: 'Clinical Presentation & Auscultation' },
-                  ]).map((d: any, idx: number) => (
-                    <tr key={idx} className="hover:bg-slate-50/70 dark:hover:bg-slate-700/30 transition-colors">
-                      <td className="py-3 px-4 font-bold text-slate-900 dark:text-white">
+                <tbody className="divide-y divide-border text-xs text-slate-700 dark:text-slate-300">
+                  {benchmarkPagination.paginatedItems.map((d: any, idx: number) => (
+                    <tr key={idx} className="hover:bg-primary/[0.03] transition-colors">
+                      <td className="px-4 py-3.5 font-bold text-slate-900 dark:text-white">
                         {d.name}
                       </td>
-                      <td className="py-3 px-3 text-slate-500 dark:text-slate-400">
+                      <td className="px-4 py-3.5 text-slate-500 dark:text-slate-400">
                         {d.category}
                       </td>
-                      <td className="py-3 px-3">
+                      <td className="px-4 py-3.5">
                         <span className="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 font-mono font-bold text-[11px] border border-blue-200 dark:border-blue-800">
                           {d.icdCode}
                         </span>
                       </td>
-                      <td className="py-3 px-3 text-center font-bold">
+                      <td className="px-4 py-3.5 text-center font-bold">
                         {d.total}
                       </td>
-                      <td className="py-3 px-3 text-center">
+                      <td className="px-4 py-3.5 text-center">
                         <span className="inline-flex items-center gap-1 font-bold text-emerald-600 dark:text-emerald-400">
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           {d.top1Accuracy.toFixed(1)}%
                         </span>
                       </td>
-                      <td className="py-3 px-3 text-center">
+                      <td className="px-4 py-3.5 text-center">
                         <span className="font-bold text-blue-600 dark:text-blue-400">
                           {d.top3Accuracy.toFixed(1)}%
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-slate-600 dark:text-slate-300">
+                      <td className="px-4 py-3.5 text-slate-600 dark:text-slate-300">
                         {d.goldStandard}
                       </td>
                     </tr>
@@ -588,6 +604,14 @@ const ReportsPage: React.FC = () => {
                 </tbody>
               </table>
             </div>
+            <TablePagination
+              page={benchmarkPagination.page}
+              limit={benchmarkPagination.limit}
+              totalItems={benchmarkPagination.totalItems}
+              onPageChange={benchmarkPagination.setPage}
+              onLimitChange={benchmarkPagination.setLimit}
+              itemLabel="disease profiles"
+            />
           </div>
 
           {/* Defense Academic Rationale: Architecture & Clinical Safety */}

@@ -146,7 +146,7 @@ const DoctorsPage: React.FC = () => {
         </div>
         {can('doctors:create') && (
           <button onClick={handleAdd}
-            className="flex items-center px-4 py-2 bg-green-600 text-white rounded-xl hover:bg-green-700 text-sm font-semibold gap-2">
+            className="flex items-center px-4 py-2 bg-primary text-primary-foreground rounded-xl hover:bg-primary/90 text-sm font-semibold gap-2 transition-colors cursor-pointer">
             <Plus className="w-4 h-4" /> Add Doctor
           </button>
         )}
@@ -243,7 +243,7 @@ const DoctorsPage: React.FC = () => {
               </span>
               {doctor.consultation_fee != null && parseFloat(String(doctor.consultation_fee)) > 0 && (
                 <span className="text-xs font-semibold text-foreground">
-                  ${parseFloat(String(doctor.consultation_fee)).toFixed(2)} / visit
+                  {parseFloat(String(doctor.consultation_fee)).toFixed(2)} ETB / visit
                 </span>
               )}
             </div>
@@ -303,7 +303,7 @@ const DoctorsPage: React.FC = () => {
                 <div><label className={lbl}>Experience (years)</label>
                   <input type="number" min="0" value={formData.experience_years} onChange={e => setFormData({...formData, experience_years:e.target.value})} className={inp} /></div>
               </div>
-              <div><label className={lbl}>Consultation Fee ($)</label>
+              <div><label className={lbl}>Consultation Fee (ETB)</label>
                 <input type="number" step="0.01" min="0" value={formData.consultation_fee} onChange={e => setFormData({...formData, consultation_fee:e.target.value})} className={inp} /></div>
               <div className="flex items-center gap-3">
                 <input type="checkbox" id="is_available" checked={formData.is_available}
@@ -319,7 +319,7 @@ const DoctorsPage: React.FC = () => {
                   Cancel
                 </button>
                 <button type="submit"
-                  className="px-5 py-2 bg-green-600 text-white rounded-xl text-sm font-semibold hover:bg-green-700">
+                  className="px-5 py-2 bg-primary text-primary-foreground rounded-xl text-sm font-semibold hover:bg-primary/90 transition-colors cursor-pointer">
                   {editingDoctor ? 'Update Doctor' : 'Add Doctor'}
                 </button>
               </div>

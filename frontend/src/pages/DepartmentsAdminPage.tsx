@@ -174,7 +174,7 @@ const DepartmentsAdminPage: React.FC = () => {
             </button>
             <button
               onClick={handleOpenAdd}
-              className="flex items-center gap-2 px-5 py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-sm font-semibold shadow-sm transition-colors"
+              className="flex items-center gap-2 px-5 py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-sm font-semibold shadow-sm transition-colors cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               Add Department
@@ -184,8 +184,8 @@ const DepartmentsAdminPage: React.FC = () => {
 
         {/* Notifications */}
         {successMsg && (
-          <div className="flex items-center gap-2 p-4 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 rounded-xl text-sm">
-            <CheckCircle className="w-5 h-5 flex-shrink-0" />
+          <div className="flex items-center gap-2 p-4 bg-green-50 dark:bg-green-950/50 border border-green-300 dark:border-green-700 text-green-800 dark:text-green-200 rounded-xl text-sm">
+            <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-400 flex-shrink-0" />
             <span>{successMsg}</span>
           </div>
         )}
@@ -403,7 +403,7 @@ const DepartmentsAdminPage: React.FC = () => {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="flex items-center gap-2 px-5 py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-sm font-semibold shadow-sm transition-colors disabled:opacity-50"
+                    className="flex items-center gap-2 px-5 py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-sm font-semibold shadow-sm transition-colors disabled:opacity-50 cursor-pointer"
                   >
                     {submitting ? <RefreshCw className="w-4 h-4 animate-spin" /> : null}
                     {editingDept ? 'Update Department' : 'Create Department'}

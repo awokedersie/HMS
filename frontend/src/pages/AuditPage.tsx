@@ -2,8 +2,9 @@ import RoleGuard from '../components/RoleGuard';
 import React, { useState, useEffect } from 'react';
 import api from '../services/api';
 import {
-  Shield, Search, X, ChevronLeft, ChevronRight, Info, Download, RefreshCw
+  Shield, Search, X, Info, Download, RefreshCw
 } from 'lucide-react';
+import TablePagination from '../components/common/TablePagination';
 
 interface AuditLog {
   id: number;
@@ -24,21 +25,20 @@ const AuditPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(15);
   const [total, setTotal] = useState(0);
   const [selectedLog, setSelectedLog] = useState<AuditLog | null>(null);
   const [exporting, setExporting] = useState(false);
-  
-  const LIMIT = 15;
 
   useEffect(() => {
     fetchAuditLogs();
-  }, [page]);
+  }, [page, limit]);
 
   const fetchAuditLogs = async () => {
     setLoading(true);
     try {
-      const offset = (page - 1) * LIMIT;
-      const res = await api.get(`/admin/audit-logs?limit=${LIMIT}&offset=${offset}`);
+      const offset = (page - 1) * limit;
+      const res = await api.get(`/admin/audit-logs?limit=${limit}&offset=${offset}`);
       if (res.data.success) {
         setLogs(res.data.data.logs || []);
         setTotal(res.data.data.total || 0);
@@ -87,8 +87,6 @@ const AuditPage: React.FC = () => {
     log.entity_type?.toLowerCase().includes(search.toLowerCase())
   );
 
-  const totalPages = Math.ceil(total / LIMIT) || 1;
-
   return (
     <RoleGuard allowedRoles={['super_admin']}>
     <div className="space-y-6">
@@ -107,7 +105,7 @@ const AuditPage: React.FC = () => {
           type="button"
           onClick={handleExportCsv}
           disabled={exporting}
-          className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl text-xs font-bold shadow-md transition disabled:opacity-50"
+          className="flex items-center gap-2 px-4 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs font-bold shadow-sm transition disabled:opacity-50 cursor-pointer"
         >
           {exporting ? (
             <>
@@ -136,45 +134,45 @@ const AuditPage: React.FC = () => {
       </div>
 
       {/* Logs Table */}
-      <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden">
+      <div className="bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
         {loading ? (
-          <p className="p-8 text-center text-gray-500">Loading system compliance logs...</p>
+          <p className="p-8 text-center text-muted-foreground">Loading system compliance logs...</p>
         ) : filteredLogs.length === 0 ? (
-          <p className="p-8 text-center text-gray-500">No security audit logs found.</p>
+          <p className="p-8 text-center text-muted-foreground">No security audit logs found.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead className="bg-gray-50 dark:bg-gray-700/50 text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-gray-700">
-                <tr>
-                  <th className="px-5 py-3 font-semibold">Timestamp</th>
-                  <th className="px-5 py-3 font-semibold">Authorized User</th>
-                  <th className="px-5 py-3 font-semibold">Action</th>
-                  <th className="px-5 py-3 font-semibold">Target Entity</th>
-                  <th className="px-5 py-3 font-semibold">Client IP</th>
-                  <th className="px-5 py-3 font-semibold text-right">Details</th>
+            <table className="w-full border-collapse">
+              <thead>
+                <tr className="bg-primary text-primary-foreground">
+                  <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Timestamp</th>
+                  <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Authorized User</th>
+                  <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Action</th>
+                  <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Target Entity</th>
+                  <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Client IP</th>
+                  <th className="px-4 py-3.5 text-right text-xs font-bold tracking-wide select-none whitespace-nowrap">Details</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-gray-700 text-gray-700 dark:text-gray-300">
+              <tbody className="divide-y divide-border text-xs text-foreground">
                 {filteredLogs.map((log) => (
-                  <tr key={log.id} className="hover:bg-gray-50/50 dark:hover:bg-gray-700/30">
-                    <td className="px-5 py-4 text-xs font-mono text-gray-500">
+                  <tr key={log.id} className="hover:bg-primary/[0.03] transition-colors">
+                    <td className="px-4 py-3.5 text-xs font-mono text-gray-500">
                       {new Date(log.timestamp).toLocaleString()}
                     </td>
-                    <td className="px-5 py-4 font-semibold text-gray-900 dark:text-white">
+                    <td className="px-4 py-3.5 font-semibold text-gray-900 dark:text-white">
                       {log.user_email || 'anonymous'}
                       <span className="block text-[10px] font-normal text-gray-400">User ID: #{log.user_id || 0}</span>
                     </td>
-                    <td className="px-5 py-4">
+                    <td className="px-4 py-3.5">
                       <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold font-mono uppercase ${getActionColor(log.action)}`}>
                         {log.action}
                       </span>
                     </td>
-                    <td className="px-5 py-4 font-medium text-gray-600 dark:text-gray-400">
+                    <td className="px-4 py-3.5 font-medium text-gray-600 dark:text-gray-400">
                       <span className="capitalize">{log.entity_type || 'N/A'}</span>
                       {log.entity_id && <span className="text-xs font-mono bg-gray-100 dark:bg-gray-700 px-1 py-0.5 rounded ml-1">#{log.entity_id}</span>}
                     </td>
-                    <td className="px-5 py-4 text-xs font-mono text-gray-500">{log.ip_address || '127.0.0.1'}</td>
-                    <td className="px-5 py-4 text-right">
+                    <td className="px-4 py-3.5 text-xs font-mono text-gray-500">{log.ip_address || '127.0.0.1'}</td>
+                    <td className="px-4 py-3.5 text-right">
                       <button
                         onClick={() => setSelectedLog(log)}
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-gray-100 dark:bg-gray-700 hover:bg-gray-250 dark:hover:bg-gray-600 rounded-lg text-xs font-bold text-gray-700 dark:text-gray-300"
@@ -190,27 +188,15 @@ const AuditPage: React.FC = () => {
         )}
 
         {/* Pagination footer */}
-        <div className="flex items-center justify-between border-t border-gray-100 dark:border-gray-700 px-5 py-4 bg-gray-50/50 dark:bg-gray-800/50">
-          <span className="text-xs text-gray-500">
-            Showing Page {page} of {totalPages} ({total} entries total)
-          </span>
-          <div className="flex gap-2">
-            <button
-              onClick={() => setPage(p => Math.max(p - 1, 1))}
-              disabled={page === 1}
-              className="p-1.5 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-50"
-            >
-              <ChevronLeft className="w-4 h-4 text-gray-600 dark:text-gray-400" />
-            </button>
-            <button
-              onClick={() => setPage(p => Math.min(p + 1, totalPages))}
-              disabled={page === totalPages}
-              className="p-1.5 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-50"
-            >
-              <ChevronRight className="w-4 h-4 text-gray-600 dark:text-gray-400" />
-            </button>
-          </div>
-        </div>
+        <TablePagination
+          page={page}
+          limit={limit}
+          totalItems={total}
+          onPageChange={setPage}
+          onLimitChange={(l) => { setLimit(l); setPage(1); }}
+          pageSizeOptions={[10, 15, 25, 50]}
+          itemLabel="audit entries"
+        />
       </div>
 
       {/* Modal: View Change Diff details */}

@@ -4,17 +4,17 @@ import api from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import {
   QrCode, CalendarDays, ClipboardList, Users,
-  Pill, FlaskConical, ArrowRight, RefreshCw, Stethoscope, ChevronRight
+  Pill, RefreshCw, Stethoscope, ArrowUpRight, LayoutGrid
 } from 'lucide-react';
 import WristbandScannerModal from '../components/WristbandScannerModal';
+import { getRolePatientWorkflowUrl, getRoleWorkflowLabel } from '../utils/roleWorkflowRouting';
+import { getUserDisplayName } from '../utils/format';
+import RoleDashboardCharts from '../components/dashboard/RoleDashboardCharts';
 import {
-  DashboardHeader,
-  WelcomeBanner,
   StatisticCard,
-  ChartCard,
-  EmptyState,
   ErrorBanner
 } from '../components/common/PremiumUI';
+import { TablePagination, useClientPagination } from '../components/common/TablePagination';
 
 interface DoctorDashboardData {
   stats: {
@@ -23,27 +23,15 @@ interface DoctorDashboardData {
     activePatients: number;
     prescriptions: number;
     labTests: number;
+    vitalsCount: number;
   };
+  appointmentBreakdown: Array<{ name: string; value: number }>;
   appointments: Array<{
     id: number;
     patient_name: string;
     appointment_date: string;
     status: string;
     reason: string;
-  }>;
-  vitals: Array<{
-    id: number;
-    patient_name: string;
-    oxygen_saturation: number | string;
-    heart_rate: number | string;
-    recorded_at: string;
-  }>;
-  prescriptions: Array<{
-    id: number;
-    patient_name: string;
-    medication_name: string;
-    dosage: string;
-    frequency: string;
   }>;
   labTests: Array<{
     id: number;
@@ -60,12 +48,14 @@ const DoctorDashboardPage: React.FC = () => {
   const navigate = useNavigate();
   const [data, setData] = useState<DoctorDashboardData | null>(null);
   const [showScannerModal, setShowScannerModal] = useState(false);
+  const appointmentsPag = useClientPagination(data?.appointments || [], 5);
+  const labTestsPag = useClientPagination(data?.labTests || [], 5);
 
-  const handlePatientScanVerified = (result: any) => {
+  const handlePatientScanContinue = (result: any) => {
     setShowScannerModal(false);
     const patient = result?.patient;
     if (patient?.id) {
-      navigate(`/consultation?patient_id=${patient.id}`);
+      navigate(getRolePatientWorkflowUrl(user?.role || 'doctor', patient.id));
     }
   };
 
@@ -91,7 +81,7 @@ const DoctorDashboardPage: React.FC = () => {
         return acc;
       }, {});
 
-      const upcoming = appointments.filter((item: any) => ['scheduled', 'confirmed'].includes(item.status)).slice(0, 6);
+      const upcoming = appointments.filter((item: any) => ['scheduled', 'confirmed'].includes(item.status));
       const patientFocus = Array.from(new Set(vitals.map((item: any) => item.patient_name).filter(Boolean))).length;
 
       setData({
@@ -101,11 +91,14 @@ const DoctorDashboardPage: React.FC = () => {
           activePatients: patientFocus,
           prescriptions: prescriptions.length,
           labTests: labTests.length,
+          vitalsCount: vitals.length,
         },
+        appointmentBreakdown: Object.entries(appointmentSummary).map(([status, count]) => ({
+          name: status.charAt(0).toUpperCase() + status.slice(1).replace('_', ' '),
+          value: count,
+        })),
         appointments: upcoming,
-        vitals: vitals.slice(0, 5),
-        prescriptions: prescriptions.slice(0, 5),
-        labTests: labTests.slice(0, 5),
+        labTests,
       });
     } catch (err: any) {
       setError(err?.response?.data?.message || 'Unable to load doctor dashboard.');
@@ -118,54 +111,60 @@ const DoctorDashboardPage: React.FC = () => {
     fetchDoctorDashboard();
   }, []);
 
-  const doctorCards = useMemo(() => [
-    { label: 'Today Appointments', amharic: 'የዛሬ ቀጠሮ', value: data?.stats.todayAppointments ?? 0, icon: CalendarDays, variant: 'blue' as const, subtitle: 'Scheduled visits' },
-    { label: 'Pending Review', amharic: 'የሚጠበቁ', value: data?.stats.pendingAppointments ?? 0, icon: ClipboardList, variant: 'amber' as const, subtitle: 'Awaiting doctor' },
-    { label: 'Active Patients', amharic: 'ንቁ ታካሚዎች', value: data?.stats.activePatients ?? 0, icon: Users, variant: 'cyan' as const, subtitle: 'Assigned today' },
-    { label: 'Prescriptions', amharic: 'የታዘዙ መድኃኒት', value: data?.stats.prescriptions ?? 0, icon: Pill, variant: 'purple' as const, subtitle: 'Rx issued' },
-    { label: 'Lab Tests', amharic: 'የላብራቶሪ ምርመራ', value: data?.stats.labTests ?? 0, icon: FlaskConical, variant: 'teal' as const, subtitle: 'Diagnostic orders' },
+  const activityBarData = useMemo(() => [
+    { label: 'Appointments', count: data?.stats.todayAppointments ?? 0 },
+    { label: 'Vitals', count: data?.stats.vitalsCount ?? 0 },
+    { label: 'Prescriptions', count: data?.stats.prescriptions ?? 0 },
+    { label: 'Lab Orders', count: data?.stats.labTests ?? 0 },
   ], [data]);
 
+  const rawDoctorName = getUserDisplayName(user, 'Physician');
+  const doctorName = rawDoctorName.replace(/^Dr\.?\s+/i, '');
+
   return (
-    <div className="space-y-6">
-      {/* ── 1. Doctor Dashboard Header ───────────────────────────────── */}
-      <DashboardHeader
-        title="Physician Clinical Overview"
-        amharicTitle="የሀኪም ክሊኒካል ማጠቃለያ"
-        subtitle="Patient consultations, incoming lab results, electronic prescriptions, and appointment schedule"
-        badge="Attending Physician"
-        icon={Stethoscope}
-        actions={
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => navigate('/consultation')}
-              className="h-9 px-3.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold shadow-xs transition active:scale-95 flex items-center gap-1.5 cursor-pointer"
-            >
-              <Stethoscope className="w-4 h-4" />
-              <span>Consultation Desk</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowScannerModal(true)}
-              className="h-9 px-3.5 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-600 dark:text-cyan-300 border border-cyan-500/25 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
-            >
-              <QrCode className="w-4 h-4" />
-              <span>Scan Patient</span>
-            </button>
-            <button
-              type="button"
-              onClick={fetchDoctorDashboard}
-              disabled={loading}
-              className="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 flex items-center justify-center gap-1.5 transition cursor-pointer"
-              title="Refresh dashboard"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              <span className="hidden sm:inline">Refresh</span>
-            </button>
+    <div className="space-y-5">
+      {/* ── 1. Welcome & Header Row ───────────────────────────────── */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+            <LayoutGrid className="w-4 h-4" />
           </div>
-        }
-      />
+          <div>
+            <h1 className="text-lg sm:text-xl font-bold text-foreground tracking-tight leading-tight">
+              Welcome, Dr. {doctorName}
+            </h1>
+            <p className="text-xs text-muted-foreground">Clinical Overview</p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => navigate('/consultation')}
+            className="h-9 px-3.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold shadow-xs transition active:scale-95 flex items-center gap-1.5 cursor-pointer"
+          >
+            <Stethoscope className="w-4 h-4" />
+            <span>Consultation Desk</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowScannerModal(true)}
+            className="h-9 px-3 rounded-xl bg-primary/10 hover:bg-primary/15 text-primary border border-primary/25 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+          >
+            <QrCode className="w-4 h-4" />
+            <span>Scan QR</span>
+          </button>
+          <button
+            type="button"
+            onClick={fetchDoctorDashboard}
+            disabled={loading}
+            className="h-9 w-9 rounded-xl bg-card hover:bg-secondary border border-border text-muted-foreground hover:text-foreground disabled:opacity-50 flex items-center justify-center transition cursor-pointer"
+            title="Refresh dashboard"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-primary' : ''}`} />
+          </button>
+        </div>
+      </div>
 
       {error && (
         <ErrorBanner
@@ -177,230 +176,190 @@ const DoctorDashboardPage: React.FC = () => {
         />
       )}
 
-      {/* ── 2. Luminous Welcome Banner ───────────────────────────────── */}
-      <WelcomeBanner
-        userName={`Dr. ${user?.firstName || 'Physician'} ${user?.lastName || ''}`}
-        roleName="Attending Physician"
-        departmentName="Medical Consultation & Diagnostics"
-        metrics={[
-          { label: 'Appointments', value: data?.stats.todayAppointments ?? 0 },
-          { label: 'Pending Review', value: data?.stats.pendingAppointments ?? 0 },
-          { label: 'Active Patients', value: data?.stats.activePatients ?? 0 },
-        ]}
+      {/* ── 2. 4 KPI Cards Row ─────────────────────────────────────── */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <StatisticCard
+          title="Appointments"
+          value={loading ? '—' : (data?.stats.todayAppointments ?? 0)}
+          icon={CalendarDays}
+          variant="blue"
+          subtitle="Scheduled visits"
+          onClick={() => navigate('/appointments')}
+        />
+        <StatisticCard
+          title="Pending Review"
+          value={loading ? '—' : (data?.stats.pendingAppointments ?? 0)}
+          icon={ClipboardList}
+          variant="blue"
+          subtitle="Awaiting consultation"
+          onClick={() => navigate('/consultation')}
+        />
+        <StatisticCard
+          title="Active Patients"
+          value={loading ? '—' : (data?.stats.activePatients ?? 0)}
+          icon={Users}
+          variant="blue"
+          subtitle="With recorded vitals"
+          onClick={() => navigate('/patients')}
+        />
+        <StatisticCard
+          title="Prescriptions & Labs"
+          value={loading ? '—' : ((data?.stats.prescriptions ?? 0) + (data?.stats.labTests ?? 0))}
+          icon={Pill}
+          variant="blue"
+          subtitle={`${data?.stats.prescriptions ?? 0} Rx · ${data?.stats.labTests ?? 0} Labs`}
+          onClick={() => navigate('/prescriptions')}
+        />
+      </div>
+
+      {/* ── 3. Visual Charts Row ───────────────────────────────────── */}
+      <RoleDashboardCharts
+        loading={loading}
+        donutTitle="Appointments Status"
+        totalLabel="Total Visits"
+        totalValue={data?.stats.todayAppointments ?? 0}
+        donutData={data?.appointmentBreakdown || []}
+        donutActionLabel="Schedule"
+        onDonutAction={() => navigate('/appointments')}
+        barTitle="Clinical Activity"
+        barSubtitle="Appointments, vitals, prescriptions, and diagnostic orders"
+        barTotalLabel="Total Records"
+        barTotalValue={activityBarData.reduce((s, x) => s + x.count, 0)}
+        barData={activityBarData}
+        barSeriesName="Records"
       />
 
-      {/* ── 2. Gradient Statistic Cards ─────────────────────────────── */}
-      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4">
-        {doctorCards.map((card, idx) => (
-          <StatisticCard
-            key={idx}
-            title={card.label}
-            amharicTitle={card.amharic}
-            value={loading ? '—' : card.value}
-            icon={card.icon}
-            variant={card.variant}
-            subtitle={card.subtitle}
-          />
-        ))}
-      </div>
-
-      {/* ── 3. Main Clinical Workspace (Appointments & Latest Vitals) ── */}
-      <div className="grid gap-6 xl:grid-cols-3">
+      {/* ── 4. Compact 5-Row Clinical Tables ───────────────────────── */}
+      <div className="grid gap-5 lg:grid-cols-2">
         {/* Upcoming Appointments */}
-        <div className="xl:col-span-2">
-          <ChartCard
-            title="Today Scheduled Appointments"
-            subtitle="Patients queued for direct outpatient consultation"
-            actions={
-              <button
-                onClick={() => navigate('/appointments')}
-                className="text-xs font-bold text-cyan-600 dark:text-cyan-400 hover:underline flex items-center gap-1 cursor-pointer"
-              >
-                <span>View Full Schedule</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            }
-          >
-            {loading ? (
-              <div className="py-12 text-center text-slate-400 text-xs">Loading appointments telemetry...</div>
-            ) : data?.appointments && data.appointments.length > 0 ? (
-              <div className="space-y-2.5">
-                {data.appointments.map(item => (
-                  <div
-                    key={item.id}
-                    onClick={() => navigate('/consultation')}
-                    className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 dark:bg-navy-900 border border-slate-200/80 dark:border-navy-800 hover:border-cyan-500/40 hover:bg-slate-100/60 dark:hover:bg-navy-850 transition-all cursor-pointer group"
-                  >
-                    <div className="min-w-0 pr-3">
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-sm text-slate-900 dark:text-white truncate">
+        <div className="rounded-2xl bg-card border border-border p-5 shadow-2xs">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-base font-bold text-foreground tracking-tight">Upcoming Appointments</h3>
+            <button
+              type="button"
+              onClick={() => navigate('/appointments')}
+              className="text-xs font-semibold text-primary hover:underline flex items-center gap-1 cursor-pointer"
+            >
+              <span>Full Schedule</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <div className="rounded-xl border border-border bg-card overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="bg-primary text-primary-foreground">
+                    <th className="px-4 py-3 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Patient</th>
+                    <th className="px-4 py-3 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Reason</th>
+                    <th className="px-4 py-3 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Status</th>
+                    <th className="px-4 py-3 text-right text-xs font-bold tracking-wide select-none whitespace-nowrap">Time</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border text-xs">
+                  {appointmentsPag.totalItems === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">
+                        {loading ? 'Loading appointments...' : 'No upcoming appointments'}
+                      </td>
+                    </tr>
+                  ) : (
+                    appointmentsPag.paginatedItems.map(item => (
+                      <tr
+                        key={item.id}
+                        onClick={() => navigate('/consultation')}
+                        className="hover:bg-primary/[0.03] transition-colors cursor-pointer"
+                      >
+                        <td className="px-4 py-3 font-semibold text-foreground truncate max-w-[140px]">
                           {item.patient_name || 'Patient'}
-                        </span>
-                        <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-600 dark:text-cyan-300 border border-cyan-500/20">
-                          {item.status}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                        {item.reason || 'General clinical follow-up'}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-3 shrink-0 text-right">
-                      <div className="text-xs text-slate-500 dark:text-slate-400 font-mono">
-                        {new Date(item.appointment_date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                      </div>
-                      <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-cyan-400 transition-transform group-hover:translate-x-0.5" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <EmptyState
-                title="No Upcoming Appointments"
-                description="No patients are currently scheduled for this window. Walk-ins from reception will appear automatically."
-              />
-            )}
-          </ChartCard>
-        </div>
-
-        {/* Latest Clinical Vitals */}
-        <div>
-          <ChartCard
-            title="Recent Intake Vitals"
-            subtitle="Pre-consultation observations from triage nurses"
-            actions={
-              <button
-                onClick={() => navigate('/vitals')}
-                className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline flex items-center gap-1 cursor-pointer"
-              >
-                <span>Vitals Log</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            }
-          >
-            {loading ? (
-              <div className="py-12 text-center text-slate-400 text-xs">Loading vitals stream...</div>
-            ) : data?.vitals && data.vitals.length > 0 ? (
-              <div className="space-y-2.5">
-                {data.vitals.map(item => (
-                  <div
-                    key={item.id}
-                    className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 space-y-1.5"
-                  >
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-bold text-slate-900 dark:text-white truncate">
-                        {item.patient_name}
-                      </span>
-                      <span className="text-[10px] text-slate-400 font-mono">
-                        {new Date(item.recorded_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2 text-xs font-mono font-bold">
-                      <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                        HR: {item.heart_rate || '—'} bpm
-                      </span>
-                      <span className="px-2 py-0.5 rounded-md bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/20">
-                        SpO₂: {item.oxygen_saturation || '—'}%
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <EmptyState
-                title="No Recent Observations"
-                description="Nursing staff have not recorded vitals for pending patients yet."
-              />
-            )}
-          </ChartCard>
-        </div>
-      </div>
-
-      {/* ── 4. Diagnostics & Prescriptions Activity ───────────────────── */}
-      <div className="grid gap-6 xl:grid-cols-2">
-        {/* Prescriptions */}
-        <ChartCard
-          title="Recent Electronic Prescriptions"
-          subtitle="Medications ordered during today's clinical encounters"
-          actions={
-            <button
-              onClick={() => navigate('/prescriptions')}
-              className="text-xs font-bold text-purple-600 dark:text-purple-400 hover:underline flex items-center gap-1 cursor-pointer"
-            >
-              <span>Pharmacy Orders</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          }
-        >
-          {loading ? (
-            <div className="py-8 text-center text-slate-400 text-xs">Loading prescriptions...</div>
-          ) : data?.prescriptions && data.prescriptions.length > 0 ? (
-            <div className="space-y-2">
-              {data.prescriptions.map(item => (
-                <div
-                  key={item.id}
-                  className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 text-xs"
-                >
-                  <div>
-                    <p className="font-bold text-slate-900 dark:text-white">{item.medication_name}</p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      {item.patient_name} • {item.dosage} • {item.frequency}
-                    </p>
-                  </div>
-                  <span className="px-2 py-0.5 rounded-md bg-purple-500/10 text-purple-600 dark:text-purple-300 font-bold text-[10px]">
-                    Rx Active
-                  </span>
-                </div>
-              ))}
+                        </td>
+                        <td className="px-4 py-3 text-muted-foreground truncate max-w-[150px]">
+                          {item.reason || 'Consultation'}
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-primary/10 text-primary capitalize">
+                            {item.status}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-right text-muted-foreground font-mono">
+                          {new Date(item.appointment_date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
             </div>
-          ) : (
-            <EmptyState
-              title="No Prescriptions Issued"
-              description="No active prescriptions have been logged for this shift yet."
+            <TablePagination
+              page={appointmentsPag.page}
+              limit={appointmentsPag.limit}
+              totalItems={appointmentsPag.totalItems}
+              onPageChange={appointmentsPag.setPage}
+              onLimitChange={appointmentsPag.setLimit}
+              pageSizeOptions={[5, 10, 25]}
+              itemLabel="appointments"
+              roundedFooter={false}
             />
-          )}
-        </ChartCard>
+          </div>
+        </div>
 
-        {/* Lab Test Queue */}
-        <ChartCard
-          title="Laboratory Diagnostic Orders"
-          subtitle="Real-time test processing and abnormal result alerts"
-          actions={
+        {/* Recent Laboratory Orders */}
+        <div className="rounded-2xl bg-card border border-border p-5 shadow-2xs">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-base font-bold text-foreground tracking-tight">Recent Lab Orders</h3>
             <button
+              type="button"
               onClick={() => navigate('/lab-tests')}
-              className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline flex items-center gap-1 cursor-pointer"
+              className="text-xs font-semibold text-primary hover:underline flex items-center gap-1 cursor-pointer"
             >
-              <span>All Lab Orders</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <span>All Orders</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
             </button>
-          }
-        >
-          {loading ? (
-            <div className="py-8 text-center text-slate-400 text-xs">Loading laboratory orders...</div>
-          ) : data?.labTests && data.labTests.length > 0 ? (
-            <div className="space-y-2">
-              {data.labTests.map(item => (
-                <div
-                  key={item.id}
-                  className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 text-xs"
-                >
-                  <div>
-                    <p className="font-bold text-slate-900 dark:text-white">{item.test_name}</p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">{item.patient_name}</p>
-                  </div>
-                  <span className="px-2 py-0.5 rounded-md bg-teal-500/10 text-teal-600 dark:text-teal-300 font-bold text-[10px] uppercase">
-                    {item.status || 'Pending'}
-                  </span>
-                </div>
-              ))}
+          </div>
+          <div className="rounded-xl border border-border bg-card overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="bg-primary text-primary-foreground">
+                    <th className="px-4 py-3 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Test</th>
+                    <th className="px-4 py-3 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Patient</th>
+                    <th className="px-4 py-3 text-right text-xs font-bold tracking-wide select-none whitespace-nowrap">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border text-xs">
+                  {labTestsPag.totalItems === 0 ? (
+                    <tr>
+                      <td colSpan={3} className="px-4 py-8 text-center text-muted-foreground">
+                        {loading ? 'Loading lab orders...' : 'No lab orders recorded'}
+                      </td>
+                    </tr>
+                  ) : (
+                    labTestsPag.paginatedItems.map(item => (
+                      <tr key={item.id} className="hover:bg-primary/[0.03] transition-colors">
+                        <td className="px-4 py-3 font-semibold text-foreground truncate max-w-[150px]">{item.test_name}</td>
+                        <td className="px-4 py-3 text-muted-foreground truncate max-w-[140px]">{item.patient_name}</td>
+                        <td className="px-4 py-3 text-right">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-primary/10 text-primary uppercase">
+                            {item.status || 'Pending'}
+                          </span>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
             </div>
-          ) : (
-            <EmptyState
-              title="No Laboratory Tests Queued"
-              description="All diagnostic requests have been fulfilled or none are pending."
+            <TablePagination
+              page={labTestsPag.page}
+              limit={labTestsPag.limit}
+              totalItems={labTestsPag.totalItems}
+              onPageChange={labTestsPag.setPage}
+              onLimitChange={labTestsPag.setLimit}
+              pageSizeOptions={[5, 10, 25]}
+              itemLabel="lab orders"
+              roundedFooter={false}
             />
-          )}
-        </ChartCard>
+          </div>
+        </div>
       </div>
 
       {/* ── 5. Wristband Scanner Modal ──────────────────────────────── */}
@@ -408,8 +367,8 @@ const DoctorDashboardPage: React.FC = () => {
         <WristbandScannerModal
           isOpen={showScannerModal}
           onClose={() => setShowScannerModal(false)}
-          onPatientVerified={handlePatientScanVerified}
-          continueLabel="Open Clinical Consultation"
+          onContinue={handlePatientScanContinue}
+          continueLabel={`Open in ${getRoleWorkflowLabel(user?.role || 'doctor')}`}
         />
       )}
     </div>

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../services/api';
 import { Plus, Search, X, Edit, Trash2, AlertTriangle } from 'lucide-react';
+import { TablePagination, useClientPagination } from '../components/common/TablePagination';
 
 interface Medicine {
   id: number;
@@ -100,6 +101,15 @@ const MedicinesPage: React.FC = () => {
     m.category?.toLowerCase().includes(search.toLowerCase())
   );
 
+  const {
+    page,
+    limit,
+    setPage,
+    setLimit,
+    totalItems,
+    paginatedItems: paginatedMedicines,
+  } = useClientPagination(filtered || []);
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -120,50 +130,50 @@ const MedicinesPage: React.FC = () => {
           className="w-full pl-10 pr-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500" />
       </div>
 
-      <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden">
+      <div className="bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead className="bg-gray-50 dark:bg-gray-700">
-              <tr>
+          <table className="w-full border-collapse">
+            <thead>
+              <tr className="bg-primary text-primary-foreground">
                 {['Name', 'Generic Name', 'Category', 'Unit', 'Price', 'In Stock', 'Expiry', 'Actions'].map(h => (
-                  <th key={h} className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">{h}</th>
+                  <th key={h} className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">{h}</th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+            <tbody className="divide-y divide-border text-xs">
               {loading ? (
-                <tr><td colSpan={8} className="px-4 py-8 text-center text-gray-400">Loading...</td></tr>
+                <tr><td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">Loading...</td></tr>
               ) : filtered.length === 0 ? (
-                <tr><td colSpan={8} className="px-4 py-8 text-center text-gray-400">No medicines found</td></tr>
-              ) : filtered.map(m => {
+                <tr><td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">No medicines found</td></tr>
+              ) : paginatedMedicines.map(m => {
                 const isLowStock = m.stock_quantity <= 10;
                 const isExpiringSoon = m.nearest_expiry && new Date(m.nearest_expiry) < new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
                 return (
-                  <tr key={m.id} className="hover:bg-gray-50 dark:hover:bg-gray-750">
-                    <td className="px-4 py-3">
-                      <div className="text-sm font-medium text-gray-900 dark:text-white">{m.name}</div>
-                      {m.manufacturer && <div className="text-xs text-gray-500 dark:text-gray-400">{m.manufacturer}</div>}
+                  <tr key={m.id} className="hover:bg-primary/[0.03] transition-colors">
+                    <td className="px-4 py-3.5">
+                      <div className="text-sm font-medium text-foreground">{m.name}</div>
+                      {m.manufacturer && <div className="text-xs text-muted-foreground">{m.manufacturer}</div>}
                     </td>
-                    <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-400">{m.generic_name || '—'}</td>
-                    <td className="px-4 py-3">
-                      {m.category && <span className="px-2 py-0.5 text-xs font-medium bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 rounded-full">{m.category}</span>}
+                    <td className="px-4 py-3.5 text-sm text-muted-foreground">{m.generic_name || '—'}</td>
+                    <td className="px-4 py-3.5">
+                      {m.category && <span className="px-2 py-0.5 text-xs font-medium bg-muted text-muted-foreground rounded-full">{m.category}</span>}
                     </td>
-                    <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-400">{m.unit || '—'}</td>
-                    <td className="px-4 py-3 text-sm font-medium text-gray-900 dark:text-white">${parseFloat(String(m.unit_price)).toFixed(2)}</td>
-                    <td className="px-4 py-3">
-                      <div className={`flex items-center gap-1 text-sm font-medium ${isLowStock ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-white'}`}>
+                    <td className="px-4 py-3.5 text-sm text-muted-foreground">{m.unit || '—'}</td>
+                    <td className="px-4 py-3.5 text-sm font-medium text-foreground">{parseFloat(String(m.unit_price)).toFixed(2)} ETB</td>
+                    <td className="px-4 py-3.5">
+                      <div className={`flex items-center gap-1 text-sm font-medium ${isLowStock ? 'text-red-600 dark:text-red-400' : 'text-foreground'}`}>
                         {isLowStock && <AlertTriangle className="w-4 h-4" />}
                         {m.stock_quantity}
                       </div>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3.5">
                       {m.nearest_expiry ? (
-                        <span className={`text-xs ${isExpiringSoon ? 'text-red-600 dark:text-red-400 font-medium' : 'text-gray-500 dark:text-gray-400'}`}>
+                        <span className={`text-xs ${isExpiringSoon ? 'text-red-600 dark:text-red-400 font-medium' : 'text-muted-foreground'}`}>
                           {new Date(m.nearest_expiry).toLocaleDateString()}
                         </span>
                       ) : '—'}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3.5">
                       <div className="flex items-center gap-2">
                         <button onClick={() => handleAddStock(m)} title="Add Stock" className="text-green-600 hover:text-green-800 dark:text-green-400 text-xs font-medium">+Stock</button>
                         <button onClick={() => handleEdit(m)} className="text-blue-600 hover:text-blue-800 dark:text-blue-400"><Edit className="w-4 h-4" /></button>
@@ -176,6 +186,14 @@ const MedicinesPage: React.FC = () => {
             </tbody>
           </table>
         </div>
+        <TablePagination
+          page={page}
+          limit={limit}
+          totalItems={totalItems}
+          onPageChange={setPage}
+          onLimitChange={setLimit}
+          itemLabel="medicines"
+        />
       </div>
 
       {/* Add/Edit Medicine Modal */}
@@ -218,7 +236,7 @@ const MedicinesPage: React.FC = () => {
                     className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500" placeholder="e.g. Tablet, ml" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Unit Price ($) *</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Unit Price (ETB) *</label>
                   <input type="number" step="0.01" required value={formData.unit_price} onChange={e => setFormData({ ...formData, unit_price: e.target.value })}
                     className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500" />
                 </div>
@@ -281,7 +299,7 @@ const MedicinesPage: React.FC = () => {
               </div>
               <div className="flex justify-end gap-3 pt-2">
                 <button type="button" onClick={() => setShowStockModal(false)} className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700">Cancel</button>
-                <button type="submit" className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700">Add Stock</button>
+                <button type="submit" className="px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors cursor-pointer">Add Stock</button>
               </div>
             </form>
           </div>

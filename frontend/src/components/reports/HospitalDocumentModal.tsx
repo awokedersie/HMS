@@ -27,36 +27,34 @@ export type HospitalDocumentType =
 interface DocumentMeta {
   id: HospitalDocumentType;
   titleEn: string;
-  titleAm: string;
   category: 'Patient Records' | 'Clinical' | 'Diagnostics' | 'Pharmacy' | 'Billing & Administration';
   code: string;
 }
 
 export const HOSPITAL_DOCUMENTS: DocumentMeta[] = [
-  { id: 'patient_registration', titleEn: 'Patient Registration Form', titleAm: 'የታካሚ ምዝገባ ቅጽ', category: 'Patient Records', code: 'AKEH-REG-01' },
-  { id: 'patient_id_card', titleEn: 'Patient Identification Card', titleAm: 'የታካሚ መታወቂያ ካርድ', category: 'Patient Records', code: 'AKEH-IDC-02' },
-  { id: 'medical_history', titleEn: 'Patient Medical History Summary', titleAm: 'የሕክምና ታሪክ ማጠቃለያ', category: 'Patient Records', code: 'AKEH-MHR-03' },
-  { id: 'doctor_consultation', titleEn: 'Doctor Consultation Report', titleAm: 'የሐኪም ምርመራ ሪፖርት', category: 'Clinical', code: 'AKEH-DCR-04' },
-  { id: 'nurse_care_notes', titleEn: 'Nurse Care & Shift Notes', titleAm: 'የነርሶች እንክብካቤ እና ፈረቃ ማስታወሻ', category: 'Clinical', code: 'AKEH-NCN-05' },
-  { id: 'triage_assessment', titleEn: 'Triage Assessment Sheet', titleAm: 'የትሪያጅ ምርመራ ወረቀት', category: 'Clinical', code: 'AKEH-TAS-06' },
-  { id: 'lab_test_request', titleEn: 'Laboratory Test Request Order', titleAm: 'የላብራቶሪ ምርመራ ትዕዛዝ', category: 'Diagnostics', code: 'AKEH-LTR-07' },
-  { id: 'lab_test_result', titleEn: 'Laboratory Test Result Report', titleAm: 'የላብራቶሪ ውጤት ሪፖርት', category: 'Diagnostics', code: 'AKEH-LRS-08' },
-  { id: 'prescription_slip', titleEn: 'Electronic Prescription Slip', titleAm: 'የሕክምና መድኃኒት ማዘዣ', category: 'Pharmacy', code: 'AKEH-RXS-09' },
-  { id: 'pharmacy_dispense', titleEn: 'Pharmacy Dispense Receipt', titleAm: 'የመድኃኒት መስጫ ደረሰኝ', category: 'Pharmacy', code: 'AKEH-PDR-10' },
-  { id: 'pharmacy_inventory', titleEn: 'Pharmacy Inventory & Reorder Report', titleAm: 'የመድኃኒት ክምችት ሪፖርት', category: 'Pharmacy', code: 'AKEH-PIR-11' },
-  { id: 'inpatient_admission', titleEn: 'Inpatient Ward Admission Form', titleAm: 'የሆስፒታል ተኝቶ ህክምና ቅጽ', category: 'Clinical', code: 'AKEH-IWF-12' },
-  { id: 'discharge_summary', titleEn: 'Patient Discharge Summary', titleAm: 'የሆስፒታል መልቀቂያ ማጠቃለያ', category: 'Clinical', code: 'AKEH-PDS-13' },
-  { id: 'hospital_invoice', titleEn: 'Official Billing Invoice (ETB)', titleAm: 'የሆስፒታል ሂሳብ ደረሰኝ', category: 'Billing & Administration', code: 'AKEH-INV-14' },
-  { id: 'payment_receipt', titleEn: 'Electronic Payment Receipt (Telebirr/CBE)', titleAm: 'ክፍያ ማረጋገጫ ደረሰኝ', category: 'Billing & Administration', code: 'AKEH-RCP-15' },
-  { id: 'department_revenue', titleEn: 'Department Financial & Revenue Report', titleAm: 'የክፍሎች ገቢና ፋይናንስ ሪፖርት', category: 'Billing & Administration', code: 'AKEH-DFR-16' },
-  { id: 'monthly_statistics', titleEn: 'Monthly Hospital Statistical Report', titleAm: 'ወርሃዊ የሆስፒታል ስታቲስቲክስ', category: 'Billing & Administration', code: 'AKEH-MSR-17' },
+  { id: 'patient_registration', titleEn: 'Patient Registration Form', category: 'Patient Records', code: 'AKEH-REG-01' },
+  { id: 'patient_id_card', titleEn: 'Patient Identification Card', category: 'Patient Records', code: 'AKEH-IDC-02' },
+  { id: 'medical_history', titleEn: 'Patient Medical History Summary', category: 'Patient Records', code: 'AKEH-MHR-03' },
+  { id: 'doctor_consultation', titleEn: 'Doctor Consultation Report', category: 'Clinical', code: 'AKEH-DCR-04' },
+  { id: 'nurse_care_notes', titleEn: 'Nurse Care & Shift Notes', category: 'Clinical', code: 'AKEH-NCN-05' },
+  { id: 'triage_assessment', titleEn: 'Triage Assessment Sheet', category: 'Clinical', code: 'AKEH-TAS-06' },
+  { id: 'lab_test_request', titleEn: 'Laboratory Test Request Order', category: 'Diagnostics', code: 'AKEH-LTR-07' },
+  { id: 'lab_test_result', titleEn: 'Laboratory Test Result Report', category: 'Diagnostics', code: 'AKEH-LRS-08' },
+  { id: 'prescription_slip', titleEn: 'Electronic Prescription Slip', category: 'Pharmacy', code: 'AKEH-RXS-09' },
+  { id: 'pharmacy_dispense', titleEn: 'Pharmacy Dispense Receipt', category: 'Pharmacy', code: 'AKEH-PDR-10' },
+  { id: 'pharmacy_inventory', titleEn: 'Pharmacy Inventory & Reorder Report', category: 'Pharmacy', code: 'AKEH-PIR-11' },
+  { id: 'inpatient_admission', titleEn: 'Inpatient Ward Admission Form', category: 'Clinical', code: 'AKEH-IWF-12' },
+  { id: 'discharge_summary', titleEn: 'Patient Discharge Summary', category: 'Clinical', code: 'AKEH-PDS-13' },
+  { id: 'hospital_invoice', titleEn: 'Official Billing Invoice (ETB)', category: 'Billing & Administration', code: 'AKEH-INV-14' },
+  { id: 'payment_receipt', titleEn: 'Electronic Payment Receipt (Telebirr/CBE)', category: 'Billing & Administration', code: 'AKEH-RCP-15' },
+  { id: 'department_revenue', titleEn: 'Department Financial & Revenue Report', category: 'Billing & Administration', code: 'AKEH-DFR-16' },
+  { id: 'monthly_statistics', titleEn: 'Monthly Hospital Statistical Report', category: 'Billing & Administration', code: 'AKEH-MSR-17' },
 ];
 
 interface DemoPatient {
   id: number;
   mrn: string;
   name: string;
-  nameAm: string;
   age: number;
   gender: string;
   phone: string;
@@ -68,11 +66,11 @@ interface DemoPatient {
 }
 
 const DEMO_PATIENTS: DemoPatient[] = [
-  { id: 1, mrn: 'PAT-0001', name: 'Lake Awraris', nameAm: 'ላቀ አውራሪስ', age: 26, gender: 'Male', phone: '0947807133', blood: 'O+', allergies: 'Penicillin (Severe anaphylaxis)', address: 'Kebele 01, Alem Ketema, Amhara', emergencyContact: '+251 91 199 0000', qrToken: 'AKEH-PAT-0001-QR-SECURE-TOKEN-LAKE' },
-  { id: 2, mrn: 'PAT-0002', name: 'Azanaw Nega', nameAm: 'አዛናው ነጋ', age: 48, gender: 'Male', phone: '0911223344', blood: 'A+', allergies: 'None known', address: 'Kebele 02, Alem Ketema, Amhara', emergencyContact: '+251 92 123 4567', qrToken: 'AKEH-PAT-0002-QR-SECURE-TOKEN-AZANAW' },
-  { id: 3, mrn: 'PAT-0003', name: 'Selamawit Tesfaye', nameAm: 'ሰላማዊት ተስፋዬ', age: 31, gender: 'Female', phone: '0922334455', blood: 'B+', allergies: 'Sulfa drugs', address: 'Kebele 03, Alem Ketema, Amhara', emergencyContact: '+251 93 234 5678', qrToken: 'AKEH-PAT-0003-QR-SECURE-TOKEN-SELAM' },
-  { id: 4, mrn: 'PAT-0004', name: 'Bethlehem Tadesse', nameAm: 'ቤተልሔም ታደሰ', age: 29, gender: 'Female', phone: '0933445566', blood: 'O-', allergies: 'Aspirin', address: 'Kebele 01, Alem Ketema, Amhara', emergencyContact: '+251 94 345 6789', qrToken: 'AKEH-PAT-0004-QR-SECURE-TOKEN-BETH' },
-  { id: 5, mrn: 'PAT-0005', name: 'Henok Mekonnen', nameAm: 'ሄኖክ መኮንን', age: 35, gender: 'Male', phone: '0944556677', blood: 'AB+', allergies: 'None known', address: 'Kebele 02, Alem Ketema, Amhara', emergencyContact: '+251 95 456 7890', qrToken: 'AKEH-PAT-0005-QR-SECURE-TOKEN-HENOK' },
+  { id: 1, mrn: 'PAT-0001', name: 'Lake Awraris', age: 26, gender: 'Male', phone: '0947807133', blood: 'O+', allergies: 'Penicillin (Severe anaphylaxis)', address: 'Kebele 01, Alem Ketema, Amhara', emergencyContact: '+251 91 199 0000', qrToken: 'AKEH-PAT-0001-QR-SECURE-TOKEN-LAKE' },
+  { id: 2, mrn: 'PAT-0002', name: 'Azanaw Nega', age: 48, gender: 'Male', phone: '0911223344', blood: 'A+', allergies: 'None known', address: 'Kebele 02, Alem Ketema, Amhara', emergencyContact: '+251 92 123 4567', qrToken: 'AKEH-PAT-0002-QR-SECURE-TOKEN-AZANAW' },
+  { id: 3, mrn: 'PAT-0003', name: 'Selamawit Tesfaye', age: 31, gender: 'Female', phone: '0922334455', blood: 'B+', allergies: 'Sulfa drugs', address: 'Kebele 03, Alem Ketema, Amhara', emergencyContact: '+251 93 234 5678', qrToken: 'AKEH-PAT-0003-QR-SECURE-TOKEN-SELAM' },
+  { id: 4, mrn: 'PAT-0004', name: 'Bethlehem Tadesse', age: 29, gender: 'Female', phone: '0933445566', blood: 'O-', allergies: 'Aspirin', address: 'Kebele 01, Alem Ketema, Amhara', emergencyContact: '+251 94 345 6789', qrToken: 'AKEH-PAT-0004-QR-SECURE-TOKEN-BETH' },
+  { id: 5, mrn: 'PAT-0005', name: 'Henok Mekonnen', age: 35, gender: 'Male', phone: '0944556677', blood: 'AB+', allergies: 'None known', address: 'Kebele 02, Alem Ketema, Amhara', emergencyContact: '+251 95 456 7890', qrToken: 'AKEH-PAT-0005-QR-SECURE-TOKEN-HENOK' },
 ];
 
 interface HospitalDocumentModalProps {
@@ -137,7 +135,7 @@ export const HospitalDocumentModal: React.FC<HospitalDocumentModalProps> = ({
   const handleExportCsv = () => {
     setIsExporting(true);
     let csvContent = 'data:text/csv;charset=utf-8,';
-    csvContent += `ALEM KETEMA ENAT HOSPITAL - ${docMeta.titleEn} (${docMeta.titleAm})\n`;
+    csvContent += `ALEM KETEMA ENAT HOSPITAL - ${docMeta.titleEn}\n`;
     csvContent += `Document Code: ${docMeta.code}, Reference: ${referenceNumber}, Date: ${currentDate}\n`;
     csvContent += `Patient MRN: ${currentPatient.mrn}, Name: ${currentPatient.name}, Phone: ${currentPatient.phone}\n\n`;
 
@@ -193,7 +191,7 @@ export const HospitalDocumentModal: React.FC<HospitalDocumentModalProps> = ({
                 </span>
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                ዓለም ከተማ እናት ሆስፒታል / Alem Ketema Enat Hospital
+                Alem Ketema Enat Hospital
               </p>
             </div>
           </div>
@@ -260,7 +258,7 @@ export const HospitalDocumentModal: React.FC<HospitalDocumentModalProps> = ({
         {/* Printable Document Body */}
         <div ref={printAreaRef} className="p-6 sm:p-10 font-sans text-slate-900 bg-white overflow-y-auto max-h-[80vh] print:max-h-none print:p-4 print:overflow-visible">
           
-          {/* 1. Official Ethiopian Hospital Bilingual Header */}
+          {/* 1. Official Ethiopian Hospital Header */}
           <div className="border-b-2 border-slate-900 pb-4 mb-6">
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-center gap-3">
@@ -268,8 +266,8 @@ export const HospitalDocumentModal: React.FC<HospitalDocumentModalProps> = ({
                   <span>AKEH</span>
                 </div>
                 <div>
-                  <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 uppercase font-ethiopic">
-                    ዓለም ከተማ እናት ሆስፒታል
+                  <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 uppercase">
+                    Alem Ketema Enat Hospital
                   </h1>
                   <h2 className="text-sm sm:text-base font-extrabold tracking-wider text-blue-900 uppercase">
                     ALEM KETEMA ENAT GENERAL HOSPITAL
@@ -302,9 +300,6 @@ export const HospitalDocumentModal: React.FC<HospitalDocumentModalProps> = ({
             {/* Document Title Banner */}
             <div className="mt-4 pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-3 py-2 rounded-lg">
               <div>
-                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block font-ethiopic">
-                  {docMeta.titleAm}
-                </span>
                 <span className="text-base sm:text-lg font-black text-blue-950 uppercase tracking-wide block">
                   {docMeta.titleEn}
                 </span>
@@ -329,7 +324,6 @@ export const HospitalDocumentModal: React.FC<HospitalDocumentModalProps> = ({
               <div>
                 <span className="block text-slate-500 text-[10px] font-semibold uppercase">Full Name</span>
                 <span className="font-bold text-slate-900">{currentPatient.name}</span>
-                <span className="block text-[10px] text-slate-500 font-ethiopic">{currentPatient.nameAm}</span>
               </div>
               <div>
                 <span className="block text-slate-500 text-[10px] font-semibold uppercase">Age / Gender</span>
@@ -365,7 +359,7 @@ export const HospitalDocumentModal: React.FC<HospitalDocumentModalProps> = ({
                     AKEH
                   </div>
                   <div>
-                    <div className="text-xs font-black uppercase text-blue-950 font-ethiopic">ዓለም ከተማ እናት ሆስፒታል</div>
+                    <div className="text-xs font-black uppercase text-blue-950">Alem Ketema Enat Hospital</div>
                     <div className="text-[10px] font-bold tracking-wider text-blue-800 uppercase">HOSPITAL PATIENT ID CARD</div>
                   </div>
                 </div>
@@ -386,7 +380,6 @@ export const HospitalDocumentModal: React.FC<HospitalDocumentModalProps> = ({
                   <div>
                     <span className="text-[9px] uppercase font-bold text-slate-500 block">Name:</span>
                     <strong className="text-sm text-slate-900">{currentPatient.name}</strong>
-                    <span className="text-[11px] text-slate-600 block font-ethiopic">{currentPatient.nameAm}</span>
                   </div>
                   <div className="flex gap-4">
                     <div>

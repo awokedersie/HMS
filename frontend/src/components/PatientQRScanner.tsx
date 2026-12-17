@@ -4,7 +4,7 @@ import {
   ArrowRight, RotateCw, Smartphone, Monitor,
   AlertCircle, ShieldAlert, Sparkles, Search,
   Upload, HelpCircle, ChevronDown, ChevronUp, Image as ImageIcon,
-  Flashlight, FlashlightOff, CheckCircle2, UserCheck
+  Flashlight, FlashlightOff, CheckCircle2, UserCheck, QrCode
 } from 'lucide-react';
 import { Html5Qrcode } from 'html5-qrcode';
 import api from '../services/api';
@@ -43,6 +43,8 @@ export interface PatientQRScannerProps {
   showHeader?: boolean;
   department?: string;
   requireTwoIdentifierVerification?: boolean;
+  hideInstructions?: boolean;
+  sidePanel?: React.ReactNode;
 }
 
 export const isMobileDevice = (): boolean => {
@@ -92,6 +94,8 @@ export const PatientQRScanner: React.FC<PatientQRScannerProps> = ({
   showHeader = true,
   department = 'Clinical',
   requireTwoIdentifierVerification = false,
+  hideInstructions = false,
+  sidePanel,
 }) => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -622,20 +626,20 @@ export const PatientQRScanner: React.FC<PatientQRScannerProps> = ({
   }, []);
 
   return (
-    <div className={`flex flex-col bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden ${compact ? 'p-4' : 'p-6 lg:p-8'}`}>
-      {/* Header */}
+    <div className={compact ? 'flex flex-col bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden p-4' : 'space-y-5'}>
+      {/* Optional Standalone Header */}
       {showHeader && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-5 border-b border-slate-100 dark:border-slate-800 gap-4 mb-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800 gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-teal-600/10 dark:bg-teal-500/20 text-teal-600 dark:text-teal-400 flex items-center justify-center font-bold shadow-inner">
-              <Camera className="w-6 h-6" />
+            <div className="w-11 h-11 rounded-2xl bg-primary/10 text-primary flex items-center justify-center font-bold">
+              <Camera className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-xl font-black text-slate-900 dark:text-white tracking-tight">
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">
                   Dual-Device Patient QR Scanner
                 </h2>
-                <span className="px-2 py-0.5 text-[10px] font-black uppercase tracking-wider bg-teal-100 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 rounded-full border border-teal-200 dark:border-teal-800">
+                <span className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-blue-50 dark:bg-blue-950/60 text-primary rounded-full border border-blue-200 dark:border-blue-800">
                   {mobile ? 'Mobile Ready' : 'Webcam Ready'}
                 </span>
               </div>
@@ -645,82 +649,100 @@ export const PatientQRScanner: React.FC<PatientQRScannerProps> = ({
             </div>
           </div>
 
-          {/* Device Badge */}
           <div className="flex items-center gap-2 self-start sm:self-auto">
             <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold">
-              {mobile ? <Smartphone className="w-3.5 h-3.5 text-indigo-500" /> : <Monitor className="w-3.5 h-3.5 text-teal-500" />}
+              {mobile ? <Smartphone className="w-3.5 h-3.5 text-indigo-500" /> : <Monitor className="w-3.5 h-3.5 text-primary" />}
               <span>{mobile ? 'Rear Camera Preferred' : 'Desktop / Webcam'}</span>
             </div>
           </div>
         </div>
       )}
 
-      {/* Main Grid: Preview on Left/Top, Controls & Results on Right/Bottom */}
-      <div className={`grid gap-6 ${compact ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-12'}`}>
-        {/* Camera Preview Section */}
-        <div className={compact ? 'w-full' : 'lg:col-span-7 flex flex-col'}>
-          <div className="relative rounded-2xl overflow-hidden bg-slate-950 border-2 border-slate-200 dark:border-slate-800 shadow-inner flex flex-col items-center justify-center min-h-[300px] sm:min-h-[380px] lg:min-h-[420px]">
+      {/* Main Grid: Scanner Card on Left, Side Content & Results on Right */}
+      <div className={`grid gap-5 items-start ${compact ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-12'}`}>
+        {/* Camera Preview Card */}
+        <div className={compact ? 'w-full' : 'lg:col-span-7 flex flex-col bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm p-5 space-y-4'}>
+          {/* Scanner Card Header */}
+          {!compact && (
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-blue-50 dark:bg-blue-950/60 text-primary flex items-center justify-center shrink-0">
+                  <Camera className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-base font-bold text-slate-900 dark:text-white leading-tight">
+                    QR Scanner
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Point your camera at the patient QR code
+                  </p>
+                </div>
+              </div>
+
+              <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${
+                loading
+                  ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800'
+                  : scanning
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
+                    : 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
+              }`}>
+                <span className={`w-2 h-2 rounded-full ${loading ? 'bg-amber-500 animate-pulse' : scanning ? 'bg-emerald-500 animate-ping' : 'bg-emerald-500'}`} />
+                <span>{loading ? 'Verifying' : scanning ? 'Live Feed' : 'Ready'}</span>
+              </span>
+            </div>
+          )}
+
+          <div className="relative rounded-2xl overflow-hidden bg-gradient-to-br from-slate-800 via-slate-900 to-[#0f1f3d] border border-slate-200/80 dark:border-slate-800 shadow-inner flex flex-col items-center justify-center min-h-[290px] sm:min-h-[340px]">
             {/* Target element for html5-qrcode */}
             <div
               id={regionElementId}
-              className="w-full h-full min-h-[280px] sm:min-h-[360px] lg:min-h-[400px] flex items-center justify-center"
+              className="w-full h-full min-h-[290px] sm:min-h-[340px] flex items-center justify-center"
             />
 
             {/* Inactive Overlay Placeholder */}
             {!scanning && !loading && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-slate-900/90 backdrop-blur-xs text-white">
-                <div className="w-16 h-16 rounded-3xl bg-teal-500/20 text-teal-400 flex items-center justify-center mb-4 ring-8 ring-teal-500/10">
-                  <Camera className="w-8 h-8" />
+              <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-slate-800/95 via-slate-900/95 to-[#102447]/95 text-white">
+                {/* Glowing Reticle Box */}
+                <div className="relative w-40 h-40 sm:w-44 sm:h-44 flex items-center justify-center mb-4">
+                  <div className="absolute top-0 left-0 w-8 h-8 border-t-[3px] border-l-[3px] border-sky-400 rounded-tl-xl" />
+                  <div className="absolute top-0 right-0 w-8 h-8 border-t-[3px] border-r-[3px] border-sky-400 rounded-tr-xl" />
+                  <div className="absolute bottom-0 left-0 w-8 h-8 border-b-[3px] border-l-[3px] border-sky-400 rounded-bl-xl" />
+                  <div className="absolute bottom-0 right-0 w-8 h-8 border-b-[3px] border-r-[3px] border-sky-400 rounded-br-xl" />
+                  <div className="w-24 h-24 rounded-2xl bg-white/10 backdrop-blur-sm border border-white/20 flex items-center justify-center shadow-lg">
+                    <QrCode className="w-14 h-14 text-white/95" />
+                  </div>
+                  <div className="absolute left-2 right-2 top-1/2 -translate-y-1/2 h-0.5 bg-gradient-to-r from-transparent via-sky-400 to-transparent shadow-[0_0_12px_#38bdf8]" />
                 </div>
-                <h3 className="text-base font-bold text-white mb-1">Camera is Standby</h3>
-                <p className="text-xs text-slate-400 max-w-sm mb-5">
-                  Click <span className="font-bold text-teal-400">Start Scan</span> to activate live camera, or upload/snap a photo if camera access is restricted.
+
+                <h3 className="text-base font-bold text-white mb-1">Scan Patient QR Code</h3>
+                <p className="text-xs text-slate-300 max-w-sm">
+                  The camera will automatically detect the QR code
                 </p>
-                <div className="flex flex-wrap items-center justify-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => void startScanner()}
-                    className="px-6 py-3 bg-teal-600 hover:bg-teal-700 active:scale-95 text-white font-extrabold text-sm rounded-xl shadow-lg transition-all flex items-center gap-2"
-                  >
-                    <Camera className="w-4 h-4" />
-                    <span>Start Camera Scan</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={triggerFileUpload}
-                    className="px-5 py-3 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 border border-slate-700 font-bold text-sm rounded-xl shadow-md transition-all flex items-center gap-2"
-                  >
-                    <Upload className="w-4 h-4 text-teal-400" />
-                    <span>Upload QR / Snap Photo</span>
-                  </button>
-                </div>
               </div>
             )}
 
             {/* Scanning Laser Beam Overlay */}
             {scanning && !verifiedResult && !loading && (
-              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-between p-6">
-                <div className="flex items-center justify-between w-full text-[11px] font-bold text-white/80 bg-black/40 backdrop-blur-sm px-3 py-1.5 rounded-xl border border-white/10">
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-between p-5">
+                <div className="flex items-center justify-between w-full text-[11px] font-bold text-white/90 bg-black/45 backdrop-blur-sm px-3 py-1.5 rounded-xl border border-white/10">
                   <span className="flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
                     Live Optical Feed Active
                   </span>
-                  <span>{facingMode === 'environment' ? 'Rear Camera' : 'Front/Webcam'}</span>
+                  <span>{facingMode === 'environment' ? 'Rear Camera' : 'Front / Webcam'}</span>
                 </div>
 
                 {/* Animated Targeting Overlay */}
-                <div className="relative w-64 h-64 sm:w-72 sm:h-72 border-2 border-teal-400/60 rounded-3xl overflow-hidden shadow-[0_0_20px_rgba(20,184,166,0.3)]">
-                  {/* Corner accents */}
-                  <div className="absolute top-2 left-2 w-6 h-6 border-t-4 border-l-4 border-teal-400 rounded-tl-lg" />
-                  <div className="absolute top-2 right-2 w-6 h-6 border-t-4 border-r-4 border-teal-400 rounded-tr-lg" />
-                  <div className="absolute bottom-2 left-2 w-6 h-6 border-b-4 border-l-4 border-teal-400 rounded-bl-lg" />
-                  <div className="absolute bottom-2 right-2 w-6 h-6 border-b-4 border-r-4 border-teal-400 rounded-br-lg" />
-                  {/* Horizontal animated scanning laser */}
-                  <div className="absolute left-0 right-0 h-1 bg-gradient-to-r from-transparent via-teal-400 to-transparent animate-pulse shadow-[0_0_12px_#2dd4bf]" />
+                <div className="relative w-56 h-56 sm:w-64 sm:h-64 rounded-2xl overflow-hidden">
+                  <div className="absolute top-1 left-1 w-8 h-8 border-t-[3px] border-l-[3px] border-sky-400 rounded-tl-xl" />
+                  <div className="absolute top-1 right-1 w-8 h-8 border-t-[3px] border-r-[3px] border-sky-400 rounded-tr-xl" />
+                  <div className="absolute bottom-1 left-1 w-8 h-8 border-b-[3px] border-l-[3px] border-sky-400 rounded-bl-xl" />
+                  <div className="absolute bottom-1 right-1 w-8 h-8 border-b-[3px] border-r-[3px] border-sky-400 rounded-br-xl" />
+                  <div className="absolute left-2 right-2 top-1/2 -translate-y-1/2 h-0.5 bg-gradient-to-r from-transparent via-sky-400 to-transparent animate-pulse shadow-[0_0_12px_#38bdf8]" />
                 </div>
 
-                <p className="text-[11px] font-medium text-white/90 bg-black/60 backdrop-blur-sm px-4 py-1.5 rounded-xl">
-                  Align patient QR code steady inside the bounding box
+                <p className="text-[11px] font-medium text-white/90 bg-black/55 backdrop-blur-sm px-4 py-1.5 rounded-xl">
+                  Align patient QR code steady inside the frame
                 </p>
               </div>
             )}
@@ -728,102 +750,168 @@ export const PatientQRScanner: React.FC<PatientQRScannerProps> = ({
             {/* Loading Verification Spinner Overlay */}
             {loading && (
               <div className="absolute inset-0 bg-slate-900/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-white text-center z-20">
-                <RefreshCw className="w-10 h-10 text-teal-400 animate-spin mb-3" />
+                <RefreshCw className="w-10 h-10 text-sky-400 animate-spin mb-3" />
                 <h4 className="text-sm font-bold text-white">Validating Patient Token…</h4>
                 <p className="text-xs text-slate-300 mt-1">Verifying cryptographic patient token with hospital backend</p>
               </div>
             )}
           </div>
 
-          {/* Camera Controls Bar */}
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 bg-slate-50 dark:bg-slate-800/60 p-3 rounded-2xl border border-slate-200 dark:border-slate-800">
-            <div className="flex flex-wrap items-center gap-2">
+          {/* Primary Pill Controls Bar */}
+          <div className="flex flex-wrap items-center justify-center sm:justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-3 flex-1">
               {!scanning ? (
                 <button
                   type="button"
                   onClick={() => void startScanner()}
                   disabled={loading}
-                  className="px-4 py-2.5 bg-teal-600 hover:bg-teal-700 active:scale-95 text-white font-extrabold text-xs rounded-xl shadow-sm transition flex items-center gap-2 disabled:opacity-50"
+                  className="flex-1 min-w-[180px] h-11 px-5 bg-primary hover:bg-primary/90 active:scale-[0.99] text-primary-foreground font-bold text-sm rounded-full shadow-sm transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                 >
                   <Camera className="w-4 h-4" />
-                  <span>Start Scan</span>
+                  <span>Start Camera</span>
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={() => void stopScanner()}
-                  className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 active:scale-95 text-white font-extrabold text-xs rounded-xl shadow-sm transition flex items-center gap-2"
+                  className="flex-1 min-w-[180px] h-11 px-5 bg-slate-800 hover:bg-slate-700 active:scale-[0.99] text-white font-bold text-sm rounded-full shadow-sm transition flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <CameraOff className="w-4 h-4" />
-                  <span>Stop Scan</span>
+                  <span>Stop Camera</span>
                 </button>
               )}
 
-              {/* Upload QR Image / Snap Photo fallback button */}
               <button
                 type="button"
                 onClick={triggerFileUpload}
                 disabled={loading}
-                title="Scan QR from saved photo or use camera snapshot without WebRTC permission"
-                className="px-3.5 py-2.5 bg-white dark:bg-slate-700 hover:bg-slate-100 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 font-bold text-xs rounded-xl shadow-xs transition flex items-center gap-1.5 disabled:opacity-50"
+                title="Scan QR from saved photo or camera snapshot"
+                className="flex-1 min-w-[200px] h-11 px-5 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 font-bold text-sm rounded-full shadow-xs transition flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
               >
-                <Upload className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
-                <span>Upload / Snap Photo</span>
+                <Upload className="w-4 h-4 text-primary" />
+                <span>Upload QR / Snap Photo</span>
               </button>
-
-              {/* Mobile / Multi-Camera Switch Button */}
-              {(cameras.length > 1 || mobile) && (
-                <button
-                  type="button"
-                  onClick={() => void handleToggleFacingMode()}
-                  disabled={!scanning}
-                  title="Switch between rear and front cameras"
-                  className="px-3.5 py-2.5 bg-white dark:bg-slate-700 hover:bg-slate-100 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 font-bold text-xs rounded-xl shadow-xs transition flex items-center gap-1.5 disabled:opacity-50"
-                >
-                  <RotateCw className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
-                  <span className="hidden sm:inline">Switch Camera</span>
-                </button>
-              )}
-
-              {/* Hardware Torch / Flashlight Toggle */}
-              {hasTorch && scanning && (
-                <button
-                  type="button"
-                  onClick={() => void handleToggleTorch()}
-                  title={torchOn ? 'Turn Flashlight Off' : 'Turn Flashlight On (Night / Low Light)'}
-                  className={`px-3.5 py-2.5 font-bold text-xs rounded-xl shadow-xs transition flex items-center gap-1.5 ${torchOn
-                    ? 'bg-amber-500 text-slate-950 font-black'
-                    : 'bg-white dark:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600'
-                    }`}
-                >
-                  {torchOn ? <FlashlightOff className="w-3.5 h-3.5" /> : <Flashlight className="w-3.5 h-3.5 text-amber-500" />}
-                  <span>{torchOn ? 'Torch On' : 'Torch'}</span>
-                </button>
-              )}
             </div>
 
-            {/* Camera Dropdown if Multiple Available */}
-            {cameras.length > 1 && (
-              <div className="flex items-center gap-2 min-w-0 flex-1 max-w-xs">
-                <select
-                  value={selectedCameraId}
-                  onChange={e => void handleSelectCamera(e.target.value)}
-                  className="w-full text-xs font-semibold py-2 px-3 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-300 dark:border-slate-600 rounded-xl focus:ring-2 focus:ring-teal-500 truncate"
-                  aria-label="Select camera hardware"
-                >
-                  {cameras.map((c, idx) => (
-                    <option key={c.id} value={c.id}>
-                      {c.label || `Camera ${idx + 1}`}
-                    </option>
-                  ))}
-                </select>
+            {/* Extra Camera Hardware Controls when available */}
+            {((cameras.length > 1 || mobile) || (hasTorch && scanning)) && (
+              <div className="flex flex-wrap items-center gap-2 w-full justify-between pt-1">
+                <div className="flex items-center gap-2">
+                  {(cameras.length > 1 || mobile) && (
+                    <button
+                      type="button"
+                      onClick={() => void handleToggleFacingMode()}
+                      disabled={!scanning}
+                      title="Switch between rear and front cameras"
+                      className="px-3 py-2 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 font-semibold text-xs rounded-xl transition flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                    >
+                      <RotateCw className="w-3.5 h-3.5 text-primary" />
+                      <span>Switch Camera</span>
+                    </button>
+                  )}
+
+                  {hasTorch && scanning && (
+                    <button
+                      type="button"
+                      onClick={() => void handleToggleTorch()}
+                      title={torchOn ? 'Turn Flashlight Off' : 'Turn Flashlight On'}
+                      className={`px-3 py-2 font-semibold text-xs rounded-xl transition flex items-center gap-1.5 cursor-pointer ${
+                        torchOn
+                          ? 'bg-amber-500 text-slate-950 font-bold'
+                          : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700'
+                      }`}
+                    >
+                      {torchOn ? <FlashlightOff className="w-3.5 h-3.5" /> : <Flashlight className="w-3.5 h-3.5 text-amber-500" />}
+                      <span>{torchOn ? 'Torch On' : 'Torch'}</span>
+                    </button>
+                  )}
+                </div>
+
+                {cameras.length > 1 && (
+                  <select
+                    value={selectedCameraId}
+                    onChange={e => void handleSelectCamera(e.target.value)}
+                    className="text-xs font-semibold py-2 px-3 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-primary truncate max-w-xs"
+                    aria-label="Select camera hardware"
+                  >
+                    {cameras.map((c, idx) => (
+                      <option key={c.id} value={c.id}>
+                        {c.label || `Camera ${idx + 1}`}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
             )}
           </div>
+
+          {/* Manual Token / Barcode Gun & 1-Click Test Bar (in Split Page Mode, kept cleanly below camera controls) */}
+          {!compact && allowManualInput && (
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3">
+              <form onSubmit={handleManualSubmit} className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Barcode Gun / MRN / Manual Token
+                  </label>
+                  <span className="text-[10px] text-slate-400">Press Enter or Verify</span>
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={manualToken}
+                    onChange={e => setManualToken(e.target.value)}
+                    placeholder="Enter token, MRN (e.g. PAT-0001), or scan with USB gun..."
+                    disabled={loading}
+                    className="flex-1 px-3.5 py-2 text-xs font-mono border border-slate-200 dark:border-slate-700 rounded-xl bg-slate-50/70 dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                  />
+                  <button
+                    type="submit"
+                    disabled={loading || !manualToken.trim()}
+                    className="px-4 py-2 bg-slate-800 hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-bold text-xs rounded-xl transition disabled:opacity-50 flex items-center gap-1.5 shrink-0 cursor-pointer"
+                  >
+                    <Search className="w-3.5 h-3.5" />
+                    <span>Verify</span>
+                  </button>
+                </div>
+              </form>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <span className="text-slate-500 dark:text-slate-400 font-semibold flex items-center gap-1">
+                  <Sparkles className="w-3.5 h-3.5 text-primary" /> Quick Test:
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void verifyTokenWithBackend('1V4F8_NihlS0zk6DEspAqXAdrv0yXUfKTNPR4po-rnU')}
+                    disabled={loading}
+                    className="px-2.5 py-1 bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition cursor-pointer disabled:opacity-50"
+                  >
+                    Azanaw Nega (PAT-0001)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void verifyTokenWithBackend('RoKtAwYAUMp-FRqVJxnL9lsFKyhovP8Ys9KqPK6d0AY')}
+                    disabled={loading}
+                    className="px-2.5 py-1 bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition cursor-pointer disabled:opacity-50"
+                  >
+                    TestSafety (PAT-0002)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void verifyTokenWithBackend('XJt3mGMewgZmrTwvTO2OsApNOS_hyb-sAmnbmUk3SHQ')}
+                    disabled={loading}
+                    className="px-2.5 py-1 bg-slate-50 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition cursor-pointer disabled:opacity-50"
+                  >
+                    Dawit Kebede (PAT-0005)
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* Right / Bottom Section: Results, Alerts & Manual Input */}
-        <div className={compact ? 'w-full space-y-4' : 'lg:col-span-5 flex flex-col space-y-4'}>
+        {/* Right / Bottom Section: Results, Alerts, Custom SidePanel & Compact Fallback */}
+        <div className={compact ? 'w-full space-y-4 mt-4' : 'lg:col-span-5 flex flex-col space-y-4'}>
           {/* Permission Instructions Notice if blocked */}
           {permissionNotice && (
             <div className="p-4 bg-amber-50 dark:bg-amber-950/40 border-2 border-amber-300 dark:border-amber-700 rounded-2xl text-amber-900 dark:text-amber-200 space-y-3">
@@ -1051,7 +1139,7 @@ export const PatientQRScanner: React.FC<PatientQRScannerProps> = ({
                   type="button"
                   disabled={mismatchReported}
                   onClick={() => handleRoleNavigation(verifiedResult.patient)}
-                  className="flex-1 py-3.5 bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-extrabold text-sm rounded-xl shadow-lg transition flex items-center justify-center gap-2 active:scale-95"
+                  className="flex-1 py-3.5 bg-primary hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed text-primary-foreground font-extrabold text-sm rounded-xl shadow-lg transition flex items-center justify-center gap-2 active:scale-95"
                 >
                   <span>{mismatchReported ? 'Workflow Locked (Mismatch)' : getDefaultContinueLabel()}</span>
                   {!mismatchReported && <ArrowRight className="w-4 h-4" />}
@@ -1069,8 +1157,8 @@ export const PatientQRScanner: React.FC<PatientQRScannerProps> = ({
             </div>
           )}
 
-          {/* Scanning Instructions Card (When no result is active) */}
-          {!verifiedResult && (
+          {/* Scanning Instructions Card (When no result is active & not suppressed) */}
+          {!verifiedResult && !hideInstructions && (
             <div className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-3">
               <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-teal-600 dark:text-teal-400" />
@@ -1097,80 +1185,86 @@ export const PatientQRScanner: React.FC<PatientQRScannerProps> = ({
             </div>
           )}
 
-          {/* Quick 1-Click Demo Patients for Instant Testing */}
-          <div className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
-                Quick Test Verification (1-Click Test)
-              </span>
-              <span className="text-[10px] text-teal-600 dark:text-teal-400 font-bold">No Camera Needed</span>
-            </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-              Click any sample patient below to test end-to-end verification and role-based actions immediately:
-            </p>
-            <div className="flex flex-wrap gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => void verifyTokenWithBackend('1V4F8_NihlS0zk6DEspAqXAdrv0yXUfKTNPR4po-rnU')}
-                disabled={loading}
-                className="px-3 py-2 bg-white dark:bg-slate-700 hover:bg-teal-50 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 transition shadow-xs flex items-center gap-1.5 active:scale-95 disabled:opacity-50"
-              >
-                <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                <span>Azanaw Nega (PAT-0001)</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => void verifyTokenWithBackend('RoKtAwYAUMp-FRqVJxnL9lsFKyhovP8Ys9KqPK6d0AY')}
-                disabled={loading}
-                className="px-3 py-2 bg-white dark:bg-slate-700 hover:bg-teal-50 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 transition shadow-xs flex items-center gap-1.5 active:scale-95 disabled:opacity-50"
-              >
-                <span className="w-2 h-2 rounded-full bg-teal-500"></span>
-                <span>TestSafety Patient (PAT-0002)</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => void verifyTokenWithBackend('XJt3mGMewgZmrTwvTO2OsApNOS_hyb-sAmnbmUk3SHQ')}
-                disabled={loading}
-                className="px-3 py-2 bg-white dark:bg-slate-700 hover:bg-teal-50 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 transition shadow-xs flex items-center gap-1.5 active:scale-95 disabled:opacity-50"
-              >
-                <span className="w-2 h-2 rounded-full bg-indigo-500"></span>
-                <span>Dawit Kebede (PAT-0005)</span>
-              </button>
-            </div>
-          </div>
+          {/* Custom Side Panel provided by full-page view */}
+          {!compact && sidePanel}
 
-          {/* Manual Token / Barcode Gun Input (Standard in hospital clinics) */}
-          {allowManualInput && (
-            <form onSubmit={handleManualSubmit} className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
-              <div className="flex items-center justify-between">
-                <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  Barcode Gun / MRN / Manual Token
-                </label>
-                <span className="text-[10px] text-slate-400">Press Enter or Verify</span>
+          {/* Compact-Only Quick Test & Manual Input (in Page mode these are cleanly integrated below the camera controls) */}
+          {compact && (
+            <>
+              <div className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                    Quick Test Verification (1-Click Test)
+                  </span>
+                  <span className="text-[10px] text-teal-600 dark:text-teal-400 font-bold">No Camera Needed</span>
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                  Click any sample patient below to test end-to-end verification and role-based actions immediately:
+                </p>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => void verifyTokenWithBackend('1V4F8_NihlS0zk6DEspAqXAdrv0yXUfKTNPR4po-rnU')}
+                    disabled={loading}
+                    className="px-3 py-2 bg-white dark:bg-slate-700 hover:bg-teal-50 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 transition shadow-xs flex items-center gap-1.5 active:scale-95 disabled:opacity-50"
+                  >
+                    <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    <span>Azanaw Nega (PAT-0001)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void verifyTokenWithBackend('RoKtAwYAUMp-FRqVJxnL9lsFKyhovP8Ys9KqPK6d0AY')}
+                    disabled={loading}
+                    className="px-3 py-2 bg-white dark:bg-slate-700 hover:bg-teal-50 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 transition shadow-xs flex items-center gap-1.5 active:scale-95 disabled:opacity-50"
+                  >
+                    <span className="w-2 h-2 rounded-full bg-teal-500"></span>
+                    <span>TestSafety Patient (PAT-0002)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void verifyTokenWithBackend('XJt3mGMewgZmrTwvTO2OsApNOS_hyb-sAmnbmUk3SHQ')}
+                    disabled={loading}
+                    className="px-3 py-2 bg-white dark:bg-slate-700 hover:bg-teal-50 dark:hover:bg-slate-600 border border-slate-200 dark:border-slate-600 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 transition shadow-xs flex items-center gap-1.5 active:scale-95 disabled:opacity-50"
+                  >
+                    <span className="w-2 h-2 rounded-full bg-indigo-500"></span>
+                    <span>Dawit Kebede (PAT-0005)</span>
+                  </button>
+                </div>
               </div>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  value={manualToken}
-                  onChange={e => setManualToken(e.target.value)}
-                  placeholder="Enter token, MRN (e.g. PAT-0001), or scan with USB gun..."
-                  disabled={loading}
-                  className="flex-1 px-3.5 py-2.5 text-xs font-mono border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
-                />
-                <button
-                  type="submit"
-                  disabled={loading || !manualToken.trim()}
-                  className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-extrabold text-xs rounded-xl transition disabled:opacity-50 flex items-center gap-1.5 shrink-0"
-                >
-                  <Search className="w-3.5 h-3.5" />
-                  <span>Verify</span>
-                </button>
-              </div>
-              <p className="text-[10px] text-slate-400">
-                Supports QR token (<code className="font-mono">AKEH:PATIENT:...</code>), MRN (<code className="font-mono">PAT-0001</code>), wristband barcode (<code className="font-mono">*PAT-0001*</code>), or numeric ID (<code className="font-mono">1</code>).
-              </p>
-            </form>
+
+              {allowManualInput && (
+                <form onSubmit={handleManualSubmit} className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Barcode Gun / MRN / Manual Token
+                    </label>
+                    <span className="text-[10px] text-slate-400">Press Enter or Verify</span>
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={manualToken}
+                      onChange={e => setManualToken(e.target.value)}
+                      placeholder="Enter token, MRN (e.g. PAT-0001), or scan with USB gun..."
+                      disabled={loading}
+                      className="flex-1 px-3.5 py-2.5 text-xs font-mono border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:ring-2 focus:ring-teal-500 focus:border-teal-500"
+                    />
+                    <button
+                      type="submit"
+                      disabled={loading || !manualToken.trim()}
+                      className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-extrabold text-xs rounded-xl transition disabled:opacity-50 flex items-center gap-1.5 shrink-0"
+                    >
+                      <Search className="w-3.5 h-3.5" />
+                      <span>Verify</span>
+                    </button>
+                  </div>
+                  <p className="text-[10px] text-slate-400">
+                    Supports QR token (<code className="font-mono">AKEH:PATIENT:...</code>), MRN (<code className="font-mono">PAT-0001</code>), wristband barcode (<code className="font-mono">*PAT-0001*</code>), or numeric ID (<code className="font-mono">1</code>).
+                  </p>
+                </form>
+              )}
+            </>
           )}
         </div>
       </div>

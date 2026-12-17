@@ -5,6 +5,7 @@ import {
   Plus, Search, CheckCircle, AlertCircle, Heart,
   Users, Award, Droplet, X
 } from 'lucide-react';
+import { TablePagination, useClientPagination } from '../components/common/TablePagination';
 
 interface BloodDonor {
   id: number;
@@ -119,6 +120,15 @@ const BloodBankPage: React.FC = () => {
     d.phone?.includes(searchDonor)
   );
 
+  const {
+    page,
+    limit,
+    setPage,
+    setLimit,
+    totalItems,
+    paginatedItems: paginatedDonors,
+  } = useClientPagination(filteredDonors || []);
+
   const getBloodTypeColor = (bt: string) => {
     if (bt.includes('+')) return 'bg-red-500 text-white';
     return 'bg-red-700 text-white';
@@ -205,35 +215,46 @@ const BloodBankPage: React.FC = () => {
             ) : filteredDonors.length === 0 ? (
               <p className="text-sm text-gray-500 py-8 text-center">No donors found in the database registry.</p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm text-left">
-                  <thead className="bg-gray-50 dark:bg-gray-700/50 text-gray-500 dark:text-gray-400 text-xs uppercase border-b border-gray-100 dark:border-gray-700">
-                    <tr>
-                      <th className="px-4 py-3 font-semibold">Donor Name</th>
-                      <th className="px-4 py-3 font-semibold">Blood Type</th>
-                      <th className="px-4 py-3 font-semibold">Age/Gender</th>
-                      <th className="px-4 py-3 font-semibold">Contact Phone</th>
-                      <th className="px-4 py-3 font-semibold">Last Donation</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100 dark:divide-gray-700 text-gray-700 dark:text-gray-300">
-                    {filteredDonors.map((donor) => (
-                      <tr key={donor.id} className="hover:bg-gray-50/50 dark:hover:bg-gray-700/30">
-                        <td className="px-4 py-3.5 font-semibold text-gray-950 dark:text-white">{donor.name}</td>
-                        <td className="px-4 py-3.5">
-                          <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-black ${getBloodTypeColor(donor.blood_type)}`}>
-                            {donor.blood_type}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3.5 capitalize">{donor.age} yrs / {donor.gender}</td>
-                        <td className="px-4 py-3.5 font-mono text-xs">{donor.phone || 'N/A'}</td>
-                        <td className="px-4 py-3.5 text-xs text-gray-500">
-                          {donor.last_donation_date ? new Date(donor.last_donation_date).toLocaleDateString() : 'Today'}
-                        </td>
+              <div className="rounded-xl border border-border bg-card overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse">
+                    <thead>
+                      <tr className="bg-primary text-primary-foreground">
+                        <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Donor Name</th>
+                        <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Blood Type</th>
+                        <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Age/Gender</th>
+                        <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Contact Phone</th>
+                        <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Last Donation</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-border text-xs text-foreground">
+                      {paginatedDonors.map((donor) => (
+                        <tr key={donor.id} className="hover:bg-primary/[0.03] transition-colors">
+                          <td className="px-4 py-3.5 font-semibold text-foreground">{donor.name}</td>
+                          <td className="px-4 py-3.5">
+                            <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-black ${getBloodTypeColor(donor.blood_type)}`}>
+                              {donor.blood_type}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3.5 capitalize text-foreground">{donor.age} yrs / {donor.gender}</td>
+                          <td className="px-4 py-3.5 font-mono text-xs text-foreground">{donor.phone || 'N/A'}</td>
+                          <td className="px-4 py-3.5 text-xs text-muted-foreground">
+                            {donor.last_donation_date ? new Date(donor.last_donation_date).toLocaleDateString() : 'Today'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <TablePagination
+                  page={page}
+                  limit={limit}
+                  totalItems={totalItems}
+                  onPageChange={setPage}
+                  onLimitChange={setLimit}
+                  itemLabel="donors"
+                  roundedFooter={false}
+                />
               </div>
             )}
           </div>

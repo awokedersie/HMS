@@ -1,7 +1,6 @@
 import React from 'react';
 import { ShieldCheck, AlertTriangle, X } from 'lucide-react';
 import ProfileAvatar from './ProfileAvatar';
-import { useLanguage } from '../contexts/LanguageContext';
 
 export interface PatientBannerData {
   id: number;
@@ -40,8 +39,6 @@ const PatientIdentityBanner: React.FC<PatientIdentityBannerProps> = ({
   className = '',
   compact = false
 }) => {
-  const { language } = useLanguage();
-
   if (!patient) return null;
 
   const fullName = `${patient.first_name} ${patient.last_name}`;
@@ -87,8 +84,8 @@ const PatientIdentityBanner: React.FC<PatientIdentityBannerProps> = ({
           <ShieldCheck className="w-4 h-4 shrink-0" />
           <span className="truncate uppercase text-[11px]">
             {patient.is_unidentified
-              ? (language === 'am' ? 'ያልታወቀ የአደጋ ታካሚ (ጊዜያዊ መለያ)' : 'EMERGENCY UNIDENTIFIED PATIENT')
-              : (language === 'am' ? 'የታካሚ ማረጋገጫ ተረጋግጧል' : 'PATIENT IDENTITY CONFIRMED')}
+              ? 'EMERGENCY UNIDENTIFIED PATIENT'
+              : 'PATIENT IDENTITY CONFIRMED'}
           </span>
           {patient.verifiedAt && (
             <span className="hidden md:inline font-mono opacity-85 text-[10px]">
@@ -105,7 +102,7 @@ const PatientIdentityBanner: React.FC<PatientIdentityBannerProps> = ({
               className="text-[10px] px-2 py-0.5 rounded-md bg-black/15 hover:bg-black/25 dark:bg-white/15 dark:hover:bg-white/25 transition cursor-pointer font-bold"
               title="Review two-identifier verification checklist"
             >
-              {language === 'am' ? 'እንደገና አረጋግጥ' : 'Re-verify 2-ID'}
+              Re-verify 2-ID
             </button>
           )}
 
@@ -116,7 +113,7 @@ const PatientIdentityBanner: React.FC<PatientIdentityBannerProps> = ({
               className="text-[10px] px-2 py-0.5 rounded-md bg-black/15 hover:bg-black/30 dark:bg-white/15 dark:hover:bg-white/30 transition flex items-center gap-1 cursor-pointer font-bold"
               title="Clear patient context and switch patient"
             >
-              <span>{language === 'am' ? 'ቀይር' : 'Switch Patient'}</span>
+              <span>Switch Patient</span>
               <X className="w-3 h-3" />
             </button>
           )}
@@ -157,7 +154,7 @@ const PatientIdentityBanner: React.FC<PatientIdentityBannerProps> = ({
               {age !== null && (
                 <>
                   <span>•</span>
-                  <span>{age} {language === 'am' ? 'ዓመት' : 'yrs'}</span>
+                  <span>{age} yrs</span>
                 </>
               )}
               {patient.date_of_birth && (
@@ -192,7 +189,7 @@ const PatientIdentityBanner: React.FC<PatientIdentityBannerProps> = ({
               <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
               <div className="leading-tight">
                 <span className="block text-[10px] uppercase font-black tracking-wider text-amber-700 dark:text-amber-400">
-                  {language === 'am' ? 'የአለርጂ ማስጠንቀቂያ' : 'ALLERGY ALERT'}
+                  ALLERGY ALERT
                 </span>
                 <span className="truncate max-w-[200px] block font-extrabold">
                   {patient.allergies}
@@ -202,7 +199,7 @@ const PatientIdentityBanner: React.FC<PatientIdentityBannerProps> = ({
           ) : (
             <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 text-xs font-semibold">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-              <span>{language === 'am' ? 'የተመዘገበ አለርጂ የለም' : 'No Known Allergies'}</span>
+              <span>No Known Allergies</span>
             </div>
           )}
         </div>

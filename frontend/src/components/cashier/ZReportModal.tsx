@@ -113,7 +113,7 @@ export const ZReportModal: React.FC<ZReportModalProps> = ({
               </span>
               <span className="text-xs text-slate-300">Shift #{shift.shift_number}</span>
             </div>
-            <h2 className="text-xl font-extrabold tracking-tight mt-1">Official Z-Report / የፈረቃ ማጠቃለያ</h2>
+            <h2 className="text-xl font-extrabold tracking-tight mt-1">Official Z-Report</h2>
           </div>
 
           <div className="flex items-center gap-2">
@@ -122,7 +122,7 @@ export const ZReportModal: React.FC<ZReportModalProps> = ({
                 type="button"
                 onClick={() => setPaperWidth('80mm')}
                 className={`px-2.5 py-1 rounded-lg font-bold transition-all ${
-                  paperWidth === '80mm' ? 'bg-emerald-600 text-white' : 'text-slate-400'
+                  paperWidth === '80mm' ? 'bg-primary text-primary-foreground' : 'text-slate-400'
                 }`}
               >
                 80mm Thermal
@@ -131,7 +131,7 @@ export const ZReportModal: React.FC<ZReportModalProps> = ({
                 type="button"
                 onClick={() => setPaperWidth('standard')}
                 className={`px-2.5 py-1 rounded-lg font-bold transition-all ${
-                  paperWidth === 'standard' ? 'bg-emerald-600 text-white' : 'text-slate-400'
+                  paperWidth === 'standard' ? 'bg-primary text-primary-foreground' : 'text-slate-400'
                 }`}
               >
                 Standard
@@ -141,7 +141,7 @@ export const ZReportModal: React.FC<ZReportModalProps> = ({
             <button
               type="button"
               onClick={handlePrint}
-              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shadow"
+              className="px-4 py-2 bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold rounded-xl flex items-center gap-1.5 shadow"
             >
               <Printer className="w-4 h-4" /> Print Z-Report
             </button>
@@ -167,14 +167,13 @@ export const ZReportModal: React.FC<ZReportModalProps> = ({
             >
               {/* Header */}
               <div className="receipt-header">
-                <div className="hospital-title-am font-amharic font-bold text-base">{hospital.name_am}</div>
-                <div className="hospital-title-en font-bold text-sm">{hospital.name_en}</div>
+                <div className="hospital-title-en font-bold text-base">{hospital.name_en || 'Alem Ketema Enat General Hospital'}</div>
                 <div className="hospital-contact text-xs">
-                  <div>{hospital.address_am} | {hospital.address_en}</div>
+                  <div>{hospital.address_en}</div>
                   <div>TIN: {hospital.tin} | Tel: {hospital.telephone}</div>
                 </div>
                 <div className="receipt-type-badge font-bold text-xs" style={{ margin: '6px 0' }}>
-                  CASHIER SHIFT CLOSING REPORT (Z-REPORT) — የገንዘብ ተቀባይ ፈረቃ ማጠቃለያ
+                  CASHIER SHIFT CLOSING REPORT (Z-REPORT)
                 </div>
               </div>
 
@@ -184,7 +183,7 @@ export const ZReportModal: React.FC<ZReportModalProps> = ({
                 <span className="val font-mono">{shift.register_id}</span>
               </div>
               <div className="receipt-meta-row text-xs">
-                <span className="label">CASHIER / ገንዘብ ተቀባይ:</span>
+                <span className="label">CASHIER:</span>
                 <span className="val font-bold">{shift.cashier_name}</span>
               </div>
               <div className="receipt-meta-row text-xs">
@@ -192,25 +191,25 @@ export const ZReportModal: React.FC<ZReportModalProps> = ({
                 <span className="val font-mono font-bold">{shift.shift_number}</span>
               </div>
               <div className="receipt-meta-row text-xs">
-                <span className="label">OPENED AT / የተከፈተበት:</span>
+                <span className="label">OPENED AT:</span>
                 <span className="val">{shift.opened_at ? new Date(shift.opened_at).toLocaleString() : 'N/A'}</span>
               </div>
               <div className="receipt-meta-row text-xs">
-                <span className="label">CLOSED AT / የተዘጋበት:</span>
+                <span className="label">CLOSED AT:</span>
                 <span className="val">{shift.closed_at ? new Date(shift.closed_at).toLocaleString() : new Date().toLocaleString()}</span>
               </div>
 
               {/* Opening Float */}
               <div className="receipt-divider" />
               <div className="receipt-meta-row text-xs" style={{ fontWeight: 800 }}>
-                <span>OPENING CASH FLOAT / የመነሻ ካሽ:</span>
+                <span>OPENING CASH FLOAT:</span>
                 <span className="font-mono">{fmt(openingCashFloat)} ETB</span>
               </div>
 
               {/* Payment Summary */}
               <div className="receipt-divider-double" />
               <div className="font-bold text-xs uppercase tracking-wider mb-1">
-                Payment Summary / የክፍያዎች ዝርዝር
+                Payment Summary
               </div>
               <div className="space-y-1 text-xs">
                 <div className="receipt-meta-row">
@@ -248,7 +247,7 @@ export const ZReportModal: React.FC<ZReportModalProps> = ({
               {/* Cash Reconciliation */}
               <div className="receipt-divider-double" />
               <div className="font-bold text-xs uppercase tracking-wider mb-1">
-                Cash Reconciliation / የካሽ ማመሳከሪያ
+                Cash Reconciliation
               </div>
               <div className="space-y-1 text-xs">
                 <div className="receipt-meta-row">
@@ -272,7 +271,7 @@ export const ZReportModal: React.FC<ZReportModalProps> = ({
                   <span className="font-mono">{fmt(cashReconciliation.actualCashCounted || 0)} ETB</span>
                 </div>
                 <div className="receipt-meta-row font-black border-t border-slate-900 pt-1">
-                  <span>CASH VARIANCE / ልዩነት:</span>
+                  <span>CASH VARIANCE:</span>
                   <span className={`font-mono ${isVarianceNegative ? 'text-red-600' : isVariancePositive ? 'text-blue-600' : 'text-emerald-700'}`}>
                     {variance > 0 ? `+${fmt(variance)}` : fmt(variance)} ETB
                   </span>
@@ -282,7 +281,7 @@ export const ZReportModal: React.FC<ZReportModalProps> = ({
               {/* Digital Payment Status */}
               <div className="receipt-divider-double" />
               <div className="font-bold text-xs uppercase tracking-wider mb-1">
-                Digital Payment Status / የዲጂታል ክፍያዎች ሁኔታ
+                Digital Payment Status
               </div>
               <div className="space-y-1 text-xs">
                 <div className="receipt-meta-row">
@@ -332,8 +331,8 @@ export const ZReportModal: React.FC<ZReportModalProps> = ({
               </div>
 
               <div className="receipt-divider" />
-              <div className="receipt-footer-notes text-[10px] text-center font-amharic">
-                <p>አለም ከተማ እናት ጠቅላላ ሆስፒታል — የሂሳብ ክፍል ይፋዊ የፈረቃ ሰነድ</p>
+              <div className="receipt-footer-notes text-[10px] text-center">
+                <p>Alem Ketema Enat General Hospital — Official Finance Shift Document</p>
                 <p>Alem Ketema Enat General Hospital Financial Operations</p>
               </div>
             </div>
@@ -362,8 +361,8 @@ export const ZReportModal: React.FC<ZReportModalProps> = ({
             </div>
 
             {handoverSuccess ? (
-              <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 p-3.5 rounded-xl text-xs text-emerald-800 dark:text-emerald-200 flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+              <div className="bg-green-50 dark:bg-green-950/50 border border-green-300 dark:border-green-700 p-3.5 rounded-xl text-xs text-green-800 dark:text-green-200 flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-green-600 dark:text-green-400 flex-shrink-0" />
                 <span className="font-semibold">Shift handover submitted to Finance successfully. Status is now PENDING FINANCE REVIEW.</span>
               </div>
             ) : shift.status === 'CLOSED' ? (
@@ -379,7 +378,7 @@ export const ZReportModal: React.FC<ZReportModalProps> = ({
                   type="button"
                   onClick={handleSubmitHandover}
                   disabled={submittingHandover}
-                  className="w-full py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-extrabold text-xs rounded-xl shadow transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                  className="w-full py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground font-extrabold text-xs rounded-xl shadow transition-all flex items-center justify-center gap-2 disabled:opacity-50"
                 >
                   <Send className="w-4 h-4" />
                   {submittingHandover ? 'Submitting Handover...' : 'Submit Handover to Finance Officer'}

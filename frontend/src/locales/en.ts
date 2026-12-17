@@ -1,7 +1,7 @@
 export const en = {
   // Common
   'common.hospital_name': 'Alem Ketema Enat General Hospital',
-  'common.hospital_name_amharic': 'አለም ከተማ እናት ጠቅላላ ሆስፒታል',
+  'common.hospital_name_amharic': 'Alem Ketema Enat General Hospital',
   'common.hms': 'Hospital Management System',
   'common.save': 'Save',
   'common.cancel': 'Cancel',
@@ -92,14 +92,14 @@ export const en = {
   // Triage Categories & Priorities (Mapped strictly to clinical workflow)
   'triage.priority': 'Triage Priority',
   'triage.emergency': 'Emergency',
-  'triage.emergency_am': 'ድንገተኛ',
-  'triage.emergency_full': 'Emergency (ድንገተኛ)',
+  'triage.emergency_am': 'Emergency',
+  'triage.emergency_full': 'Emergency',
   'triage.urgent': 'Urgent',
-  'triage.urgent_am': 'አስቸኳይ',
-  'triage.urgent_full': 'Urgent (አስቸኳይ)',
+  'triage.urgent_am': 'Urgent',
+  'triage.urgent_full': 'Urgent',
   'triage.routine': 'Routine',
-  'triage.routine_am': 'መደበኛ',
-  'triage.routine_full': 'Routine (መደበኛ)',
+  'triage.routine_am': 'Routine',
+  'triage.routine_full': 'Routine',
   'triage.vitals_header': 'Patient Vital Signs',
   'triage.bp': 'Blood Pressure',
   'triage.hr': 'Heart Rate',
@@ -154,18 +154,18 @@ export const en = {
   'cashier.telebirr_till': 'Merchant Till No: 654321',
   'cashier.cbe_account': 'CBE Account: 1000189922341',
 
-  // Receipt Slip Bilingual Labels
+  // Receipt Labels
   'receipt.official_receipt': 'Official Payment Receipt',
-  'receipt.official_receipt_am': 'ይፋዊ የክፍያ ደረሰኝ',
+  'receipt.official_receipt_am': 'Official Payment Receipt',
   'receipt.patient_name': 'Patient Name',
   'receipt.patient_id': 'Patient ID',
   'receipt.date_time': 'Date & Time',
   'receipt.payment_status': 'Payment Status: PAID & CONFIRMED',
   'receipt.amount_received': 'Amount Received',
   'receipt.footer_thanks': 'Thank you for choosing Alem Ketema Enat Hospital.',
-  'receipt.footer_thanks_am': 'አለም ከተማ እናት ጠቅላላ ሆስፒታልን ስለመረጡ እናመሰግናለን።',
+  'receipt.footer_thanks_am': 'Thank you for choosing Alem Ketema Enat Hospital.',
   'receipt.computer_generated': 'This document is an official computer-generated receipt.',
-  'receipt.computer_generated_am': 'ይህ ሰነድ በኮምፒውተር የተዘጋጀ ይፋዊ የክፍያ ደረሰኝ ነው።',
+  'receipt.computer_generated_am': 'This document is an official computer-generated receipt.',
 
   // Pharmacy & Medications
   'pharmacy.title': 'Pharmacy Dispensing Station',
@@ -176,10 +176,10 @@ export const en = {
   'pharmacy.frequency': 'Frequency',
   'pharmacy.duration': 'Duration (Days)',
   'pharmacy.instructions': 'Administration Instructions',
-  'pharmacy.take_with_food': 'Take with food (ከምግብ ጋር ይወሰድ)',
-  'pharmacy.before_meals': 'Take before meals (ከምግብ በፊት)',
-  'pharmacy.after_meals': 'Take after meals (ከምግብ በኋላ)',
-  'pharmacy.morning_noon_night': 'Morning, Noon, Night (ጥዋት፣ ቀትር፣ ማታ)',
+  'pharmacy.take_with_food': 'Take with food',
+  'pharmacy.before_meals': 'Take before meals',
+  'pharmacy.after_meals': 'Take after meals',
+  'pharmacy.morning_noon_night': 'Morning, Noon, Night',
   'pharmacy.stock_available': 'Stock Quantity Available',
   'pharmacy.stock_status': 'Stock Status',
 
@@ -218,7 +218,7 @@ export const en = {
   // Language Switcher
   'lang.select': 'Language',
   'lang.english': 'English',
-  'lang.amharic': 'አማርኛ',
+  'lang.amharic': 'English',
 
   // Additional Nav & System
   'nav.assign_queue': 'Assign Queue',

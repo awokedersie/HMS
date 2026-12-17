@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
+import { TablePagination, useClientPagination } from '../../components/common/TablePagination';
 import {
   Stethoscope, Plus, Clock,
   X, ShieldCheck, Award,
@@ -105,6 +106,14 @@ const SpecializationPage: React.FC = () => {
 
   const isPrivileged = ['admin', 'super_admin', 'hospital_manager'].includes(user?.role || '');
   const isDoctor = ['doctor', 'admin', 'super_admin', 'hospital_manager'].includes(user?.role || '');
+  const {
+    page,
+    setPage,
+    limit,
+    setLimit,
+    totalItems,
+    paginatedItems: paginatedApplications,
+  } = useClientPagination(applications);
 
   useEffect(() => {
     fetchData();
@@ -256,7 +265,7 @@ const SpecializationPage: React.FC = () => {
       {/* Feedback Toast */}
       {feedbackMsg && (
         <div className={`p-4 rounded-lg flex items-center justify-between text-sm ${
-          feedbackMsg.type === 'success' ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' : 'bg-red-50 text-red-800 dark:bg-red-950/50 dark:text-red-300 border border-red-200 dark:border-red-800'
+          feedbackMsg.type === 'success' ? 'bg-green-50 text-green-800 dark:bg-green-950/50 dark:text-green-200 border border-green-300 dark:border-green-700' : 'bg-red-50 text-red-800 dark:bg-red-950/50 dark:text-red-300 border border-red-200 dark:border-red-800'
         }`}>
           <span>{feedbackMsg.text}</span>
           <button onClick={() => setFeedbackMsg(null)} className="p-1 hover:opacity-75">
@@ -367,48 +376,49 @@ const SpecializationPage: React.FC = () => {
         </div>
       ) : (
         /* VIEW: CANDIDACY PIPELINE */
-        <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm overflow-hidden">
+        <div className="bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
           {applications.length === 0 ? (
             <div className="p-12 text-center text-gray-500">
               <Stethoscope className="w-12 h-12 mx-auto mb-2 opacity-40 text-blue-600" />
               <p className="font-medium">No specialization candidates currently in pipeline</p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-gray-50 dark:bg-gray-900/50 text-gray-700 dark:text-gray-300 font-semibold border-b border-gray-200 dark:border-gray-700">
-                  <tr>
-                    <th className="py-3 px-4">Application #</th>
-                    <th className="py-3 px-4">Clinician Candidate</th>
-                    <th className="py-3 px-4">Specialization Track</th>
-                    <th className="py-3 px-4">Department & Exp</th>
-                    <th className="py-3 px-4">Current Stage</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-gray-700/60">
-                  {applications.map((app) => (
-                    <tr key={app.id} className="hover:bg-gray-50/70 dark:hover:bg-gray-750/50">
-                      <td className="py-3 px-4 font-mono text-xs font-semibold text-gray-900 dark:text-gray-100">
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse">
+                  <thead>
+                    <tr className="bg-primary text-primary-foreground">
+                      <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Application #</th>
+                      <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Clinician Candidate</th>
+                      <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Specialization Track</th>
+                      <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Department & Exp</th>
+                      <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Current Stage</th>
+                      <th className="px-4 py-3.5 text-right text-xs font-bold tracking-wide select-none whitespace-nowrap">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border text-xs">
+                    {paginatedApplications.map((app) => (
+                    <tr key={app.id} className="hover:bg-primary/[0.03] transition-colors">
+                      <td className="px-4 py-3.5 font-mono text-xs font-semibold text-gray-900 dark:text-gray-100">
                         {app.application_number}
                         <span className="block text-[11px] text-gray-400 font-sans">{new Date(app.created_at).toLocaleDateString()}</span>
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="px-4 py-3.5">
                         <div className="font-medium text-gray-900 dark:text-white">{app.applicant_name}</div>
                         <div className="text-xs text-gray-500 dark:text-gray-400">{app.current_position} · {app.current_qualification}</div>
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="px-4 py-3.5">
                         <div className="font-medium text-gray-900 dark:text-gray-200">{app.program_name}</div>
                         <div className="text-xs text-blue-600 dark:text-blue-400">{app.partner_institution}</div>
                       </td>
-                      <td className="py-3 px-4 text-xs">
+                      <td className="px-4 py-3.5 text-xs">
                         <div className="text-gray-900 dark:text-gray-200 font-medium">{app.department_name}</div>
                         <div className="text-gray-500">{app.work_experience_years} years experience</div>
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="px-4 py-3.5">
                         {getStageBadge(app.status)}
                       </td>
-                      <td className="py-3 px-4 text-right">
+                      <td className="px-4 py-3.5 text-right">
                         {isPrivileged && app.status !== 'completed' && app.status !== 'rejected' && (
                           <button
                             onClick={() => {
@@ -430,9 +440,18 @@ const SpecializationPage: React.FC = () => {
                       </td>
                     </tr>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                  </tbody>
+                </table>
+              </div>
+              <TablePagination
+                page={page}
+                limit={limit}
+                totalItems={totalItems}
+                onPageChange={setPage}
+                onLimitChange={setLimit}
+                itemLabel="candidates"
+              />
+            </>
           )}
         </div>
       )}

@@ -181,23 +181,25 @@ const login = handleAsync(async (req, res) => {
 
   const { token, refreshToken } = generateTokens(user);
 
-  // Resolve first/last name
-  let firstName = null;
-  let lastName = null;
-  try {
-    const roleTableMap = { doctor: 'doctors', nurse: 'nurses', patient: 'patients' };
-    const profileTable = roleTableMap[user.role];
-    if (profileTable) {
-      const profileRes = await pool.query(
-        `SELECT first_name, last_name FROM ${profileTable} WHERE user_id = $1 LIMIT 1`,
-        [user.id]
-      );
-      if (profileRes.rows.length > 0) {
-        firstName = profileRes.rows[0].first_name;
-        lastName = profileRes.rows[0].last_name;
+  // Resolve first/last name (prefer users table columns, then role profile table)
+  let firstName = user.first_name || null;
+  let lastName = user.last_name || null;
+  if (!firstName) {
+    try {
+      const roleTableMap = { doctor: 'doctors', nurse: 'nurses', patient: 'patients' };
+      const profileTable = roleTableMap[user.role];
+      if (profileTable) {
+        const profileRes = await pool.query(
+          `SELECT first_name, last_name FROM ${profileTable} WHERE user_id = $1 LIMIT 1`,
+          [user.id]
+        );
+        if (profileRes.rows.length > 0) {
+          firstName = profileRes.rows[0].first_name;
+          lastName = profileRes.rows[0].last_name;
+        }
       }
-    }
-  } catch (_) {}
+    } catch (_) {}
+  }
 
   if (!firstName) {
     const prefix = user.email.split('@')[0];
@@ -316,7 +318,7 @@ const changePassword = handleAsync(async (req, res) => {
 
   const hash = await bcrypt.hash(newPassword, 10);
   await pool.query(
-    'UPDATE users SET password_hash = $1, must_change_password = false, updated_at = NOW() WHERE id = $2',
+    'UPDATE users SET password_hash = $1, must_change_password = false, failed_login_attempts = 0, locked_until = NULL, updated_at = NOW() WHERE id = $2',
     [hash, req.user.id]
   );
   sendSuccess(res, null, 'Password changed successfully');
@@ -384,22 +386,24 @@ const demoSwitch = handleAsync(async (req, res) => {
   const user = userRes.rows[0];
   const { token, refreshToken } = generateTokens(user);
 
-  let firstName = null;
-  let lastName = null;
-  try {
-    const roleTableMap = { doctor: 'doctors', nurse: 'nurses', patient: 'patients' };
-    const profileTable = roleTableMap[user.role];
-    if (profileTable) {
-      const profileRes = await pool.query(
-        `SELECT first_name, last_name FROM ${profileTable} WHERE user_id = $1 LIMIT 1`,
-        [user.id]
-      );
-      if (profileRes.rows.length > 0) {
-        firstName = profileRes.rows[0].first_name;
-        lastName = profileRes.rows[0].last_name;
+  let firstName = user.first_name || null;
+  let lastName = user.last_name || null;
+  if (!firstName) {
+    try {
+      const roleTableMap = { doctor: 'doctors', nurse: 'nurses', patient: 'patients' };
+      const profileTable = roleTableMap[user.role];
+      if (profileTable) {
+        const profileRes = await pool.query(
+          `SELECT first_name, last_name FROM ${profileTable} WHERE user_id = $1 LIMIT 1`,
+          [user.id]
+        );
+        if (profileRes.rows.length > 0) {
+          firstName = profileRes.rows[0].first_name;
+          lastName = profileRes.rows[0].last_name;
+        }
       }
-    }
-  } catch (_) {}
+    } catch (_) {}
+  }
 
   if (!firstName) {
     const prefix = user.email.split('@')[0];
@@ -419,6 +423,84 @@ const demoSwitch = handleAsync(async (req, res) => {
   sendSuccess(res, { token, refreshToken, user: userData }, `Switched role to ${role}`);
 });
 
+// ── Get current authenticated user profile (View-Only identity details) ──────
+const getMe = handleAsync(async (req, res) => {
+  const result = await pool.query(
+    `SELECT u.id, u.email, u.role, u.is_active, u.profile_photo_updated_at, u.created_at, u.last_login,
+      COALESCE(
+        NULLIF(u.first_name, ''),
+        (SELECT d.first_name FROM doctors d WHERE d.user_id = u.id LIMIT 1),
+        (SELECT n.first_name FROM nurses n WHERE n.user_id = u.id LIMIT 1),
+        (SELECT p.first_name FROM patients p WHERE p.user_id = u.id LIMIT 1),
+        split_part(u.email, '@', 1)
+      ) AS resolved_first_name,
+      COALESCE(
+        NULLIF(u.last_name, ''),
+        (SELECT d.last_name FROM doctors d WHERE d.user_id = u.id LIMIT 1),
+        (SELECT n.last_name FROM nurses n WHERE n.user_id = u.id LIMIT 1),
+        (SELECT p.last_name FROM patients p WHERE p.user_id = u.id LIMIT 1),
+        ''
+      ) AS resolved_last_name,
+      COALESCE(
+        NULLIF(u.phone, ''),
+        (SELECT d.phone FROM doctors d WHERE d.user_id = u.id LIMIT 1),
+        (SELECT n.phone FROM nurses n WHERE n.user_id = u.id LIMIT 1),
+        (SELECT p.phone FROM patients p WHERE p.user_id = u.id LIMIT 1)
+      ) AS resolved_phone,
+      COALESCE(
+        (SELECT dep.name FROM doctors d JOIN departments dep ON dep.id = d.department_id WHERE d.user_id = u.id LIMIT 1),
+        (SELECT dep.name FROM nurses n JOIN departments dep ON dep.id = n.department_id WHERE n.user_id = u.id LIMIT 1),
+        NULL
+      ) AS department_name
+    FROM users u
+    WHERE u.id = $1
+    LIMIT 1`,
+    [req.user.id]
+  );
+
+  if (!result.rows.length) {
+    return sendError(res, 'User account not found', 404);
+  }
+
+  const u = result.rows[0];
+  const roleDefaultDepartments = {
+    super_admin: 'System Administration',
+    hospital_manager: 'Medical Direction',
+    receptionist: 'Front Desk & Reception',
+    cashier: 'Finance & Cashiering',
+    pharmacist: 'Hospital Pharmacy',
+    lab_technician: 'Diagnostic Laboratory',
+    doctor: 'Clinical Medicine',
+    nurse: 'Nursing & Triage',
+    patient: 'Patient Portal',
+  };
+
+  const firstName = u.resolved_first_name || '';
+  const lastName = u.resolved_last_name || '';
+  const fullName = `${firstName} ${lastName}`.trim() || u.email.split('@')[0];
+
+  sendSuccess(res, {
+    profile: {
+      id: u.id,
+      fullName,
+      firstName,
+      lastName,
+      employeeId: u.role === 'patient'
+        ? `PAT-${String(u.id).padStart(4, '0')}`
+        : `EMP-${String(u.id).padStart(4, '0')}`,
+      username: u.email.split('@')[0],
+      email: u.email,
+      phone: u.resolved_phone || 'Not provided',
+      department: u.department_name || roleDefaultDepartments[u.role] || 'Hospital Operations',
+      role: u.role,
+      isActive: Boolean(u.is_active),
+      profilePhotoUpdatedAt: u.profile_photo_updated_at || null,
+      createdAt: u.created_at,
+      lastLogin: u.last_login || null,
+    }
+  });
+});
+
 module.exports = {
   registerPatient,
   createStaff,
@@ -427,6 +509,7 @@ module.exports = {
   refreshToken,
   resetPassword,
   changePassword,
+  getMe,
   changeRole,
   toggleActive,
   updateProfilePhoto,

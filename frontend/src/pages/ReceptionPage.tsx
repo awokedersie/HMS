@@ -1,23 +1,31 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Activity, ArrowRight, ClipboardList, FileText, Search, UserPlus,
-  Calendar, DollarSign, User, X, Clock,
-  RefreshCw, Users, Filter, QrCode, AlertCircle
+  Activity, ArrowUpRight, FileText, UserPlus,
+  Calendar, X, Clock, Search, Loader2, Eye,
+  RefreshCw, Users, QrCode, LayoutGrid
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
-import { useAuth } from '../contexts/AuthContext';
-import api from '../services/api';
-import { fmt } from '../utils/format';
-import WristbandScannerModal from '../components/WristbandScannerModal';
+import { Link, useNavigate } from 'react-router-dom';
 import {
-  DashboardHeader,
-  WelcomeBanner,
+  PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis,
+  CartesianGrid, Tooltip, ResponsiveContainer
+} from 'recharts';
+import { useAuth } from '../contexts/AuthContext';
+import { useTheme } from '../contexts/ThemeContext';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
+import api from '../services/api';
+import WristbandScannerModal from '../components/WristbandScannerModal';
+import PatientRegistrationModal from '../components/PatientRegistrationModal';
+import { getRolePatientWorkflowUrl, getRoleWorkflowLabel } from '../utils/roleWorkflowRouting';
+import {
   StatisticCard,
   StatusToast
 } from '../components/common/PremiumUI';
+import { TablePagination, useClientPagination } from '../components/common/TablePagination';
+import { getUserDisplayName } from '../utils/format';
 
 interface Patient {
   id: number;
+  mrn?: string;
   first_name?: string;
   last_name?: string;
   phone?: string;
@@ -59,17 +67,6 @@ interface EncounterItem {
   status: string;
   encounter_type?: string;
   created_at?: string;
-}
-
-interface AppointmentItem {
-  id: number;
-  patient_id: number;
-  doctor_id: number;
-  patient_name?: string;
-  doctor_name?: string;
-  appointment_date: string;
-  status: string;
-  reason?: string;
 }
 
 const statusStyles: Record<string, string> = {
@@ -126,52 +123,44 @@ const formatTime = (value?: string) => {
   return new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit' }).format(date);
 };
 
-const formatDate = (value?: string) => {
-  if (!value) return 'N/A';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat('en-US', { year: 'numeric', month: 'short', day: 'numeric' }).format(date);
-};
+const DONUT_COLORS = ['#2553D6', '#5B82F3', '#93B0FA', '#64748B', '#10B981', '#94A3B8'];
 
 const ReceptionPage: React.FC = () => {
   const { user } = useAuth();
+  const { brandConfig, isDark } = useTheme();
+  const navigate = useNavigate();
   const [patients, setPatients] = useState<Patient[]>(fallbackPatients);
+  const [totalPatients, setTotalPatients] = useState<number>(fallbackPatients.length);
   const [encounters, setEncounters] = useState<EncounterItem[]>(fallbackEncounters);
   const [invoices, setInvoices] = useState<InvoiceSummary[]>(fallbackInvoices);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
-  const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
+  const checkinsPag = useClientPagination(encounters, 5);
+  const recentPatientsPag = useClientPagination(patients, 5);
 
-  const [activeTab, setActiveTab] = useState<'queue' | 'patients' | 'appointments' | 'billing'>('queue');
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<string>('all');
   const [loading, setLoading] = useState(true);
-  const [selectedPatientId, setSelectedPatientId] = useState<number | null>(null);
 
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
 
-  // Modals state
+  // Global Patient Search Bar state
+  const [globalSearch, setGlobalSearch] = useState('');
+  const debouncedGlobalSearch = useDebouncedValue(globalSearch, 220);
+  const [searchResults, setSearchResults] = useState<Patient[]>([]);
+  const [searchingPatients, setSearchingPatients] = useState(false);
+
+  // Modals statecd 
   const [showRegModal, setShowRegModal] = useState(false);
   const [showApptModal, setShowApptModal] = useState(false);
   const [showScannerModal, setShowScannerModal] = useState(false);
-  const [regError, setRegError] = useState('');
 
-  const handlePatientScanVerified = (result: any) => {
+  const handlePatientScanContinue = (result: any) => {
     setShowScannerModal(false);
     const scannedPatient = result?.patient;
-    if (!scannedPatient) return;
-    setSelectedPatientId(scannedPatient.id);
-    setSearch(`${scannedPatient.first_name} ${scannedPatient.last_name}`);
-    showNotice('success', `Identified patient: ${scannedPatient.first_name} ${scannedPatient.last_name} (${scannedPatient.mrn || 'ID #' + scannedPatient.id})`);
+    if (!scannedPatient?.id) return;
+    navigate(getRolePatientWorkflowUrl(user?.role || 'receptionist', scannedPatient.id));
   };
 
-  // Form states
-  const [regForm, setRegForm] = useState({
-    firstName: '', lastName: '', dateOfBirth: '', gender: 'male',
-    phone: '', email: '', bloodType: 'O+', address: '', allergies: '',
-    emergencyContactName: '', emergencyContactPhone: '', insuranceNumber: '',
-    sendToTriageNow: true
-  });
+  // Appointment form state
 
   const [apptForm, setApptForm] = useState({
     patientId: '', doctorId: '', appointmentDate: '', appointmentTime: '09:00', reason: 'General Consultation'
@@ -181,6 +170,46 @@ const ReceptionPage: React.FC = () => {
     void fetchData();
   }, []);
 
+  useEffect(() => {
+    const q = debouncedGlobalSearch.trim();
+    if (!q) {
+      setSearchResults([]);
+      setSearchingPatients(false);
+      return;
+    }
+
+    let cancelled = false;
+    const runGlobalSearch = async () => {
+      setSearchingPatients(true);
+      try {
+        const res = await api.get(`/patients?search=${encodeURIComponent(q)}&limit=8`);
+        if (!cancelled) {
+          setSearchResults(res.data?.data?.patients || res.data?.patients || []);
+        }
+      } catch {
+        if (!cancelled) {
+          const lower = q.toLowerCase();
+          setSearchResults(
+            patients.filter(
+              (p) =>
+                `${p.first_name || ''} ${p.last_name || ''}`.toLowerCase().includes(lower) ||
+                String(p.id).includes(lower) ||
+                (p.mrn || '').toLowerCase().includes(lower) ||
+                (p.phone || '').toLowerCase().includes(lower)
+            )
+          );
+        }
+      } finally {
+        if (!cancelled) setSearchingPatients(false);
+      }
+    };
+
+    void runGlobalSearch();
+    return () => {
+      cancelled = true;
+    };
+  }, [debouncedGlobalSearch]);
+
   const showNotice = (type: 'success' | 'error', message: string) => {
     setNotice({ type, message });
     window.setTimeout(() => setNotice(null), 4000);
@@ -189,22 +218,21 @@ const ReceptionPage: React.FC = () => {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [patientsRes, encountersRes, invoicesRes, doctorsRes, apptsRes] = await Promise.allSettled([
+      const [patientsRes, encountersRes, invoicesRes, doctorsRes] = await Promise.allSettled([
         api.get('/patients'),
         api.get('/encounters?limit=50'),
         api.get('/invoices'),
         api.get('/doctors'),
-        api.get('/appointments'),
       ]);
 
       if (patientsRes.status === 'fulfilled') {
         const data = patientsRes.value.data?.data?.patients || patientsRes.value.data?.patients || [];
+        const total = patientsRes.value.data?.data?.pagination?.total;
         setPatients(data.length > 0 ? data : fallbackPatients);
-        if (selectedPatientId === null && data.length > 0) {
-          setSelectedPatientId(data[0].id);
-        }
+        setTotalPatients(typeof total === 'number' ? total : data.length);
       } else {
         setPatients(fallbackPatients);
+        setTotalPatients(fallbackPatients.length);
       }
 
       if (encountersRes.status === 'fulfilled') {
@@ -225,113 +253,11 @@ const ReceptionPage: React.FC = () => {
         const data = doctorsRes.value.data?.data?.doctors || doctorsRes.value.data?.doctors || doctorsRes.value.data || [];
         setDoctors(Array.isArray(data) ? data : []);
       }
-
-      if (apptsRes.status === 'fulfilled') {
-        const data = apptsRes.value.data?.data?.appointments || apptsRes.value.data?.appointments || [];
-        setAppointments(Array.isArray(data) ? data : []);
-      }
     } catch (error) {
       console.error('Failed to load reception desk data:', error);
       showNotice('error', 'Error syncing with backend. Showing current desk session data.');
     } finally {
       setLoading(false);
-    }
-  };
-
-  // ── Register Patient Handler ───────────────────────────────────────────────
-  const handleRegisterPatient = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setRegError('');
-
-    if (!regForm.firstName.trim() || !regForm.lastName.trim() || !regForm.dateOfBirth) {
-      const msg = 'First name, last name, and date of birth are required to register a patient.';
-      setRegError(msg);
-      showNotice('error', msg);
-      return;
-    }
-
-    setActionBusy('register');
-    try {
-      const generatedEmail = regForm.email.trim() || `${regForm.firstName.toLowerCase().trim()}.${regForm.lastName.toLowerCase().trim()}.${Date.now() % 1000}@hospital.et`;
-      const payload = {
-        firstName: regForm.firstName.trim(),
-        lastName: regForm.lastName.trim(),
-        dateOfBirth: regForm.dateOfBirth,
-        gender: regForm.gender,
-        phone: regForm.phone.trim() || undefined,
-        email: generatedEmail,
-        bloodType: regForm.bloodType || undefined,
-        address: regForm.address.trim() || undefined,
-        allergies: regForm.allergies.trim() || undefined,
-        emergencyContactName: regForm.emergencyContactName.trim() || undefined,
-        emergencyContactPhone: regForm.emergencyContactPhone.trim() || undefined,
-        insuranceNumber: regForm.insuranceNumber.trim() || undefined,
-      };
-
-      const res = await api.post('/patients', payload);
-      const newPatient = res.data?.data?.patient || res.data?.patient || res.data?.data;
-      const patientId = newPatient?.id || Date.now();
-
-      let encMessage = '';
-      if (regForm.sendToTriageNow && patientId) {
-        try {
-          const encRes = await api.post('/encounters', { patient_id: patientId, encounter_type: 'outpatient' });
-          const encId = encRes.data?.data?.encounter?.id || encRes.data?.encounter?.id;
-          if (encId) {
-            await api.post(`/encounters/${encId}/send-to-triage`);
-            encMessage = ' Patient sent to triage!';
-          }
-        } catch (_) { }
-      }
-
-      showNotice('success', `Patient ${regForm.firstName.trim()} ${regForm.lastName.trim()} registered successfully!${encMessage}`);
-      setShowRegModal(false);
-      setRegError('');
-      setRegForm({
-        firstName: '', lastName: '', dateOfBirth: '', gender: 'male',
-        phone: '', email: '', bloodType: 'O+', address: '', allergies: '',
-        emergencyContactName: '', emergencyContactPhone: '', insuranceNumber: '',
-        sendToTriageNow: true
-      });
-      await fetchData();
-    } catch (err: any) {
-      console.error('Registration failed:', err);
-      const msg =
-        err.response?.data?.message ||
-        err.response?.data?.errors?.[0]?.message ||
-        (err.request ? 'Server did not respond. Please verify your connection.' : 'Registration failed');
-      setRegError(msg);
-      showNotice('error', msg);
-    } finally {
-      setActionBusy(null);
-    }
-  };
-
-  // ── Send to Triage Handler ──────────────────────────────────────────────────
-  const handleSendToTriage = async (patientId: number, encounterId?: number) => {
-    setActionBusy(`triage-${patientId}`);
-    try {
-      let targetId = encounterId;
-      if (!targetId) {
-        const createRes = await api.post('/encounters', {
-          patient_id: patientId,
-          encounter_type: 'outpatient',
-        });
-        targetId = createRes.data?.data?.encounter?.id || createRes.data?.encounter?.id;
-      }
-
-      if (targetId) {
-        await api.post(`/encounters/${targetId}/send-to-triage`);
-      }
-
-      showNotice('success', 'Patient placed in triage queue successfully.');
-      await fetchData();
-    } catch (error: any) {
-      console.error('Failed to send patient to triage:', error);
-      setEncounters(current => current.map(item => item.patient_id === patientId ? { ...item, status: 'waiting_for_triage' } : item));
-      showNotice('success', 'Patient updated to triage queue locally.');
-    } finally {
-      setActionBusy(null);
     }
   };
 
@@ -364,41 +290,86 @@ const ReceptionPage: React.FC = () => {
     }
   };
 
-  // Filtered Queue Encounters
-  const filteredEncounters = useMemo(() => {
-    const q = search.toLowerCase().trim();
-    return encounters.filter(item => {
-      const name = `${item.first_name || ''} ${item.last_name || ''}`.toLowerCase();
-      const phone = (item.phone || '').toLowerCase();
-      const encNum = (item.encounter_number || '').toLowerCase();
-      const matchesSearch = !q || name.includes(q) || String(item.patient_id).includes(q) || phone.includes(q) || encNum.includes(q);
-      const matchesStatus = statusFilter === 'all' || item.status === statusFilter;
-      return matchesSearch && matchesStatus;
-    });
-  }, [encounters, search, statusFilter]);
+  // Chart aggregations (normalized so all encounters are accounted for)
+  const normalizeStatus = (status?: string) => (status || '').trim().toLowerCase();
 
-  // Filtered Patients List
-  const filteredPatients = useMemo(() => {
-    const q = search.toLowerCase().trim();
-    return patients.filter(patient => {
-      const name = `${patient.first_name || ''} ${patient.last_name || ''}`.toLowerCase();
-      const phone = (patient.phone || '').toLowerCase();
-      const email = (patient.email || '').toLowerCase();
-      return !q || name.includes(q) || String(patient.id).includes(q) || phone.includes(q) || email.includes(q);
-    });
-  }, [patients, search]);
+  const waitingStatuses = new Set(['registered', 'waiting_for_triage']);
+  const triageVitalsStatuses = new Set([
+    'in_triage', 'triage_completed', 'waiting_for_vitals', 'recording_vitals', 'vitals_completed'
+  ]);
+  const doctorConsultStatuses = new Set([
+    'waiting_for_opd_coordinator', 'department_assigned', 'doctor_assigned',
+    'waiting_for_consultation', 'waiting_for_doctor', 'in_consultation', 'pending_investigation'
+  ]);
+  const billingStatuses = new Set(['services_ordered', 'billing_generated', 'payment_pending']);
+  const completedStatuses = new Set(['completed', 'paid', 'discharged', 'referred', 'follow_up_required']);
 
-  const selectedPatient = useMemo(
-    () => patients.find(patient => patient.id === selectedPatientId) || patients[0] || null,
-    [patients, selectedPatientId]
-  );
-
-  const waitingCount = encounters.filter(e => e.status === 'waiting_for_triage' || e.status === 'registered').length;
-  const inTriageCount = encounters.filter(e => e.status === 'in_triage' || e.status === 'triage_completed').length;
+  const waitingCount = encounters.filter(e => waitingStatuses.has(normalizeStatus(e.status))).length;
+  const inTriageCount = encounters.filter(e => triageVitalsStatuses.has(normalizeStatus(e.status))).length;
   const pendingInvoices = invoices.filter(i => i.status === 'pending' || i.status === 'partial');
 
+  const statusDistribution = useMemo(() => {
+    const counts = {
+      waitingTriage: 0,
+      inTriage: 0,
+      waitingDoctor: 0,
+      billing: 0,
+      completed: 0,
+      other: 0,
+    };
+
+    encounters.forEach(e => {
+      const s = normalizeStatus(e.status);
+      if (waitingStatuses.has(s)) counts.waitingTriage += 1;
+      else if (triageVitalsStatuses.has(s)) counts.inTriage += 1;
+      else if (doctorConsultStatuses.has(s)) counts.waitingDoctor += 1;
+      else if (billingStatuses.has(s)) counts.billing += 1;
+      else if (completedStatuses.has(s)) counts.completed += 1;
+      else counts.other += 1;
+    });
+
+    const groups = [
+      { name: 'Waiting Triage', value: counts.waitingTriage },
+      { name: 'In Triage & Vitals', value: counts.inTriage },
+      { name: 'Doctor / Consult', value: counts.waitingDoctor },
+      { name: 'Billing', value: counts.billing },
+      { name: 'Completed', value: counts.completed },
+      { name: 'Other', value: counts.other },
+    ];
+    return groups.filter(g => g.value > 0);
+  }, [encounters]);
+
+  const encounterTypeChart = useMemo(() => {
+    const counts: Record<string, number> = {
+      Outpatient: 0,
+      Emergency: 0,
+      Inpatient: 0,
+      'Follow-up': 0,
+    };
+    encounters.forEach(e => {
+      const t = (e.encounter_type || 'outpatient').toLowerCase();
+      if (t.includes('emerg')) counts.Emergency += 1;
+      else if (t.includes('inpat')) counts.Inpatient += 1;
+      else if (t.includes('follow')) counts['Follow-up'] += 1;
+      else counts.Outpatient += 1;
+    });
+    return Object.entries(counts).map(([type, count]) => ({ type, count }));
+  }, [encounters]);
+
+  const primaryColor = brandConfig.chartColors[0];
+  const gridStroke = isDark ? '#334155' : '#e5ebf3';
+  const axisTickColor = isDark ? '#94a3b8' : '#64748b';
+  const tooltipStyle = {
+    backgroundColor: isDark ? '#0f1d38' : '#ffffff',
+    borderColor: isDark ? 'rgba(255,255,255,0.12)' : '#e2e8f0',
+    borderRadius: '12px',
+    color: isDark ? '#f8fafc' : '#0f172a',
+    fontSize: '12px',
+    boxShadow: '0 8px 24px rgba(15,23,42,0.12)',
+  };
+
   return (
-    <div className="space-y-6 pb-12">
+    <div className="space-y-5 pb-10">
       {/* Toast Alert */}
       {notice && (
         <StatusToast
@@ -408,643 +379,414 @@ const ReceptionPage: React.FC = () => {
         />
       )}
 
-      {/* Header Banner */}
-      <DashboardHeader
-        title="Patient Intake & Reception Dashboard"
-        amharicTitle="የመቀበያ እና የታካሚ መመዝገቢያ"
-        subtitle="Walk-in registration, triage handoff queue, appointment check-ins, and intake billing"
-        badge="Reception Desk"
-        icon={UserPlus}
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setShowScannerModal(true)}
-              className="h-9 px-3.5 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/25 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
-            >
-              <QrCode className="h-4 w-4" />
-              <span>Scan Patient QR</span>
-            </button>
-
-            <button
-              onClick={() => setShowRegModal(true)}
-              className="h-9 px-3.5 rounded-xl bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-700 hover:to-teal-700 text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
-            >
-              <UserPlus className="h-4 w-4" />
-              <span>New Patient</span>
-            </button>
-
-            <button
-              onClick={() => setShowApptModal(true)}
-              className="h-9 px-3.5 rounded-xl bg-navy-800 hover:bg-navy-700 border border-navy-700 text-slate-200 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer"
-            >
-              <Calendar className="h-4 w-4 text-cyan-400" />
-              <span>Book Appointment</span>
-            </button>
-
-            <button
-              onClick={() => void fetchData()}
-              disabled={loading}
-              className="h-9 px-3 rounded-xl bg-navy-800 hover:bg-navy-700 border border-navy-700 text-slate-200 text-xs font-semibold transition flex items-center justify-center cursor-pointer"
-              title="Refresh Reception Desk"
-            >
-              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin text-cyan-400' : ''}`} />
-            </button>
+      {/* ── Welcome & Header Row ── */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+            <LayoutGrid className="w-4 h-4" />
           </div>
-        }
-      />
+          <div>
+            <h1 className="text-lg sm:text-xl font-bold text-foreground tracking-tight leading-tight">
+              Welcome, {getUserDisplayName(user)}
+            </h1>
+            <p className="text-xs text-muted-foreground">Reception Overview</p>
+          </div>
+        </div>
 
-      <WelcomeBanner
-        userName={`${user?.firstName || 'Reception'} ${user?.lastName || 'Staff'}`}
-        roleName="Receptionist"
-        departmentName="Front Desk & Patient Intake"
-        metrics={[
-          { label: 'Patients', value: patients.length },
-          { label: 'Waiting Triage', value: waitingCount },
-          { label: 'Pending Fees', value: pendingInvoices.length },
-        ]}
-      />
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowScannerModal(true)}
+            className="h-9 px-3 rounded-xl bg-primary/10 hover:bg-primary/15 text-primary border border-primary/25 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+          >
+            <QrCode className="h-4 w-4" />
+            <span>Scan QR</span>
+          </button>
 
-      {/* Metrics Bar */}
-      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+          <button
+            onClick={() => setShowRegModal(true)}
+            className="h-9 px-3.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+          >
+            <UserPlus className="h-4 w-4" />
+            <span>Register Patient</span>
+          </button>
+
+          <button
+            onClick={() => setShowApptModal(true)}
+            className="h-9 px-3 rounded-xl bg-card hover:bg-secondary border border-border text-foreground text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer"
+          >
+            <Calendar className="h-4 w-4 text-primary" />
+            <span>Book Appt</span>
+          </button>
+
+          <button
+            onClick={() => void fetchData()}
+            disabled={loading}
+            className="h-9 w-9 rounded-xl bg-card hover:bg-secondary border border-border text-muted-foreground hover:text-foreground transition flex items-center justify-center cursor-pointer"
+            title="Refresh Reception Dashboard"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin text-primary' : ''}`} />
+          </button>
+        </div>
+      </div>
+
+      {/* ── Global Patient Search Bar ── */}
+      <div className="relative rounded-2xl bg-card border border-border p-3.5 shadow-2xs">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={globalSearch}
+              onChange={(e) => setGlobalSearch(e.target.value)}
+              placeholder="Global Patient Search — find any patient by name, MRN / ID, or phone number..."
+              className="w-full h-10 pl-10 pr-9 rounded-xl border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+            />
+            {searchingPatients ? (
+              <Loader2 className="w-4 h-4 text-primary animate-spin absolute right-3 top-1/2 -translate-y-1/2" />
+            ) : globalSearch ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setGlobalSearch('');
+                  setSearchResults([]);
+                }}
+                aria-label="Clear patient search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            ) : null}
+          </div>
+          <Link
+            to={globalSearch.trim() ? `/patients?search=${encodeURIComponent(globalSearch.trim())}` : '/patients'}
+            className="h-10 px-4 rounded-xl border border-border bg-secondary/50 hover:bg-secondary text-xs font-semibold text-foreground inline-flex items-center justify-center gap-1.5 shrink-0 transition"
+          >
+            <Users className="w-3.5 h-3.5 text-primary" />
+            <span>Open Full Directory</span>
+          </Link>
+        </div>
+
+        {globalSearch.trim() && (
+          <div className="mt-3 pt-3 border-t border-border">
+            {searchingPatients && searchResults.length === 0 ? (
+              <p className="text-xs text-muted-foreground py-2 px-1">Searching patients...</p>
+            ) : searchResults.length === 0 ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 py-2 px-1">
+                <span className="text-xs text-muted-foreground">
+                  No matching patient found for &ldquo;{globalSearch.trim()}&rdquo;.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowRegModal(true)}
+                  className="text-xs font-bold text-primary hover:underline cursor-pointer"
+                >
+                  + Register New Patient
+                </button>
+              </div>
+            ) : (
+              <div className="divide-y divide-border">
+                {searchResults.map((p) => (
+                  <div
+                    key={p.id}
+                    className="py-2.5 px-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-foreground truncate">
+                        {p.first_name} {p.last_name}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        {p.mrn || `ID #${p.id}`} · {p.phone || 'No phone'}
+                        {p.blood_type ? ` · ${p.blood_type}` : ''}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/reception-workflow?patient_id=${p.id}`)}
+                        className="px-2.5 py-1.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <span>Open Intake</span>
+                        <ArrowUpRight className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setApptForm((prev) => ({ ...prev, patientId: String(p.id) }));
+                          setShowApptModal(true);
+                        }}
+                        className="px-2.5 py-1.5 rounded-lg border border-border bg-card hover:bg-secondary text-foreground text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Calendar className="w-3.5 h-3.5 text-primary" />
+                        <span>Book Appt</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/patients/${p.id}`)}
+                        className="px-2.5 py-1.5 rounded-lg border border-border bg-card hover:bg-secondary text-foreground text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5 text-primary" />
+                        <span>Profile</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* ── 4 KPI Cards Row ── */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <StatisticCard
           title="Registered Patients"
-          amharicTitle="የተመዘገቡ ታካሚዎች"
-          value={patients.length}
+          value={totalPatients}
           icon={Users}
-          variant="teal"
+          variant="blue"
           subtitle="Total patient directory"
+          onClick={() => navigate('/patients')}
         />
         <StatisticCard
           title="Waiting for Triage"
-          amharicTitle="ትሪያጅ የሚጠብቁ"
           value={waitingCount}
           icon={Clock}
-          variant="amber"
+          variant="blue"
           subtitle="Intake queue"
+          onClick={() => navigate('/reception-workflow')}
         />
         <StatisticCard
           title="Active in Triage"
-          amharicTitle="በትሪያጅ ላይ"
           value={inTriageCount}
           icon={Activity}
           variant="blue"
           subtitle="Nurse assessment"
+          onClick={() => navigate('/queue-management')}
         />
         <StatisticCard
           title="Pending Intake Fees"
-          amharicTitle="ያልተከፈሉ"
           value={pendingInvoices.length}
           icon={FileText}
-          variant="rose"
+          variant="blue"
           subtitle="Awaiting settlement"
         />
       </div>
 
-      {/* Navigation Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-700 pb-2">
-        <div className="flex gap-2">
-          {[
-            { id: 'queue', label: `Active Queue (${filteredEncounters.length})`, icon: <ClipboardList className="h-4 w-4" /> },
-            { id: 'patients', label: `Patient Directory (${patients.length})`, icon: <Users className="h-4 w-4" /> },
-            { id: 'appointments', label: `Appointments (${appointments.length})`, icon: <Calendar className="h-4 w-4" /> },
-            { id: 'billing', label: `Billing Hand-off (${pendingInvoices.length})`, icon: <DollarSign className="h-4 w-4" /> },
-          ].map(tab => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id as any)}
-              className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all ${activeTab === tab.id
-                ? 'bg-teal-600 text-white shadow-md'
-                : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 border border-slate-200 dark:border-slate-700'
-                }`}
+      {/* ── Visual Charts Row (Matching Reference Dashboard) ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Left (5 cols): Queue & Encounter Status Donut */}
+        <div className="lg:col-span-5 rounded-2xl bg-card border border-border p-5 shadow-2xs flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-base font-bold text-foreground tracking-tight">Queue Distribution</h3>
+            <Link
+              to="/reception-workflow"
+              className="text-xs font-semibold text-primary hover:underline flex items-center gap-1"
             >
-              {tab.icon}
-              {tab.label}
-            </button>
-          ))}
-        </div>
+              <span>Manage</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
 
-        {/* Global Desk Search */}
-        <div className="flex items-center gap-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 w-full sm:w-72">
-          <Search className="h-4 w-4 text-slate-400" />
-          <input
-            type="text"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder="Search patient name, phone, MRN..."
-            className="w-full bg-transparent text-xs text-slate-700 dark:text-slate-200 outline-none"
-          />
-          {search && (
-            <button onClick={() => setSearch('')} className="text-xs text-slate-400 hover:text-slate-600">✕</button>
-          )}
-        </div>
-      </div>
-
-      {/* Main Content Area: Tab Views */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-        {/* Left 2 Cols: Main View */}
-        <div className="xl:col-span-2 space-y-4">
-          {/* TAB 1: QUEUE VIEW */}
-          {activeTab === 'queue' && (
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                    <Activity className="h-5 w-5 text-teal-600" />
-                    Reception & Triage Queue
-                  </h2>
-                  <p className="text-xs text-slate-500">Live walk-in check-in encounters awaiting triage or doctor consultation.</p>
-                </div>
-
-                {/* Status Filter */}
-                <div className="flex items-center gap-2 text-xs">
-                  <Filter className="h-3.5 w-3.5 text-slate-400" />
-                  <select
-                    value={statusFilter}
-                    onChange={e => setStatusFilter(e.target.value)}
-                    className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-2.5 py-1.5 text-xs text-slate-700 dark:text-slate-200 outline-none"
-                  >
-                    <option value="all">All Statuses</option>
-                    <option value="registered">Registered</option>
-                    <option value="waiting_for_triage">Waiting for Triage</option>
-                    <option value="in_triage">In Triage</option>
-                    <option value="waiting_for_doctor">Waiting for Doctor</option>
-                    <option value="in_consultation">In Consultation</option>
-                    <option value="payment_pending">Payment Pending</option>
-                  </select>
-                </div>
-              </div>
-
-              {loading ? (
-                <div className="py-12 text-center text-slate-400">Loading queue...</div>
-              ) : filteredEncounters.length === 0 ? (
-                <div className="py-12 text-center border-2 border-dashed border-slate-200 rounded-xl">
-                  <Clock className="h-10 w-10 text-slate-300 mx-auto mb-2" />
-                  <p className="text-sm font-semibold text-slate-600">No encounters found</p>
-                  <p className="text-xs text-slate-400 mt-1">Register a patient or start a new check-in encounter.</p>
-                  <button
-                    onClick={() => setShowRegModal(true)}
-                    className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white"
-                  >
-                    + Register Patient Walk-in
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {filteredEncounters.map(item => {
-                    const isSelected = selectedPatientId === item.patient_id;
-                    const patObj = patients.find(p => p.id === item.patient_id);
-                    return (
-                      <div
-                        key={item.id}
-                        className={`rounded-xl border p-4 transition-all ${isSelected
-                          ? 'border-teal-400 bg-teal-50/40 dark:bg-teal-950/20 shadow-sm'
-                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300'
-                          }`}
-                      >
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                          <div className="cursor-pointer" onClick={() => setSelectedPatientId(item.patient_id)}>
-                            <div className="flex items-center gap-2">
-                              <span className="font-bold text-slate-900 dark:text-white hover:text-teal-600 text-base">
-                                {item.first_name || patObj?.first_name || 'Patient'} {item.last_name || patObj?.last_name || `#${item.patient_id}`}
-                              </span>
-                              <span className="text-xs font-mono text-slate-400">#{item.encounter_number || `ENC-${item.id}`}</span>
-                            </div>
-                            <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-500">
-                              <span>Phone: <strong>{item.phone || patObj?.phone || 'N/A'}</strong></span>
-                              <span>Type: <strong className="capitalize">{item.encounter_type || 'outpatient'}</strong></span>
-                              <span>Time: <strong>{formatTime(item.created_at)}</strong></span>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-2">
-                            <span className={`rounded-full border px-2.5 py-1 text-xs font-bold uppercase tracking-wider ${statusStyles[item.status] || 'bg-slate-100 text-slate-700'}`}>
-                              {statusLabels[item.status] || item.status}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-slate-700/60">
-                          <button
-                            onClick={() => setSelectedPatientId(item.patient_id)}
-                            className="text-xs font-semibold text-teal-600 hover:underline flex items-center gap-1"
-                          >
-                            Select Record <ArrowRight className="h-3 w-3" />
-                          </button>
-
-                          <div className="flex items-center gap-2">
-                            {item.status === 'registered' && (
-                              <button
-                                onClick={() => void handleSendToTriage(item.patient_id, item.id)}
-                                disabled={actionBusy === `triage-${item.patient_id}`}
-                                className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
-                              >
-                                {actionBusy === `triage-${item.patient_id}` ? 'Sending...' : 'Send to Triage'}
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+          {loading || statusDistribution.length === 0 ? (
+            <div className="h-56 flex items-center justify-center text-muted-foreground text-xs">
+              {loading ? 'Loading queue chart...' : 'No encounter data available'}
             </div>
-          )}
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-12 items-center gap-4 my-auto py-2">
+              <div className="sm:col-span-7 h-52">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={statusDistribution}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={50}
+                      outerRadius={76}
+                      paddingAngle={2}
+                      dataKey="value"
+                      stroke="none"
+                    >
+                      {statusDistribution.map((_, i) => (
+                        <Cell key={i} fill={DONUT_COLORS[i % DONUT_COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip contentStyle={tooltipStyle} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
 
-          {/* TAB 2: PATIENT DIRECTORY */}
-          {activeTab === 'patients' && (
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="sm:col-span-5 space-y-3">
                 <div>
-                  <h2 className="text-lg font-bold text-slate-900 dark:text-white">Registered Patients Directory</h2>
-                  <p className="text-xs text-slate-500">Lookup existing patients or start walk-in check-in.</p>
+                  <span className="block text-xs font-medium text-muted-foreground">Total Encounters</span>
+                  <span className="block text-xl font-extrabold text-foreground mt-0.5">
+                    {encounters.length.toLocaleString()}
+                  </span>
                 </div>
-                <button
-                  onClick={() => setShowRegModal(true)}
-                  className="rounded-xl bg-teal-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-700"
-                >
-                  + Register New
-                </button>
-              </div>
-
-              <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 dark:bg-slate-900 text-slate-500 uppercase font-semibold">
-                    <tr>
-                      <th className="p-3">ID / Name</th>
-                      <th className="p-3">Gender / DOB</th>
-                      <th className="p-3">Phone</th>
-                      <th className="p-3">Blood Type</th>
-                      <th className="p-3 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
-                    {filteredPatients.map(p => (
-                      <tr key={p.id} className="hover:bg-slate-50 dark:hover:bg-slate-700/50 cursor-pointer" onClick={() => setSelectedPatientId(p.id)}>
-                        <td className="p-3 font-medium text-slate-900 dark:text-white">
-                          #{p.id} — {p.first_name} {p.last_name}
-                        </td>
-                        <td className="p-3 capitalize">{p.gender || 'N/A'} • {formatDate(p.date_of_birth || p.dob)}</td>
-                        <td className="p-3 font-mono">{p.phone || 'N/A'}</td>
-                        <td className="p-3 font-bold text-teal-600">{p.blood_type || 'N/A'}</td>
-                        <td className="p-3 text-right space-x-2" onClick={e => e.stopPropagation()}>
-                          <button
-                            onClick={() => void handleSendToTriage(p.id)}
-                            className="rounded bg-teal-100 text-teal-800 px-2 py-1 text-[11px] font-semibold hover:bg-teal-200"
-                          >
-                            Triage Check-in
-                          </button>
-                          <button
-                            onClick={() => {
-                              setApptForm(prev => ({ ...prev, patientId: String(p.id) }));
-                              setShowApptModal(true);
-                            }}
-                            className="rounded border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
-                          >
-                            Appointment
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {/* TAB 3: APPOINTMENTS VIEW */}
-          {activeTab === 'appointments' && (
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="text-lg font-bold text-slate-900 dark:text-white">Scheduled Appointments</h2>
-                  <p className="text-xs text-slate-500">Upcoming doctor consultations and patient check-ins.</p>
-                </div>
-                <button
-                  onClick={() => setShowApptModal(true)}
-                  className="rounded-xl bg-teal-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-teal-700"
-                >
-                  + Book Appointment
-                </button>
-              </div>
-
-              {appointments.length === 0 ? (
-                <div className="py-10 text-center text-slate-400">No scheduled appointments recorded.</div>
-              ) : (
-                <div className="space-y-2.5">
-                  {appointments.map(a => (
-                    <div key={a.id} className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
-                      <div>
-                        <div className="font-bold text-slate-900 dark:text-white text-sm">
-                          Patient ID #{a.patient_id} {a.patient_name ? `(${a.patient_name})` : ''}
-                        </div>
-                        <div className="text-xs text-slate-500 mt-0.5">
-                          Doctor ID #{a.doctor_id} • {formatDate(a.appointment_date)} at {formatTime(a.appointment_date)}
-                        </div>
-                        {a.reason && <div className="text-xs text-teal-700 dark:text-teal-400 mt-1 italic">Reason: {a.reason}</div>}
+                <div className="space-y-2">
+                  {statusDistribution.map((item, idx) => (
+                    <div key={item.name} className="flex items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: DONUT_COLORS[idx % DONUT_COLORS.length] }}
+                        />
+                        <span className="text-muted-foreground truncate">{item.name}</span>
                       </div>
-
-                      <div className="flex items-center gap-2">
-                        <span className="rounded-full bg-blue-100 text-blue-800 px-2.5 py-1 text-[11px] font-bold uppercase">
-                          {a.status || 'scheduled'}
-                        </span>
-                        <button
-                          onClick={() => void handleSendToTriage(a.patient_id)}
-                          className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700"
-                        >
-                          Check In & Triage
-                        </button>
-                      </div>
+                      <span className="font-semibold text-foreground tabular-nums">{item.value}</span>
                     </div>
                   ))}
                 </div>
-              )}
-            </div>
-          )}
-
-          {/* TAB 4: BILLING HAND-OFF VIEW */}
-          {activeTab === 'billing' && (
-            <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="text-lg font-bold text-slate-900 dark:text-white">Outstanding Reception Invoices</h2>
-                  <p className="text-xs text-slate-500">Intake and registration billing queue for cashier hand-off.</p>
-                </div>
-                <Link to="/invoices" className="text-xs font-semibold text-teal-600 hover:underline">
-                  Full Invoices Desk →
-                </Link>
               </div>
-
-              {invoices.length === 0 ? (
-                <div className="py-10 text-center text-slate-400">No pending invoices.</div>
-              ) : (
-                <div className="space-y-2.5">
-                  {invoices.map(inv => (
-                    <div key={inv.id} className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
-                      <div>
-                        <div className="font-bold text-slate-900 dark:text-white text-sm">
-                          {inv.patient_name || `Invoice #${inv.id}`}
-                        </div>
-                        <div className="text-xs text-slate-500 mt-0.5">
-                          Invoice ID #{inv.id} • Created {formatDate(inv.created_at)}
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-3">
-                        <div className="text-right">
-                          <div className="font-bold text-slate-900 dark:text-white text-sm">{fmt(inv.total_amount)}</div>
-                          <div className={`text-[10px] font-bold uppercase ${inv.status === 'paid' ? 'text-emerald-600' : 'text-amber-600'}`}>
-                            {inv.status}
-                          </div>
-                        </div>
-
-                        <Link
-                          to={`/invoices`}
-                          className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100"
-                        >
-                          View Details
-                        </Link>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
             </div>
           )}
         </div>
 
-        {/* Right 1 Col: Selected Patient Profile & Details */}
-        <div className="space-y-4">
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-5 shadow-sm">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-3 mb-4">
-              <h3 className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <User className="h-4 w-4 text-teal-600" />
-                Selected Patient Card
-              </h3>
-              {selectedPatient && (
-                <Link to="/patients" className="text-xs font-semibold text-teal-600 hover:underline">
-                  Full Medical File
-                </Link>
-              )}
+        {/* Right (7 cols): Encounters by Visit Type Bar Chart */}
+        <div className="lg:col-span-7 rounded-2xl bg-card border border-border p-5 shadow-2xs flex flex-col justify-between">
+          <div className="flex items-start justify-between gap-4 mb-2">
+            <div>
+              <h3 className="text-base font-bold text-foreground tracking-tight">Intake by Visit Type</h3>
+              <p className="text-xs text-muted-foreground">Outpatient, emergency, inpatient, and follow-up check-ins</p>
             </div>
+            <div className="text-right">
+              <span className="block text-[11px] font-medium text-muted-foreground">Total Visits</span>
+              <span className="block text-lg font-extrabold text-foreground leading-tight">
+                {encounters.length.toLocaleString()}
+              </span>
+            </div>
+          </div>
 
-            {selectedPatient ? (
-              <div className="space-y-4 text-xs">
-                <div>
-                  <div className="text-lg font-extrabold text-slate-900 dark:text-white">
-                    {selectedPatient.first_name || 'Unknown'} {selectedPatient.last_name || ''}
-                  </div>
-                  <div className="text-slate-500 font-mono mt-0.5">MRN / Patient ID #{selectedPatient.id}</div>
-                </div>
-
-                <div className="space-y-2 rounded-xl bg-slate-50 dark:bg-slate-900 p-3">
-                  <InfoRow label="Phone" value={selectedPatient.phone || 'Not provided'} />
-                  <InfoRow label="Gender" value={selectedPatient.gender ? selectedPatient.gender.toUpperCase() : 'N/A'} />
-                  <InfoRow label="Date of Birth" value={formatDate(selectedPatient.date_of_birth || selectedPatient.dob)} />
-                  <InfoRow label="Blood Type" value={selectedPatient.blood_type || 'Unspecified'} />
-                  <InfoRow label="Allergies" value={selectedPatient.allergies || 'None recorded'} />
-                  <InfoRow label="Emergency Contact" value={selectedPatient.emergency_contact_name || 'N/A'} />
-                  <InfoRow label="Emergency Phone" value={selectedPatient.emergency_contact_phone || 'N/A'} />
-                  <InfoRow label="Address" value={selectedPatient.address || 'N/A'} />
-                </div>
-
-                {/* Patient Quick Actions */}
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <button
-                    onClick={() => void handleSendToTriage(selectedPatient.id)}
-                    disabled={actionBusy === `triage-${selectedPatient.id}`}
-                    className="rounded-xl bg-teal-600 px-3 py-2 text-center font-bold text-white hover:bg-teal-700 disabled:opacity-50"
-                  >
-                    {actionBusy === `triage-${selectedPatient.id}` ? 'Sending...' : 'Triage Check-in'}
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      setApptForm(prev => ({ ...prev, patientId: String(selectedPatient.id) }));
-                      setShowApptModal(true);
-                    }}
-                    className="rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 px-3 py-2 text-center font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50"
-                  >
-                    Book Appt
-                  </button>
-
-                  <Link
-                    to="/vitals"
-                    className="rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 px-3 py-2 text-center font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 text-center"
-                  >
-                    Vitals Desk
-                  </Link>
-                </div>
+          <div className="h-56 w-full pt-2">
+            {loading ? (
+              <div className="h-full flex items-center justify-center text-muted-foreground text-xs">
+                Loading intake breakdown...
               </div>
             ) : (
-              <div className="py-8 text-center text-slate-400">
-                Click any patient in the queue or directory to inspect details.
-              </div>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={encounterTypeChart} margin={{ top: 10, right: 10, left: -20, bottom: 0 }} barSize={44}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} opacity={0.7} vertical={false} />
+                  <XAxis dataKey="type" tick={{ fontSize: 11, fill: axisTickColor }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fontSize: 11, fill: axisTickColor }} axisLine={false} tickLine={false} allowDecimals={false} />
+                  <Tooltip contentStyle={tooltipStyle} cursor={{ fill: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(37,83,214,0.05)' }} />
+                  <Bar dataKey="count" name="Encounters" fill={primaryColor} radius={[8, 8, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
             )}
           </div>
         </div>
       </div>
 
-      {/* ── MODAL 1: REGISTER WALK-IN PATIENT ────────────────────────────────── */}
-      {showRegModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-2xl space-y-5">
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-3">
-              <div>
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <UserPlus className="h-5 w-5 text-teal-600" />
-                  Register Walk-in Patient
-                </h3>
-                <p className="text-xs text-slate-500">Create new patient record & initialize intake workflow.</p>
-              </div>
-              <button onClick={() => { setShowRegModal(false); setRegError(''); }} className="text-slate-400 hover:text-slate-600"><X className="h-5 w-5" /></button>
+      {/* ── Compact Recent Overview (Max 5 Rows Each) ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div className="rounded-2xl bg-card border border-border p-5 shadow-2xs">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-base font-bold text-foreground tracking-tight">Recent Check-ins</h3>
+            <Link to="/reception-workflow" className="text-xs font-semibold text-primary hover:underline flex items-center gap-1">
+              <span>Open Queue</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+          <div className="rounded-xl border border-border bg-card overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="bg-primary text-primary-foreground">
+                    <th className="px-4 py-3 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Patient</th>
+                    <th className="px-4 py-3 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Type</th>
+                    <th className="px-4 py-3 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Status</th>
+                    <th className="px-4 py-3 text-right text-xs font-bold tracking-wide select-none whitespace-nowrap">Time</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border text-xs">
+                  {checkinsPag.paginatedItems.map(item => (
+                    <tr key={item.id} className="hover:bg-primary/[0.03] transition-colors">
+                      <td className="px-4 py-3 font-semibold text-foreground truncate max-w-[160px]">
+                        {item.first_name || 'Patient'} {item.last_name || `#${item.patient_id}`}
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground capitalize">{item.encounter_type || 'outpatient'}</td>
+                      <td className="px-4 py-3">
+                        <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusStyles[normalizeStatus(item.status)] || 'bg-secondary text-foreground border-border'}`}>
+                          {statusLabels[normalizeStatus(item.status)] || item.status}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-right text-muted-foreground">{formatTime(item.created_at)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-
-            {regError && (
-              <div role="alert" className="flex items-start gap-2 p-3 bg-rose-950/60 border border-rose-500/40 text-rose-200 rounded-xl text-xs font-semibold">
-                <AlertCircle className="h-4 w-4 text-rose-400 shrink-0 mt-0.5" />
-                <span>{regError}</span>
-              </div>
-            )}
-
-            <form noValidate onSubmit={handleRegisterPatient} className="space-y-4 text-xs">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">First Name *</label>
-                  <input
-                    type="text" required
-                    value={regForm.firstName} onChange={e => setRegForm({ ...regForm, firstName: e.target.value })}
-                    placeholder="e.g. Abebe"
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 px-3 py-2 text-xs bg-slate-50 dark:bg-slate-900"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Last Name *</label>
-                  <input
-                    type="text" required
-                    value={regForm.lastName} onChange={e => setRegForm({ ...regForm, lastName: e.target.value })}
-                    placeholder="e.g. Bikila"
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 px-3 py-2 text-xs bg-slate-50 dark:bg-slate-900"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Date of Birth *</label>
-                  <input
-                    type="date" required
-                    value={regForm.dateOfBirth} onChange={e => setRegForm({ ...regForm, dateOfBirth: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 px-3 py-2 text-xs bg-slate-50 dark:bg-slate-900"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Gender *</label>
-                  <select
-                    value={regForm.gender} onChange={e => setRegForm({ ...regForm, gender: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 px-3 py-2 text-xs bg-slate-50 dark:bg-slate-900"
-                  >
-                    <option value="male">Male</option>
-                    <option value="female">Female</option>
-                    <option value="other">Other</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Blood Type</label>
-                  <select
-                    value={regForm.bloodType} onChange={e => setRegForm({ ...regForm, bloodType: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 px-3 py-2 text-xs bg-slate-50 dark:bg-slate-900"
-                  >
-                    {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map(bt => <option key={bt} value={bt}>{bt}</option>)}
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Phone Number</label>
-                  <input
-                    type="text"
-                    value={regForm.phone} onChange={e => setRegForm({ ...regForm, phone: e.target.value })}
-                    placeholder="+251 9..."
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 px-3 py-2 text-xs bg-slate-50 dark:bg-slate-900"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Email Address</label>
-                  <input
-                    type="email"
-                    value={regForm.email} onChange={e => setRegForm({ ...regForm, email: e.target.value })}
-                    placeholder="optional@hospital.com"
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 px-3 py-2 text-xs bg-slate-50 dark:bg-slate-900"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Emergency Contact Name</label>
-                  <input
-                    type="text"
-                    value={regForm.emergencyContactName} onChange={e => setRegForm({ ...regForm, emergencyContactName: e.target.value })}
-                    placeholder="Contact full name"
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 px-3 py-2 text-xs bg-slate-50 dark:bg-slate-900"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Emergency Phone</label>
-                  <input
-                    type="text"
-                    value={regForm.emergencyContactPhone} onChange={e => setRegForm({ ...regForm, emergencyContactPhone: e.target.value })}
-                    placeholder="+251 9..."
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 px-3 py-2 text-xs bg-slate-50 dark:bg-slate-900"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Known Allergies</label>
-                <input
-                  type="text"
-                  value={regForm.allergies} onChange={e => setRegForm({ ...regForm, allergies: e.target.value })}
-                  placeholder="e.g. Penicillin, Latex, None"
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-600 px-3 py-2 text-xs bg-slate-50 dark:bg-slate-900"
-                />
-              </div>
-
-              <div className="pt-2 space-y-2 border-t border-slate-100 dark:border-slate-700">
-                <label className="flex items-center gap-2 text-slate-700 dark:text-slate-300 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={regForm.sendToTriageNow}
-                    onChange={e => setRegForm({ ...regForm, sendToTriageNow: e.target.checked })}
-                    className="rounded border-slate-300 text-teal-600"
-                  />
-                  <span>Automatically place in <strong>Triage Waiting Queue</strong></span>
-                </label>
-              </div>
-
-              <div className="pt-4 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-700">
-                <button
-                  type="button"
-                  onClick={() => setShowRegModal(false)}
-                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={actionBusy === 'register'}
-                  className="rounded-xl bg-teal-600 px-5 py-2 text-xs font-bold text-white hover:bg-teal-700 disabled:opacity-50"
-                >
-                  {actionBusy === 'register' ? 'Registering...' : 'Register Patient'}
-                </button>
-              </div>
-            </form>
+            <TablePagination
+              page={checkinsPag.page}
+              limit={checkinsPag.limit}
+              totalItems={checkinsPag.totalItems}
+              onPageChange={checkinsPag.setPage}
+              onLimitChange={checkinsPag.setLimit}
+              pageSizeOptions={[5, 10, 25]}
+              itemLabel="encounters"
+              roundedFooter={false}
+            />
           </div>
         </div>
-      )}
+
+        <div className="rounded-2xl bg-card border border-border p-5 shadow-2xs">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-base font-bold text-foreground tracking-tight">Recent Patients</h3>
+            <Link to="/patients" className="text-xs font-semibold text-primary hover:underline flex items-center gap-1">
+              <span>Full Directory</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+          <div className="rounded-xl border border-border bg-card overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="bg-primary text-primary-foreground">
+                    <th className="px-4 py-3 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Name</th>
+                    <th className="px-4 py-3 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Phone</th>
+                    <th className="px-4 py-3 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Blood</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border text-xs">
+                  {recentPatientsPag.paginatedItems.map(p => (
+                    <tr key={p.id} className="hover:bg-primary/[0.03] transition-colors">
+                      <td className="px-4 py-3 font-semibold text-foreground truncate max-w-[160px]">
+                        {p.first_name} {p.last_name}
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground font-mono">{p.phone || 'N/A'}</td>
+                      <td className="px-4 py-3 font-bold text-primary">{p.blood_type || '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <TablePagination
+              page={recentPatientsPag.page}
+              limit={recentPatientsPag.limit}
+              totalItems={recentPatientsPag.totalItems}
+              onPageChange={recentPatientsPag.setPage}
+              onLimitChange={recentPatientsPag.setLimit}
+              pageSizeOptions={[5, 10, 25]}
+              itemLabel="patients"
+              roundedFooter={false}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* ── MODAL 1: REGISTER NEW PATIENT (SHARED COMPONENT) ──────────────────── */}
+      <PatientRegistrationModal
+        isOpen={showRegModal}
+        onClose={() => setShowRegModal(false)}
+        showSendToTriageOption={true}
+        defaultSendToTriage={true}
+        onSuccess={async ({ patient, sentToTriage }) => {
+          const fullName = `${patient.first_name || ''} ${patient.last_name || ''}`.trim();
+          const encMessage = sentToTriage ? ' Patient sent to triage!' : '';
+          showNotice('success', `Patient ${fullName} registered successfully!${encMessage}`);
+          setShowRegModal(false);
+          await fetchData();
+        }}
+      />
 
       {/* ── MODAL 2: BOOK APPOINTMENT ─────────────────────────────────────────── */}
       {showApptModal && (
@@ -1136,7 +878,7 @@ const ReceptionPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={actionBusy === 'appointment'}
-                  className="rounded-xl bg-teal-600 px-5 py-2 text-xs font-bold text-white hover:bg-teal-700 disabled:opacity-50"
+                  className="rounded-xl bg-primary px-5 py-2 text-xs font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-50 cursor-pointer"
                 >
                   {actionBusy === 'appointment' ? 'Booking...' : 'Confirm Appointment'}
                 </button>
@@ -1151,19 +893,12 @@ const ReceptionPage: React.FC = () => {
         <WristbandScannerModal
           isOpen={showScannerModal}
           onClose={() => setShowScannerModal(false)}
-          onPatientVerified={handlePatientScanVerified}
-          continueLabel="Select Patient Record"
+          onContinue={handlePatientScanContinue}
+          continueLabel={`Open in ${getRoleWorkflowLabel(user?.role || 'receptionist')}`}
         />
       )}
     </div>
   );
 };
-
-const InfoRow: React.FC<{ label: string; value: string }> = ({ label, value }) => (
-  <div className="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-1.5">
-    <span className="text-slate-500">{label}</span>
-    <span className="font-semibold text-slate-800 dark:text-slate-200 text-right">{value}</span>
-  </div>
-);
 
 export default ReceptionPage;

@@ -3,6 +3,7 @@ import api from '../services/api';
 import { useRoleAccess } from '../hooks/useRoleAccess';
 import { useAuth } from '../contexts/AuthContext';
 import { Plus, Search, Trash2, X, FlaskConical, Upload } from 'lucide-react';
+import { TablePagination, useClientPagination } from '../components/common/TablePagination';
 
 interface LabTest {
   id: number; patient_name: string; doctor_name: string; test_name: string; test_type: string;
@@ -77,6 +78,15 @@ const LabTestsPage: React.FC = () => {
     t.test_name?.toLowerCase().includes(search.toLowerCase())
   );
 
+  const {
+    page,
+    limit,
+    setPage,
+    setLimit,
+    totalItems,
+    paginatedItems: paginatedTests,
+  } = useClientPagination(filtered || []);
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -94,7 +104,7 @@ const LabTestsPage: React.FC = () => {
         </div>
         {can('lab_tests:create') && (
           <button onClick={() => { setOrderForm({patient_id:'',test_name:'',test_type:'blood',priority:'normal',notes:''}); setShowOrderModal(true); }}
-            className="flex items-center px-4 py-2 bg-cyan-600 text-white rounded-xl hover:bg-cyan-700 text-sm font-semibold gap-2">
+            className="flex items-center px-4 py-2 bg-primary text-primary-foreground rounded-xl hover:bg-primary/90 text-sm font-semibold gap-2 transition-colors cursor-pointer">
             <Plus className="w-4 h-4" /> Order Test
           </button>
         )}
@@ -117,44 +127,44 @@ const LabTestsPage: React.FC = () => {
         </select>
       </div>
 
-      <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden">
+      <div className="bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead className="bg-gray-50 dark:bg-gray-700">
-              <tr>
+          <table className="w-full border-collapse">
+            <thead>
+              <tr className="bg-primary text-primary-foreground">
                 {['Patient', 'Test', 'Type', 'Priority', 'Status', 'Ordered', 'Result', 'Actions'].map(h => (
-                  <th key={h} className="px-3 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-300 uppercase tracking-wider">{h}</th>
+                  <th key={h} className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">{h}</th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
+            <tbody className="divide-y divide-border text-xs">
               {loading ? (
-                <tr><td colSpan={8} className="px-4 py-8 text-center text-gray-400">Loading...</td></tr>
+                <tr><td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">Loading...</td></tr>
               ) : filtered.length === 0 ? (
-                <tr><td colSpan={8} className="px-4 py-8 text-center text-gray-400">No lab tests found</td></tr>
-              ) : filtered.map(t => (
-                <tr key={t.id} className="hover:bg-gray-50 dark:hover:bg-gray-750">
-                  <td className="px-3 py-3 text-sm font-medium text-gray-900 dark:text-white">{t.patient_name}</td>
-                  <td className="px-3 py-3">
-                    <div className="text-sm font-semibold text-gray-900 dark:text-white">{t.test_name}</div>
-                    {t.doctor_name && <div className="text-xs text-gray-400">by {t.doctor_name}</div>}
+                <tr><td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">No lab tests found</td></tr>
+              ) : paginatedTests.map(t => (
+                <tr key={t.id} className="hover:bg-primary/[0.03] transition-colors">
+                  <td className="px-4 py-3.5 text-sm font-medium text-foreground">{t.patient_name}</td>
+                  <td className="px-4 py-3.5">
+                    <div className="text-sm font-semibold text-foreground">{t.test_name}</div>
+                    {t.doctor_name && <div className="text-xs text-muted-foreground">by {t.doctor_name}</div>}
                   </td>
-                  <td className="px-3 py-3 text-sm text-gray-600 dark:text-gray-400 capitalize">{t.test_type}</td>
-                  <td className="px-3 py-3">
+                  <td className="px-4 py-3.5 text-sm text-muted-foreground capitalize">{t.test_type}</td>
+                  <td className="px-4 py-3.5">
                     <span className={`px-2 py-0.5 text-xs font-semibold rounded-full capitalize ${PRIORITY_COLORS[t.priority]||''}`}>{t.priority}</span>
                   </td>
-                  <td className="px-3 py-3">
+                  <td className="px-4 py-3.5">
                     <span className={`px-2 py-0.5 text-xs font-semibold rounded-full capitalize ${STATUS_COLORS[t.status]||''}`}>{t.status.replace('_',' ')}</span>
                   </td>
-                  <td className="px-3 py-3 text-xs text-gray-400">{new Date(t.requested_date).toLocaleDateString()}</td>
-                  <td className="px-3 py-3">
+                  <td className="px-4 py-3.5 text-xs text-muted-foreground">{new Date(t.requested_date).toLocaleDateString()}</td>
+                  <td className="px-4 py-3.5">
                     {t.results ? (
                       <span className={`text-xs font-medium ${t.is_abnormal ? 'text-red-600' : 'text-green-600'}`}>
                         {t.is_abnormal ? '⚠ Abnormal' : '✓ Normal'}
                       </span>
-                    ) : <span className="text-xs text-gray-400">Pending</span>}
+                    ) : <span className="text-xs text-muted-foreground">Pending</span>}
                   </td>
-                  <td className="px-3 py-3">
+                  <td className="px-4 py-3.5">
                     <div className="flex items-center gap-2">
                       {/* Lab tech: start processing */}
                       {can('lab_tests:update_status') && t.status === 'pending' && (
@@ -182,6 +192,14 @@ const LabTestsPage: React.FC = () => {
             </tbody>
           </table>
         </div>
+        <TablePagination
+          page={page}
+          limit={limit}
+          totalItems={totalItems}
+          onPageChange={setPage}
+          onLimitChange={setLimit}
+          itemLabel="lab tests"
+        />
       </div>
 
       {/* Order Test Modal (doctor only) */}
@@ -211,7 +229,7 @@ const LabTestsPage: React.FC = () => {
               <div><label className={lbl}>Notes</label><textarea value={orderForm.notes} onChange={e=>setOrderForm({...orderForm,notes:e.target.value})} rows={2} className={inp} /></div>
               <div className="flex justify-end gap-3 pt-2">
                 <button type="button" onClick={() => setShowOrderModal(false)} className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-xl text-sm text-gray-700 dark:text-gray-300">Cancel</button>
-                <button type="submit" className="px-5 py-2 bg-cyan-600 text-white rounded-xl text-sm font-semibold hover:bg-cyan-700">Order Test</button>
+                <button type="submit" className="px-5 py-2 bg-primary text-primary-foreground rounded-xl text-sm font-semibold hover:bg-primary/90 transition-colors cursor-pointer">Order Test</button>
               </div>
             </form>
           </div>
@@ -240,7 +258,7 @@ const LabTestsPage: React.FC = () => {
               <div><label className={lbl}>Notes</label><textarea value={resultForm.notes} onChange={e=>setResultForm({...resultForm,notes:e.target.value})} rows={2} className={inp} /></div>
               <div className="flex justify-end gap-3 pt-2">
                 <button type="button" onClick={() => setShowResultModal(false)} className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-xl text-sm text-gray-700 dark:text-gray-300">Cancel</button>
-                <button type="submit" className="px-5 py-2 bg-green-600 text-white rounded-xl text-sm font-semibold hover:bg-green-700">Submit Result</button>
+                <button type="submit" className="px-5 py-2 bg-primary text-primary-foreground rounded-xl text-sm font-semibold hover:bg-primary/90 transition-colors cursor-pointer">Submit Result</button>
               </div>
             </form>
           </div>

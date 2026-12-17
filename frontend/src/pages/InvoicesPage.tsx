@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../services/api';
-import { Plus, Search, X, Eye, DollarSign, Trash2 } from 'lucide-react';
+import { Plus, Search, X, Eye, CreditCard, CheckCircle2 } from 'lucide-react';
 import { useRoleAccess } from '../hooks/useRoleAccess';
+import { fmt } from '../utils/format';
+import { TablePagination, useClientPagination } from '../components/common/TablePagination';
 
 interface Invoice {
   id: number;
@@ -48,15 +50,13 @@ const InvoicesPage: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [showDetailModal, setShowDetailModal] = useState(false);
-  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [confirmPayInvoice, setConfirmPayInvoice] = useState<Invoice | null>(null);
+  const [confirmingPayment, setConfirmingPayment] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [invoicePayments, setInvoicePayments] = useState<Payment[]>([]);
   const [formData, setFormData] = useState({
     patient_id: '', subtotal: '', tax: '0', discount: '0',
     due_date: '', notes: '', admission_id: ''
-  });
-  const [paymentData, setPaymentData] = useState({
-    amount: '', payment_method: 'cash', transaction_id: '', notes: ''
   });
 
   useEffect(() => { fetchInvoices(); }, [statusFilter]);
@@ -80,10 +80,7 @@ const InvoicesPage: React.FC = () => {
   };
 
   const handlePayment = (inv: Invoice) => {
-    setSelectedInvoice(inv);
-    const remaining = inv.total_amount - inv.amount_paid;
-    setPaymentData({ amount: remaining.toFixed(2), payment_method: 'cash', transaction_id: '', notes: '' });
-    setShowPaymentModal(true);
+    setConfirmPayInvoice(inv);
   };
 
   const handleSubmitInvoice = async (e: React.FormEvent) => {
@@ -102,25 +99,28 @@ const InvoicesPage: React.FC = () => {
     } catch (e) { alert('Failed to create invoice'); }
   };
 
-  const handleSubmitPayment = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleConfirmPay = async () => {
+    if (!confirmPayInvoice || confirmingPayment) return;
+    const balance = Math.max(0, Number(confirmPayInvoice.total_amount) - Number(confirmPayInvoice.amount_paid || 0));
+    if (balance <= 0) {
+      setConfirmPayInvoice(null);
+      return;
+    }
+    setConfirmingPayment(true);
     try {
       await api.post('/payments', {
-        invoice_id: selectedInvoice?.id,
-        amount: parseFloat(paymentData.amount),
-        payment_method: paymentData.payment_method,
-        transaction_id: paymentData.transaction_id || undefined,
-        notes: paymentData.notes || undefined,
+        invoice_id: confirmPayInvoice.id,
+        amount: balance,
+        payment_method: 'cash',
+        notes: 'Marked paid upon confirmation',
       });
-      setShowPaymentModal(false);
+      setConfirmPayInvoice(null);
       fetchInvoices();
-    } catch (e) { alert('Failed to record payment'); }
-  };
-
-  const handleDelete = async (id: number) => {
-    if (!window.confirm('Delete this invoice?')) return;
-    try { await api.delete(`/invoices/${id}`); fetchInvoices(); }
-    catch (e) { alert('Failed to delete invoice'); }
+    } catch (e) {
+      alert('Failed to mark invoice as paid');
+    } finally {
+      setConfirmingPayment(false);
+    }
   };
 
   React.useEffect(() => {
@@ -137,6 +137,8 @@ const InvoicesPage: React.FC = () => {
     String(inv.patient_id).includes(search) ||
     String(inv.id).includes(search)
   );
+
+  const invoicesPag = useClientPagination(filtered, 10);
 
   React.useEffect(() => {
     const patientId = searchParams.get('patient_id');
@@ -181,54 +183,78 @@ const InvoicesPage: React.FC = () => {
       </div>
 
       {/* Table */}
-      <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden">
+      <div className="bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead className="bg-gray-50 dark:bg-gray-700">
-              <tr>
+          <table className="w-full border-collapse">
+            <thead>
+              <tr className="bg-primary text-primary-foreground">
                 {['Invoice #', 'Patient', 'Date', 'Due Date', 'Total', 'Paid', 'Balance', 'Status', 'Actions'].map(h => (
-                  <th key={h} className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">{h}</th>
+                  <th key={h} className={`px-4 py-3.5 text-xs font-bold tracking-wide select-none whitespace-nowrap ${h === 'Actions' ? 'text-right' : 'text-left'}`}>{h}</th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+            <tbody className="divide-y divide-border text-xs">
               {loading ? (
                 <tr><td colSpan={9} className="px-4 py-8 text-center text-gray-400">Loading...</td></tr>
               ) : filtered.length === 0 ? (
                 <tr><td colSpan={9} className="px-4 py-8 text-center text-gray-400">No invoices found</td></tr>
-              ) : filtered.map(inv => (
-                <tr key={inv.id} className="hover:bg-gray-50 dark:hover:bg-gray-750">
-                  <td className="px-4 py-3 text-sm font-medium text-blue-600 dark:text-blue-400">#{inv.id}</td>
-                  <td className="px-4 py-3">
+              ) : invoicesPag.paginatedItems.map((inv) => {
+                return (
+                <tr key={inv.id} className="hover:bg-primary/[0.03] transition-colors">
+                  <td className="px-4 py-3.5 text-sm font-medium text-blue-600 dark:text-blue-400">#{inv.id}</td>
+                  <td className="px-4 py-3.5">
                     <div className="text-sm font-medium text-gray-900 dark:text-white">{inv.patient_name}</div>
                     <div className="text-xs text-gray-500 dark:text-gray-400">{inv.patient_phone}</div>
                   </td>
-                  <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-400">{new Date(inv.invoice_date).toLocaleDateString()}</td>
-                  <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-400">{inv.due_date ? new Date(inv.due_date).toLocaleDateString() : '—'}</td>
-                  <td className="px-4 py-3 text-sm font-medium text-gray-900 dark:text-white">${parseFloat(String(inv.total_amount)).toFixed(2)}</td>
-                  <td className="px-4 py-3 text-sm text-green-600 dark:text-green-400">${parseFloat(String(inv.amount_paid || 0)).toFixed(2)}</td>
-                  <td className="px-4 py-3 text-sm font-medium text-red-600 dark:text-red-400">
-                    ${Math.max(0, parseFloat(String(inv.total_amount)) - parseFloat(String(inv.amount_paid || 0))).toFixed(2)}
+                  <td className="px-4 py-3.5 text-sm text-gray-600 dark:text-gray-400">{new Date(inv.invoice_date).toLocaleDateString()}</td>
+                  <td className="px-4 py-3.5 text-sm text-gray-600 dark:text-gray-400">{inv.due_date ? new Date(inv.due_date).toLocaleDateString() : '—'}</td>
+                  <td className="px-4 py-3.5 text-sm font-medium text-gray-900 dark:text-white">{fmt(inv.total_amount)} ETB</td>
+                  <td className="px-4 py-3.5 text-sm text-green-600 dark:text-green-400">{fmt(inv.amount_paid || 0)} ETB</td>
+                  <td className="px-4 py-3.5 text-sm font-medium text-red-600 dark:text-red-400">
+                    {fmt(Math.max(0, parseFloat(String(inv.total_amount)) - parseFloat(String(inv.amount_paid || 0))))} ETB
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3.5">
                     <span className={`px-2 py-1 text-xs font-medium rounded-full capitalize ${statusColors[inv.status] || statusColors.pending}`}>
                       {inv.status}
                     </span>
                   </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2">
-                      <button onClick={() => handleViewInvoice(inv)} title="View" className="text-blue-600 hover:text-blue-800 dark:text-blue-400"><Eye className="w-4 h-4" /></button>
+                  <td className="px-4 py-3.5 text-right">
+                    <div className="inline-flex items-center justify-end gap-2 relative">
+                      <button
+                        type="button"
+                        onClick={() => handleViewInvoice(inv)}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-primary hover:bg-primary/10 transition-colors cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>View</span>
+                      </button>
+
                       {can('payments:create') && inv.status !== 'paid' && inv.status !== 'cancelled' && (
-                        <button onClick={() => handlePayment(inv)} title="Record Payment" className="text-green-600 hover:text-green-800 dark:text-green-400"><DollarSign className="w-4 h-4" /></button>
+                        <button
+                          type="button"
+                          onClick={() => handlePayment(inv)}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold shadow-xs transition-all cursor-pointer"
+                        >
+                          <CreditCard className="w-3.5 h-3.5" />
+                          <span>Pay</span>
+                        </button>
                       )}
-                      <button onClick={() => handleDelete(inv.id)} title="Delete" className="text-red-600 hover:text-red-800 dark:text-red-400"><Trash2 className="w-4 h-4" /></button>
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
+        <TablePagination
+          page={invoicesPag.page}
+          limit={invoicesPag.limit}
+          totalItems={invoicesPag.totalItems}
+          onPageChange={invoicesPag.setPage}
+          onLimitChange={invoicesPag.setLimit}
+          itemLabel="invoices"
+        />
       </div>
 
       {/* Create Invoice Modal */}
@@ -247,24 +273,24 @@ const InvoicesPage: React.FC = () => {
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Subtotal ($) *</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Subtotal (ETB) *</label>
                   <input type="number" step="0.01" required value={formData.subtotal} onChange={e => setFormData({ ...formData, subtotal: e.target.value })}
                     className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Tax ($)</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Tax (ETB)</label>
                   <input type="number" step="0.01" value={formData.tax} onChange={e => setFormData({ ...formData, tax: e.target.value })}
                     className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500" />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Discount ($)</label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Discount (ETB)</label>
                   <input type="number" step="0.01" value={formData.discount} onChange={e => setFormData({ ...formData, discount: e.target.value })}
                     className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500" />
                 </div>
               </div>
               {formData.subtotal && (
                 <div className="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-3 text-sm text-blue-800 dark:text-blue-300">
-                  Total: ${(parseFloat(formData.subtotal || '0') + parseFloat(formData.tax || '0') - parseFloat(formData.discount || '0')).toFixed(2)}
+                  Total: {fmt(parseFloat(formData.subtotal || '0') + parseFloat(formData.tax || '0') - parseFloat(formData.discount || '0'))} ETB
                 </div>
               )}
               <div>
@@ -301,12 +327,12 @@ const InvoicesPage: React.FC = () => {
               <div className="grid grid-cols-2 gap-4">
                 <div><p className="text-xs text-gray-500 dark:text-gray-400">Patient</p><p className="font-medium text-gray-900 dark:text-white">{selectedInvoice.patient_name}</p></div>
                 <div><p className="text-xs text-gray-500 dark:text-gray-400">Invoice Date</p><p className="font-medium text-gray-900 dark:text-white">{new Date(selectedInvoice.invoice_date).toLocaleDateString()}</p></div>
-                <div><p className="text-xs text-gray-500 dark:text-gray-400">Subtotal</p><p className="font-medium text-gray-900 dark:text-white">${parseFloat(String(selectedInvoice.subtotal)).toFixed(2)}</p></div>
-                <div><p className="text-xs text-gray-500 dark:text-gray-400">Tax</p><p className="font-medium text-gray-900 dark:text-white">${parseFloat(String(selectedInvoice.tax)).toFixed(2)}</p></div>
-                <div><p className="text-xs text-gray-500 dark:text-gray-400">Discount</p><p className="font-medium text-gray-900 dark:text-white">${parseFloat(String(selectedInvoice.discount)).toFixed(2)}</p></div>
-                <div><p className="text-xs text-gray-500 dark:text-gray-400">Total</p><p className="text-lg font-bold text-gray-900 dark:text-white">${parseFloat(String(selectedInvoice.total_amount)).toFixed(2)}</p></div>
-                <div><p className="text-xs text-gray-500 dark:text-gray-400">Amount Paid</p><p className="font-medium text-green-600 dark:text-green-400">${parseFloat(String(selectedInvoice.amount_paid || 0)).toFixed(2)}</p></div>
-                <div><p className="text-xs text-gray-500 dark:text-gray-400">Balance Due</p><p className="font-bold text-red-600 dark:text-red-400">${Math.max(0, parseFloat(String(selectedInvoice.total_amount)) - parseFloat(String(selectedInvoice.amount_paid || 0))).toFixed(2)}</p></div>
+                <div><p className="text-xs text-gray-500 dark:text-gray-400">Subtotal</p><p className="font-medium text-gray-900 dark:text-white">{fmt(selectedInvoice.subtotal)} ETB</p></div>
+                <div><p className="text-xs text-gray-500 dark:text-gray-400">Tax</p><p className="font-medium text-gray-900 dark:text-white">{fmt(selectedInvoice.tax)} ETB</p></div>
+                <div><p className="text-xs text-gray-500 dark:text-gray-400">Discount</p><p className="font-medium text-gray-900 dark:text-white">{fmt(selectedInvoice.discount)} ETB</p></div>
+                <div><p className="text-xs text-gray-500 dark:text-gray-400">Total</p><p className="text-lg font-bold text-gray-900 dark:text-white">{fmt(selectedInvoice.total_amount)} ETB</p></div>
+                <div><p className="text-xs text-gray-500 dark:text-gray-400">Amount Paid</p><p className="font-medium text-green-600 dark:text-green-400">{fmt(selectedInvoice.amount_paid || 0)} ETB</p></div>
+                <div><p className="text-xs text-gray-500 dark:text-gray-400">Balance Due</p><p className="font-bold text-red-600 dark:text-red-400">{fmt(Math.max(0, parseFloat(String(selectedInvoice.total_amount)) - parseFloat(String(selectedInvoice.amount_paid || 0))))} ETB</p></div>
               </div>
               {selectedInvoice.notes && <div><p className="text-xs text-gray-500 dark:text-gray-400">Notes</p><p className="text-sm text-gray-700 dark:text-gray-300 mt-1">{selectedInvoice.notes}</p></div>}
 
@@ -319,7 +345,7 @@ const InvoicesPage: React.FC = () => {
                     {invoicePayments.map(p => (
                       <div key={p.id} className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm">
                         <div>
-                          <span className="font-medium text-gray-900 dark:text-white">${parseFloat(String(p.amount)).toFixed(2)}</span>
+                          <span className="font-medium text-gray-900 dark:text-white">{fmt(p.amount)} ETB</span>
                           <span className="text-gray-500 dark:text-gray-400 ml-2 capitalize">{p.payment_method}</span>
                         </div>
                         <span className="text-gray-400 dark:text-gray-500 text-xs">{new Date(p.payment_date).toLocaleString()}</span>
@@ -333,45 +359,68 @@ const InvoicesPage: React.FC = () => {
         </div>
       )}
 
-      {/* Payment Modal */}
-      {showPaymentModal && selectedInvoice && (
+      {/* Confirm Payment Modal */}
+      {confirmPayInvoice && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-xl w-full max-w-md">
-            <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700">
-              <h2 className="text-xl font-semibold text-gray-900 dark:text-white">Record Payment</h2>
-              <button onClick={() => setShowPaymentModal(false)} className="text-gray-400 hover:text-gray-600"><X className="w-6 h-6" /></button>
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-xl w-full max-w-md border border-gray-200 dark:border-gray-700">
+            <div className="flex items-center justify-between p-5 border-b border-gray-200 dark:border-gray-700">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+                  <CheckCircle2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Confirm Payment</h2>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">Mark invoice status as Paid</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfirmPayInvoice(null)}
+                disabled={confirmingPayment}
+                className="text-gray-400 hover:text-gray-600"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
-            <form onSubmit={handleSubmitPayment} className="p-6 space-y-4">
-              <div className="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-3 text-sm">
-                <p className="text-blue-800 dark:text-blue-300">Invoice #{selectedInvoice.id} — {selectedInvoice.patient_name}</p>
-                <p className="text-blue-600 dark:text-blue-400 font-medium">Balance: ${Math.max(0, parseFloat(String(selectedInvoice.total_amount)) - parseFloat(String(selectedInvoice.amount_paid || 0))).toFixed(2)}</p>
+            <div className="p-5 space-y-4">
+              <div className="bg-gray-50 dark:bg-gray-900/40 border border-gray-200 dark:border-gray-700 rounded-lg p-4 space-y-2 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-gray-500 dark:text-gray-400">Invoice</span>
+                  <span className="font-semibold text-gray-900 dark:text-white">#{confirmPayInvoice.id}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500 dark:text-gray-400">Patient</span>
+                  <span className="font-medium text-gray-900 dark:text-white">{confirmPayInvoice.patient_name}</span>
+                </div>
+                <div className="flex justify-between pt-2 border-t border-gray-200 dark:border-gray-700">
+                  <span className="font-medium text-gray-700 dark:text-gray-300">Balance Due</span>
+                  <span className="text-base font-bold text-primary">
+                    {fmt(Math.max(0, parseFloat(String(confirmPayInvoice.total_amount)) - parseFloat(String(confirmPayInvoice.amount_paid || 0))))} ETB
+                  </span>
+                </div>
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Amount ($) *</label>
-                <input type="number" step="0.01" required value={paymentData.amount} onChange={e => setPaymentData({ ...paymentData, amount: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500" />
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                Confirming will settle the remaining balance and change this invoice status to <span className="font-semibold text-gray-700 dark:text-gray-200">Paid</span>.
+              </p>
+              <div className="flex justify-end gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setConfirmPayInvoice(null)}
+                  disabled={confirmingPayment}
+                  className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmPay}
+                  disabled={confirmingPayment}
+                  className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-60 cursor-pointer"
+                >
+                  {confirmingPayment ? 'Confirming...' : 'Confirm & Mark Paid'}
+                </button>
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Payment Method *</label>
-                <select value={paymentData.payment_method} onChange={e => setPaymentData({ ...paymentData, payment_method: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500">
-                  <option value="cash">Cash</option>
-                  <option value="card">Card</option>
-                  <option value="insurance">Insurance</option>
-                  <option value="online">Online</option>
-                  <option value="check">Check</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Transaction ID</label>
-                <input type="text" value={paymentData.transaction_id} onChange={e => setPaymentData({ ...paymentData, transaction_id: e.target.value })}
-                  className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500" placeholder="Optional" />
-              </div>
-              <div className="flex justify-end gap-3 pt-2">
-                <button type="button" onClick={() => setShowPaymentModal(false)} className="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700">Cancel</button>
-                <button type="submit" className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700">Record Payment</button>
-              </div>
-            </form>
+            </div>
           </div>
         </div>
       )}

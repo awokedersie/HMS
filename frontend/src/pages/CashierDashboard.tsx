@@ -2,20 +2,21 @@ import React, { useState, useEffect } from 'react';
 import api from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import {
-  DollarSign, Users, FileText, Clock, CreditCard, Smartphone,
+  Banknote, Users, FileText, Clock, CreditCard, Smartphone,
   Building2, Shield, RefreshCw, Search, Filter, Printer,
-  TrendingUp, CheckCircle2, AlertTriangle, Lock, Unlock, ShieldCheck, QrCode
+  TrendingUp, CheckCircle2, AlertTriangle, Lock, Unlock, ShieldCheck, QrCode, X, Wallet
 } from 'lucide-react';
-import { DashboardHeader, WelcomeBanner, StatusToast } from '../components/common/PremiumUI';
-import { fmt } from '../utils/format';
+import RoleDashboardCharts from '../components/dashboard/RoleDashboardCharts';
+import { StatisticCard, StatusToast } from '../components/common/PremiumUI';
+import { fmt, getUserDisplayName } from '../utils/format';
 import StatCard from '../components/cashier/StatCard';
 import InvoiceTable from '../components/cashier/InvoiceTable';
-import PaymentModal from '../components/cashier/PaymentModal';
 import ReceiptPreview, { ReceiptData, HospitalConfig } from '../components/cashier/ReceiptPreview';
 import ShiftManagementModal from '../components/cashier/ShiftManagementModal';
 import ZReportModal, { ZReportData } from '../components/cashier/ZReportModal';
 import FinanceReconciliationTab from '../components/cashier/FinanceReconciliationTab';
 import WristbandScannerModal from '../components/WristbandScannerModal';
+import { TablePagination, useClientPagination } from '../components/common/TablePagination';
 
 interface Invoice {
   id: number;
@@ -75,7 +76,9 @@ const CashierDashboard: React.FC = () => {
 
   // Modals
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
-  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [showDetailModal, setShowDetailModal] = useState(false);
+  const [confirmPayInvoice, setConfirmPayInvoice] = useState<Invoice | null>(null);
+  const [confirmingPayment, setConfirmingPayment] = useState(false);
   const [showReceiptModal, setShowReceiptModal] = useState(false);
   const [fullReceiptData, setFullReceiptData] = useState<ReceiptData | null>(null);
   const [hospitalConfig, setHospitalConfig] = useState<HospitalConfig | undefined>(undefined);
@@ -132,18 +135,22 @@ const CashierDashboard: React.FC = () => {
     try {
       if (activeTab === 'dashboard') {
         const statsRes = await api.get('/cashier/stats');
+        console.log('Stats response:', statsRes.data);
         setStats(statsRes.data.data);
       } else if (activeTab === 'unpaid') {
         const invoicesRes = await api.get('/cashier/invoices/unpaid');
+        console.log('Invoices response:', invoicesRes.data);
         setInvoices(invoicesRes.data.data.invoices || []);
       } else if (activeTab === 'payments' || activeTab === 'receipts') {
         const paymentsRes = await api.get('/cashier/payments/history');
+        console.log('Payments response:', paymentsRes.data);
         setPayments(paymentsRes.data.data.payments || []);
       } else if (activeTab === 'shift') {
         fetchCurrentShift();
       }
-    } catch (error) {
-      showToast('error', 'Failed to load cashier data');
+    } catch (error: any) {
+      console.error('Fetch error:', error);
+      showToast('error', error.response?.data?.message || 'Failed to load cashier data');
     } finally {
       setLoading(false);
     }
@@ -161,21 +168,37 @@ const CashierDashboard: React.FC = () => {
         ...invoice,
         items: res.data.data.items || []
       });
-      setShowPaymentModal(true);
+      setShowDetailModal(true);
     } catch (error) {
       showToast('error', 'Failed to load invoice items');
     }
   };
 
   const handlePayInvoice = (invoice: Invoice) => {
-    handleViewInvoice(invoice);
+    setConfirmPayInvoice(invoice);
   };
 
-  const handlePaymentSubmit = async (paymentData: any) => {
+  const handleConfirmPay = async () => {
+    if (!confirmPayInvoice || confirmingPayment) return;
+    const balance = Math.max(0, Number(confirmPayInvoice.total_amount) - Number(confirmPayInvoice.amount_paid || 0));
+    if (balance <= 0) {
+      setConfirmPayInvoice(null);
+      return;
+    }
+
+    setConfirmingPayment(true);
     try {
+      const paymentData = {
+        invoice_id: confirmPayInvoice.id,
+        amount: balance,
+        payment_method: 'cash',
+        shift_id: currentShift?.id,
+        notes: 'Marked paid upon confirmation'
+      };
+
       const res = await api.post('/cashier/payments/process', paymentData);
-      showToast('success', `Payment processed successfully! Receipt: ${res.data.data.receipt_number}`);
-      setShowPaymentModal(false);
+      showToast('success', `Invoice marked as paid! Receipt: ${res.data.data.receipt_number}`);
+      setConfirmPayInvoice(null);
       fetchDashboardData();
       fetchCurrentShift();
 
@@ -184,7 +207,9 @@ const CashierDashboard: React.FC = () => {
         handleViewReceipt(res.data.data.payment);
       }
     } catch (error: any) {
-      throw error;
+      showToast('error', error.response?.data?.message || 'Failed to mark invoice as paid');
+    } finally {
+      setConfirmingPayment(false);
     }
   };
 
@@ -261,6 +286,9 @@ const CashierDashboard: React.FC = () => {
     pay.provider_reference?.toLowerCase().includes(search.toLowerCase())
   );
 
+  const paymentsPag = useClientPagination(filteredPayments, 10);
+  const receiptsPag = useClientPagination(filteredPayments, 10);
+
   return (
     <div className="space-y-6">
       {/* Toast Notification */}
@@ -311,7 +339,7 @@ const CashierDashboard: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowOpenShiftModal(true)}
-              className="px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-black rounded-xl shadow-lg transition-all flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-black rounded-xl shadow-lg transition-all flex items-center gap-1.5 cursor-pointer"
             >
               <Unlock className="w-3.5 h-3.5" /> Open Shift
             </button>
@@ -319,51 +347,46 @@ const CashierDashboard: React.FC = () => {
         </div>
       </div>
 
-      {/* Header */}
-      <DashboardHeader
-        title="Cashier & Billing Terminal Dashboard"
-        amharicTitle="የገንዘብ ተቀባይና የክፍያ ማዕከል"
-        subtitle="Collections, TeleBirr, CBE Birr bank transfers, and shift Z-Report reconciliation (ETB)"
-        badge="ETB Currency / ብር"
-        icon={DollarSign}
-        actions={
-          <div className="flex items-center gap-2 flex-wrap">
-            <button
-              type="button"
-              onClick={() => setShowScannerModal(true)}
-              className="h-9 px-3.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-bold rounded-xl shadow-xs transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer"
-            >
-              <QrCode className="w-4 h-4" /> Scan Patient QR
-            </button>
-
-            <button
-              onClick={fetchDashboardData}
-              disabled={loading}
-              className="h-9 px-3.5 bg-navy-800 hover:bg-navy-700 border border-navy-700 text-white text-xs font-bold rounded-xl transition-all disabled:opacity-50 flex items-center gap-1.5 cursor-pointer"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
-            </button>
+      {/* Clean Welcome & Header Row */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+            <Wallet className="w-4 h-4" />
           </div>
-        }
-      />
+          <div>
+            <h1 className="text-lg sm:text-xl font-bold text-foreground tracking-tight leading-tight">
+              Welcome, {getUserDisplayName(user)}
+            </h1>
+            <p className="text-xs text-muted-foreground">Cashier & Billing Overview</p>
+          </div>
+        </div>
 
-      <WelcomeBanner
-        userName={`${user?.firstName || 'Cashier'} ${user?.lastName || ''}`}
-        roleName="Hospital Cashier"
-        departmentName="Revenue & Billing Terminal"
-        metrics={[
-          { label: 'Today (ETB)', value: fmt(stats?.todayPayments ?? 0) },
-          { label: 'Unpaid', value: stats?.unpaidInvoices ?? 0 },
-          { label: 'Transactions', value: stats?.todayTransactions ?? 0 },
-        ]}
-      />
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setShowScannerModal(true)}
+            className="h-9 px-3.5 bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold rounded-xl shadow-xs transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer"
+          >
+            <QrCode className="w-4 h-4" /> Scan Patient QR
+          </button>
+
+          <button
+            onClick={fetchDashboardData}
+            disabled={loading}
+            className="h-9 w-9 bg-card hover:bg-secondary border border-border text-muted-foreground hover:text-foreground rounded-xl transition-all disabled:opacity-50 flex items-center justify-center cursor-pointer"
+            title="Refresh Cashier Data"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-primary' : ''}`} />
+          </button>
+        </div>
+      </div>
 
       {/* Navigation Tabs */}
       <div className="flex gap-2 border-b border-slate-200 dark:border-navy-800 overflow-x-auto">
         {[
           { id: 'dashboard', label: 'Dashboard Overview', icon: TrendingUp },
           { id: 'unpaid', label: 'Unpaid Invoices', icon: FileText },
-          { id: 'payments', label: 'Payment Ledger', icon: DollarSign },
+          { id: 'payments', label: 'Payment Ledger', icon: Wallet },
           { id: 'receipts', label: 'Thermal Receipts', icon: Printer },
           { id: 'shift', label: 'Shift & Z-Report', icon: Clock },
           { id: 'finance', label: 'Finance & Audit', icon: ShieldCheck },
@@ -373,7 +396,7 @@ const CashierDashboard: React.FC = () => {
             key={tab.id}
             onClick={() => setActiveTab(tab.id as any)}
             className={`flex items-center gap-2 px-5 py-3 text-xs font-bold rounded-t-2xl transition-all whitespace-nowrap cursor-pointer ${activeTab === tab.id
-              ? 'bg-cyan-600 text-white shadow-xs'
+              ? 'bg-primary text-primary-foreground shadow-xs'
               : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-navy-800/80'
               }`}
           >
@@ -384,22 +407,74 @@ const CashierDashboard: React.FC = () => {
 
       {/* Dashboard Tab */}
       {activeTab === 'dashboard' && stats && (
-        <div className="space-y-6">
-          {/* Main Stats */}
-          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
-            <StatCard label="Today's Collections" value={`${fmt(stats.todayPayments)} ETB`} icon={DollarSign} color="bg-emerald-50 text-emerald-600" />
-            <StatCard label="Completed Transactions" value={stats.todayTransactions} icon={Clock} color="bg-blue-50 text-blue-600" />
-            <StatCard label="Unpaid Invoices" value={stats.unpaidInvoices} icon={FileText} color="bg-red-50 text-red-600" />
-            <StatCard label="Paid Invoices" value={stats.paidInvoices} icon={CheckCircle2} color="bg-green-50 text-green-600" />
-            <StatCard label="Outstanding Balance" value={`${fmt(stats.outstandingAmount)} ETB`} icon={AlertTriangle} color="bg-amber-50 text-amber-600" />
+        <div className="space-y-5">
+          {/* 4 Main KPI Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <StatisticCard
+              title="Today's Collections"
+              value={`${fmt(stats.todayPayments)} ETB`}
+              icon={Banknote}
+              variant="blue"
+              subtitle={`${stats.todayTransactions} transactions`}
+            />
+            <StatisticCard
+              title="Paid Invoices"
+              value={stats.paidInvoices}
+              icon={CheckCircle2}
+              variant="blue"
+              subtitle="Settled receipts"
+              onClick={() => setActiveTab('payments')}
+            />
+            <StatisticCard
+              title="Unpaid Invoices"
+              value={stats.unpaidInvoices}
+              icon={FileText}
+              variant="blue"
+              subtitle="Awaiting payment"
+              onClick={() => setActiveTab('unpaid')}
+            />
+            <StatisticCard
+              title="Outstanding Balance"
+              value={`${fmt(stats.outstandingAmount)} ETB`}
+              icon={AlertTriangle}
+              variant="blue"
+              subtitle="Total receivable"
+            />
           </div>
 
+          {/* Visual Analytics Row */}
+          <RoleDashboardCharts
+            loading={loading}
+            donutTitle="Collections by Channel"
+            totalLabel="Today (ETB)"
+            totalValue={fmt(stats.todayPayments)}
+            donutData={[
+              { name: 'Cash', value: Number(stats.cashPayments) || 0 },
+              { name: 'Card', value: Number(stats.cardPayments) || 0 },
+              { name: 'Telebirr', value: Number(stats.telebirrPayments) || 0 },
+              { name: 'Bank', value: Number(stats.bankPayments) || 0 },
+              { name: 'Insurance', value: Number(stats.insurancePayments) || 0 },
+            ]}
+            donutActionLabel="Ledger"
+            onDonutAction={() => setActiveTab('payments')}
+            barTitle="Invoice & Transaction Volume"
+            barSubtitle="Paid vs unpaid invoices and today's settled payments"
+            barTotalLabel="Transactions"
+            barTotalValue={stats.todayTransactions}
+            barData={[
+              { label: 'Paid', count: stats.paidInvoices },
+              { label: 'Unpaid', count: stats.unpaidInvoices },
+              { label: 'Transactions', count: stats.todayTransactions },
+            ]}
+            barSeriesName="Count"
+          />
+
           {/* Payment Method Breakdown */}
-          <div className="bg-white dark:bg-gray-800 rounded-3xl border border-gray-100 dark:border-gray-700 p-6 shadow-sm space-y-4">
+          <div className="bg-card rounded-2xl border border-border p-5 shadow-2xs space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-extrabold text-gray-900 dark:text-white">Hospital Revenue Breakdown by Channel</h3>
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Authoritative settlements recorded in Ethiopian Birr (ETB)</p>
+                <h3 className="text-sm font-extrabold text-foreground">Revenue Breakdown by Channel</h3>
+                <p className="text-xs text-muted-foreground mt-0.5">Settlements recorded in Ethiopian Birr (ETB)</p>
               </div>
               {stats.pendingDigitalCount && stats.pendingDigitalCount > 0 ? (
                 <span className="text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 px-3 py-1 rounded-full border border-amber-200">
@@ -409,11 +484,11 @@ const CashierDashboard: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-5 gap-3 sm:gap-4">
-              <StatCard label="Cash (Drawer)" value={`${fmt(stats.cashPayments)} ETB`} icon={DollarSign} color="bg-green-50 text-green-600" />
-              <StatCard label="Card (POS)" value={`${fmt(stats.cardPayments)} ETB`} icon={CreditCard} color="bg-blue-50 text-blue-600" />
-              <StatCard label="Telebirr (Till 654321)" value={`${fmt(stats.telebirrPayments)} ETB`} icon={Smartphone} color="bg-purple-50 text-purple-600" />
-              <StatCard label="CBE Birr / Bank" value={`${fmt(stats.bankPayments)} ETB`} icon={Building2} color="bg-amber-50 text-amber-600" />
-              <StatCard label="Insurance Claims" value={`${fmt(stats.insurancePayments)} ETB`} icon={Shield} color="bg-cyan-50 text-cyan-600" />
+              <StatCard label="Cash (Drawer)" value={`${fmt(stats.cashPayments)} ETB`} icon={Banknote} color="bg-primary/10 text-primary" />
+              <StatCard label="Card (POS)" value={`${fmt(stats.cardPayments)} ETB`} icon={CreditCard} color="bg-primary/10 text-primary" />
+              <StatCard label="Telebirr (Till 654321)" value={`${fmt(stats.telebirrPayments)} ETB`} icon={Smartphone} color="bg-primary/10 text-primary" />
+              <StatCard label="CBE Birr / Bank" value={`${fmt(stats.bankPayments)} ETB`} icon={Building2} color="bg-primary/10 text-primary" />
+              <StatCard label="Insurance Claims" value={`${fmt(stats.insurancePayments)} ETB`} icon={Shield} color="bg-primary/10 text-primary" />
             </div>
           </div>
         </div>
@@ -468,46 +543,46 @@ const CashierDashboard: React.FC = () => {
             />
           </div>
 
-          <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden">
+          <div className="bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead className="bg-gray-50 dark:bg-gray-700/50 border-b border-gray-100 dark:border-gray-700">
-                  <tr>
-                    <th className="px-5 py-3.5 font-bold text-gray-500 uppercase tracking-wider">Receipt #</th>
-                    <th className="px-5 py-3.5 font-bold text-gray-500 uppercase tracking-wider">Invoice #</th>
-                    <th className="px-5 py-3.5 font-bold text-gray-500 uppercase tracking-wider">Patient</th>
-                    <th className="px-5 py-3.5 font-bold text-gray-500 uppercase tracking-wider">Amount (ETB)</th>
-                    <th className="px-5 py-3.5 font-bold text-gray-500 uppercase tracking-wider">Method</th>
-                    <th className="px-5 py-3.5 font-bold text-gray-500 uppercase tracking-wider">Txn Ref</th>
-                    <th className="px-5 py-3.5 font-bold text-gray-500 uppercase tracking-wider">Verification</th>
-                    <th className="px-5 py-3.5 font-bold text-gray-500 uppercase tracking-wider">Date</th>
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="bg-primary text-primary-foreground">
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Receipt #</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Invoice #</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Patient</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Amount (ETB)</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Method</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Txn Ref</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Verification</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Date</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
+                <tbody className="divide-y divide-border text-xs">
                   {loading ? (
-                    <tr><td colSpan={8} className="px-5 py-12 text-center text-gray-400">Loading payment ledger...</td></tr>
+                    <tr><td colSpan={8} className="px-4 py-12 text-center text-gray-400">Loading payment ledger...</td></tr>
                   ) : filteredPayments.length === 0 ? (
-                    <tr><td colSpan={8} className="px-5 py-12 text-center text-gray-400">No payment records found</td></tr>
-                  ) : filteredPayments.map((payment) => (
-                    <tr key={payment.id} className="hover:bg-gray-50 dark:hover:bg-gray-750 transition-colors">
-                      <td className="px-5 py-4 font-mono font-bold text-blue-600 dark:text-blue-400">{payment.receipt_number}</td>
-                      <td className="px-5 py-4 font-mono text-gray-600 dark:text-gray-400">{payment.invoice_number}</td>
-                      <td className="px-5 py-4">
+                    <tr><td colSpan={8} className="px-4 py-12 text-center text-gray-400">No payment records found</td></tr>
+                  ) : paymentsPag.paginatedItems.map((payment) => (
+                    <tr key={payment.id} className="hover:bg-primary/[0.03] transition-colors">
+                      <td className="px-4 py-3.5 font-mono font-bold text-blue-600 dark:text-blue-400">{payment.receipt_number}</td>
+                      <td className="px-4 py-3.5 font-mono text-gray-600 dark:text-gray-400">{payment.invoice_number}</td>
+                      <td className="px-4 py-3.5">
                         <div className="font-bold text-gray-900 dark:text-white">{payment.patient_name}</div>
                         <div className="text-[10px] text-gray-500 font-mono">{payment.patient_id}</div>
                       </td>
-                      <td className="px-5 py-4 font-black text-gray-900 dark:text-white font-mono text-sm">
+                      <td className="px-4 py-3.5 font-black text-gray-900 dark:text-white font-mono text-sm">
                         {fmt(payment.amount)} ETB
                       </td>
-                      <td className="px-5 py-4">
+                      <td className="px-4 py-3.5">
                         <span className="font-semibold bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 px-2 py-0.5 rounded-full capitalize">
                           {payment.payment_method.replace('_', ' ')}
                         </span>
                       </td>
-                      <td className="px-5 py-4 font-mono font-bold text-slate-800 dark:text-slate-200">
+                      <td className="px-4 py-3.5 font-mono font-bold text-slate-800 dark:text-slate-200">
                         {payment.provider_reference || '—'}
                       </td>
-                      <td className="px-5 py-4">
+                      <td className="px-4 py-3.5">
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${payment.verification_status === 'VERIFIED'
                           ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
                           : payment.verification_status === 'REJECTED'
@@ -517,12 +592,20 @@ const CashierDashboard: React.FC = () => {
                           {payment.verification_status || 'VERIFIED'}
                         </span>
                       </td>
-                      <td className="px-5 py-4 text-gray-500 dark:text-gray-400">{new Date(payment.payment_date).toLocaleString()}</td>
+                      <td className="px-4 py-3.5 text-gray-500 dark:text-gray-400">{new Date(payment.payment_date).toLocaleString()}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+            <TablePagination
+              page={paymentsPag.page}
+              limit={paymentsPag.limit}
+              totalItems={paymentsPag.totalItems}
+              onPageChange={paymentsPag.setPage}
+              onLimitChange={paymentsPag.setLimit}
+              itemLabel="payments"
+            />
           </div>
         </div>
       )}
@@ -541,35 +624,35 @@ const CashierDashboard: React.FC = () => {
             />
           </div>
 
-          <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden">
+          <div className="bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead className="bg-gray-50 dark:bg-gray-700/50 border-b border-gray-100 dark:border-gray-700">
-                  <tr>
-                    <th className="px-5 py-3.5 font-bold text-gray-500 uppercase tracking-wider">Receipt #</th>
-                    <th className="px-5 py-3.5 font-bold text-gray-500 uppercase tracking-wider">Patient</th>
-                    <th className="px-5 py-3.5 font-bold text-gray-500 uppercase tracking-wider">Amount</th>
-                    <th className="px-5 py-3.5 font-bold text-gray-500 uppercase tracking-wider">Method</th>
-                    <th className="px-5 py-3.5 font-bold text-gray-500 uppercase tracking-wider">Reprints</th>
-                    <th className="px-5 py-3.5 font-bold text-gray-500 uppercase tracking-wider">Date</th>
-                    <th className="px-5 py-3.5 font-bold text-gray-500 uppercase tracking-wider text-right">Actions</th>
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="bg-primary text-primary-foreground">
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Receipt #</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Patient</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Amount</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Method</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Reprints</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Date</th>
+                    <th className="px-4 py-3.5 text-right text-xs font-bold tracking-wide select-none whitespace-nowrap">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
+                <tbody className="divide-y divide-border text-xs">
                   {loading ? (
-                    <tr><td colSpan={7} className="px-5 py-12 text-center text-gray-400">Loading thermal receipts...</td></tr>
+                    <tr><td colSpan={7} className="px-4 py-12 text-center text-gray-400">Loading thermal receipts...</td></tr>
                   ) : filteredPayments.length === 0 ? (
-                    <tr><td colSpan={7} className="px-5 py-12 text-center text-gray-400">No receipts found</td></tr>
-                  ) : filteredPayments.map((payment) => (
-                    <tr key={payment.id} className="hover:bg-gray-50 dark:hover:bg-gray-750 transition-colors">
-                      <td className="px-5 py-4 font-bold text-sm text-blue-600 dark:text-blue-400 font-mono">{payment.receipt_number}</td>
-                      <td className="px-5 py-4">
+                    <tr><td colSpan={7} className="px-4 py-12 text-center text-gray-400">No receipts found</td></tr>
+                  ) : receiptsPag.paginatedItems.map((payment) => (
+                    <tr key={payment.id} className="hover:bg-primary/[0.03] transition-colors">
+                      <td className="px-4 py-3.5 font-bold text-sm text-blue-600 dark:text-blue-400 font-mono">{payment.receipt_number}</td>
+                      <td className="px-4 py-3.5">
                         <div className="font-bold text-gray-900 dark:text-white">{payment.patient_name}</div>
                         <div className="text-[10px] text-gray-500 font-mono">{payment.patient_id}</div>
                       </td>
-                      <td className="px-5 py-4 font-black text-gray-900 dark:text-white font-mono">{fmt(payment.amount)} ETB</td>
-                      <td className="px-5 py-4 capitalize">{payment.payment_method.replace('_', ' ')}</td>
-                      <td className="px-5 py-4">
+                      <td className="px-4 py-3.5 font-black text-gray-900 dark:text-white font-mono">{fmt(payment.amount)} ETB</td>
+                      <td className="px-4 py-3.5 capitalize">{payment.payment_method.replace('_', ' ')}</td>
+                      <td className="px-4 py-3.5">
                         {payment.reprint_count && payment.reprint_count > 0 ? (
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
                             {payment.reprint_count} copies
@@ -578,11 +661,11 @@ const CashierDashboard: React.FC = () => {
                           <span className="text-gray-400">Original</span>
                         )}
                       </td>
-                      <td className="px-5 py-4 text-gray-500 dark:text-gray-400">{new Date(payment.payment_date).toLocaleString()}</td>
-                      <td className="px-5 py-4 text-right">
+                      <td className="px-4 py-3.5 text-gray-500 dark:text-gray-400">{new Date(payment.payment_date).toLocaleString()}</td>
+                      <td className="px-4 py-3.5 text-right">
                         <button
                           onClick={() => handleViewReceipt(payment)}
-                          className="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/60 font-bold inline-flex items-center gap-1.5 transition-colors"
+                          className="px-3 py-1.5 rounded-xl bg-primary/10 text-primary hover:bg-primary/20 font-bold inline-flex items-center gap-1.5 transition-colors"
                         >
                           <Printer className="w-3.5 h-3.5" /> Thermal Preview
                         </button>
@@ -592,6 +675,14 @@ const CashierDashboard: React.FC = () => {
                 </tbody>
               </table>
             </div>
+            <TablePagination
+              page={receiptsPag.page}
+              limit={receiptsPag.limit}
+              totalItems={receiptsPag.totalItems}
+              onPageChange={receiptsPag.setPage}
+              onLimitChange={receiptsPag.setLimit}
+              itemLabel="receipts"
+            />
           </div>
         </div>
       )}
@@ -648,7 +739,7 @@ const CashierDashboard: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setShowOpenShiftModal(true)}
-                  className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow transition-all"
+                  className="px-6 py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs rounded-xl shadow transition-all"
                 >
                   Open Cashier Shift
                 </button>
@@ -680,16 +771,144 @@ const CashierDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* Payment Modal */}
-      {showPaymentModal && selectedInvoice && (
-        <PaymentModal
-          invoice={selectedInvoice}
-          isOpen={showPaymentModal}
-          onClose={() => setShowPaymentModal(false)}
-          onSubmit={handlePaymentSubmit}
-          loading={loading}
-          activeShiftId={currentShift?.id}
-        />
+      {/* Read-only Invoice Details Modal */}
+      {showDetailModal && selectedInvoice && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto border border-gray-200 dark:border-gray-700">
+            <div className="flex items-center justify-between p-5 border-b border-gray-200 dark:border-gray-700">
+              <div>
+                <h2 className="text-lg font-extrabold text-gray-900 dark:text-white">
+                  Invoice {selectedInvoice.invoice_number}
+                </h2>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 capitalize">
+                  {selectedInvoice.invoice_type} • Status: {selectedInvoice.status}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowDetailModal(false)}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-5 space-y-4 text-sm">
+              <div className="grid grid-cols-2 gap-3 bg-gray-50 dark:bg-gray-900/40 rounded-xl p-4">
+                <div>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">Patient</p>
+                  <p className="font-semibold text-gray-900 dark:text-white">{selectedInvoice.patient_name}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">Date</p>
+                  <p className="font-semibold text-gray-900 dark:text-white">{new Date(selectedInvoice.created_at).toLocaleDateString()}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">Total Amount</p>
+                  <p className="font-bold text-gray-900 dark:text-white">{fmt(selectedInvoice.total_amount)} ETB</p>
+                </div>
+                <div>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">Balance Due</p>
+                  <p className="font-bold text-primary">
+                    {fmt(Math.max(0, Number(selectedInvoice.total_amount) - Number(selectedInvoice.amount_paid || 0)))} ETB
+                  </p>
+                </div>
+              </div>
+
+              {selectedInvoice.items && selectedInvoice.items.length > 0 && (
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2">Invoice Items</h3>
+                  <div className="divide-y divide-gray-200 dark:divide-gray-700 border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
+                    {selectedInvoice.items.map((item, idx) => (
+                      <div key={idx} className="flex items-center justify-between px-3.5 py-2.5 text-xs bg-white dark:bg-gray-800">
+                        <div>
+                          <p className="font-semibold text-gray-900 dark:text-white">{item.service}</p>
+                          <p className="text-gray-500 dark:text-gray-400">Qty: {item.quantity} × {fmt(item.unit_price)} ETB</p>
+                        </div>
+                        <span className="font-bold text-gray-900 dark:text-white">{fmt(item.total)} ETB</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex justify-end pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowDetailModal(false)}
+                  className="px-4 py-2 rounded-xl border border-gray-300 dark:border-gray-600 text-xs font-bold text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Read-only Confirm Payment Modal */}
+      {confirmPayInvoice && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-md border border-gray-200 dark:border-gray-700">
+            <div className="flex items-center justify-between p-5 border-b border-gray-200 dark:border-gray-700">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+                  <CheckCircle2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-base font-extrabold text-gray-900 dark:text-white">Confirm Payment</h2>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">Mark invoice as Paid</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setConfirmPayInvoice(null)}
+                disabled={confirmingPayment}
+                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-5 space-y-4">
+              <div className="rounded-xl bg-gray-50 dark:bg-gray-900/40 border border-gray-200 dark:border-gray-700 p-4 space-y-2 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-gray-500 dark:text-gray-400">Invoice</span>
+                  <span className="font-bold text-gray-900 dark:text-white">{confirmPayInvoice.invoice_number}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-500 dark:text-gray-400">Patient</span>
+                  <span className="font-semibold text-gray-900 dark:text-white">{confirmPayInvoice.patient_name}</span>
+                </div>
+                <div className="flex justify-between pt-2 border-t border-gray-200 dark:border-gray-700">
+                  <span className="font-semibold text-gray-700 dark:text-gray-300">Amount to Settle</span>
+                  <span className="text-lg font-extrabold text-primary">
+                    {fmt(Math.max(0, Number(confirmPayInvoice.total_amount) - Number(confirmPayInvoice.amount_paid || 0)))} ETB
+                  </span>
+                </div>
+              </div>
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                Confirm payment receipt to update this invoice status to <span className="font-bold text-gray-700 dark:text-gray-200">Paid</span>.
+              </p>
+              <div className="flex justify-end gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setConfirmPayInvoice(null)}
+                  disabled={confirmingPayment}
+                  className="px-4 py-2 rounded-xl border border-gray-300 dark:border-gray-600 text-xs font-bold text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmPay}
+                  disabled={confirmingPayment}
+                  className="px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-bold disabled:opacity-60 cursor-pointer"
+                >
+                  {confirmingPayment ? 'Confirming...' : 'Confirm & Mark Paid'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Thermal Receipt Preview Modal */}
@@ -698,7 +917,7 @@ const CashierDashboard: React.FC = () => {
           <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-2xl w-full max-w-2xl max-h-[92vh] overflow-y-auto border border-gray-200 dark:border-gray-700">
             <div className="flex items-center justify-between p-5 border-b border-gray-100 dark:border-gray-700">
               <h2 className="text-base font-extrabold text-gray-900 dark:text-white">
-                Thermal Receipt Slip / የክፍያ ደረሰኝ
+                Thermal Receipt Slip
               </h2>
               <button onClick={() => setShowReceiptModal(false)} className="text-gray-400 hover:text-gray-600">
                 <Filter className="w-5 h-5" />

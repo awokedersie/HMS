@@ -127,8 +127,8 @@ const PatientWristbandModal: React.FC<PatientWristbandModalProps> = ({
         {/* Modal Body & Printable Wristband Preview */}
         <div className="p-6 space-y-6 overflow-y-auto">
           {printSuccess && (
-            <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 rounded-2xl text-emerald-800 dark:text-emerald-200 text-xs flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+            <div className="p-3 bg-green-50 dark:bg-green-950/50 border border-green-300 dark:border-green-700 rounded-2xl text-green-800 dark:text-green-200 text-xs flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-green-600 dark:text-green-400 flex-shrink-0" />
               <span>Wristband print event successfully recorded in audit log.</span>
             </div>
           )}
@@ -147,7 +147,7 @@ const PatientWristbandModal: React.FC<PatientWristbandModalProps> = ({
                 type="button"
                 onClick={() => setPrintType('initial')}
                 className={`py-2 px-3 rounded-xl text-xs font-bold transition border ${printType === 'initial'
-                  ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                  ? 'bg-primary text-primary-foreground border-primary shadow-xs'
                   : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
                   }`}
               >
@@ -157,7 +157,7 @@ const PatientWristbandModal: React.FC<PatientWristbandModalProps> = ({
                 type="button"
                 onClick={() => setPrintType('reprint')}
                 className={`py-2 px-3 rounded-xl text-xs font-bold transition border ${printType === 'reprint'
-                  ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                  ? 'bg-primary text-primary-foreground border-primary shadow-xs'
                   : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'
                   }`}
               >
@@ -355,7 +355,7 @@ const PatientWristbandModal: React.FC<PatientWristbandModalProps> = ({
             type="button"
             onClick={handlePrint}
             disabled={printing}
-            className="flex items-center gap-2 px-6 py-2.5 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white rounded-xl text-xs font-extrabold shadow-lg transition disabled:opacity-50"
+            className="flex items-center gap-2 px-6 py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs font-extrabold shadow-lg transition disabled:opacity-50"
           >
             <Printer className="w-4 h-4" />
             {printing ? 'Preparing Print...' : 'Print Wristband (Thermal / Standard)'}

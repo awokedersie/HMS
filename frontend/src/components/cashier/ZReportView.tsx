@@ -9,8 +9,9 @@ import api from '../../services/api';
 import {
   FileText, Printer, RefreshCw, AlertTriangle, CheckCircle2,
   Banknote, Smartphone, Building2, CreditCard, ShieldCheck,
-  DollarSign, ChevronDown, ChevronUp
+  Wallet, ChevronDown, ChevronUp
 } from 'lucide-react';
+import { TablePagination, useClientPagination } from '../../components/common/TablePagination';
 
 interface ZReport {
   hospital: {
@@ -106,6 +107,7 @@ export const ZReportView: React.FC<Props> = ({ shiftId }) => {
   const [error, setError] = useState<string | null>(null);
   const [showLedger, setShowLedger] = useState(false);
   const printRef = useRef<HTMLDivElement>(null);
+  const ledgerPag = useClientPagination(report?.metrics?.payments || [], 10);
 
   const fetchReport = async () => {
     if (!shiftId) { setReport(null); return; }
@@ -255,7 +257,7 @@ export const ZReportView: React.FC<Props> = ({ shiftId }) => {
               { label: 'CBE Birr / Bank Transfer', value: pb.cbeBirr, icon: <Building2 className="h-3.5 w-3.5 text-blue-500" /> },
               { label: 'Card', value: pb.card, icon: <CreditCard className="h-3.5 w-3.5 text-sky-500" /> },
               { label: 'Insurance', value: pb.insurance, icon: <ShieldCheck className="h-3.5 w-3.5 text-indigo-500" /> },
-              { label: 'Other', value: pb.other, icon: <DollarSign className="h-3.5 w-3.5 text-slate-400" /> },
+              { label: 'Other', value: pb.other, icon: <Wallet className="h-3.5 w-3.5 text-slate-400" /> },
             ].map(r => (
               <div key={r.label} className="flex items-center justify-between py-1.5 border-b border-slate-50 dark:border-slate-700 last:border-0">
                 <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
@@ -341,39 +343,50 @@ export const ZReportView: React.FC<Props> = ({ shiftId }) => {
           </button>
 
           {showLedger && (
-            <div className="mt-4 overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="bg-slate-50 dark:bg-slate-900">
-                    {['Receipt #', 'Patient', 'Amount', 'Method', 'Status', 'Time'].map(h => (
-                      <th key={h} className="px-3 py-2 text-left font-semibold text-slate-500 uppercase tracking-wide">{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
-                  {metrics.payments.map(p => (
-                    <tr key={p.id} className="hover:bg-slate-50 dark:hover:bg-slate-700/30">
-                      <td className="px-3 py-2 font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap">{p.receipt_number}</td>
-                      <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{p.patient_name}</td>
-                      <td className="px-3 py-2 font-mono font-semibold text-slate-900 dark:text-white whitespace-nowrap">{fmt(p.amount)} ETB</td>
-                      <td className="px-3 py-2">
-                        <span className="flex items-center gap-1 text-slate-600 dark:text-slate-400">
-                          {methodIcon[p.payment_method] ?? <DollarSign className="h-3.5 w-3.5" />}
-                          {p.payment_method?.replace('_', ' ')}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2">
-                        <span className={`px-1.5 py-0.5 rounded-full text-xs font-semibold ${statusBadge(p.verification_status)}`}>
-                          {p.verification_status}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2 text-slate-400 whitespace-nowrap">
-                        {new Date(p.payment_date).toLocaleTimeString('en-ET', { hour: '2-digit', minute: '2-digit' })}
-                      </td>
+            <div className="mt-4 rounded-xl border border-border bg-card overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse">
+                  <thead>
+                    <tr className="bg-primary text-primary-foreground">
+                      {['Receipt #', 'Patient', 'Amount', 'Method', 'Status', 'Time'].map(h => (
+                        <th key={h} className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">{h}</th>
+                      ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-border text-xs">
+                    {ledgerPag.paginatedItems.map(p => (
+                      <tr key={p.id} className="hover:bg-primary/[0.03] transition-colors">
+                        <td className="px-4 py-3.5 font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap">{p.receipt_number}</td>
+                        <td className="px-4 py-3.5 text-slate-700 dark:text-slate-300">{p.patient_name}</td>
+                        <td className="px-4 py-3.5 font-mono font-semibold text-slate-900 dark:text-white whitespace-nowrap">{fmt(p.amount)} ETB</td>
+                        <td className="px-4 py-3.5">
+                          <span className="flex items-center gap-1 text-slate-600 dark:text-slate-400">
+                            {methodIcon[p.payment_method] ?? <Wallet className="h-3.5 w-3.5" />}
+                            {p.payment_method?.replace('_', ' ')}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <span className={`px-1.5 py-0.5 rounded-full text-xs font-semibold ${statusBadge(p.verification_status)}`}>
+                            {p.verification_status}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3.5 text-slate-400 whitespace-nowrap">
+                          {new Date(p.payment_date).toLocaleTimeString('en-ET', { hour: '2-digit', minute: '2-digit' })}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <TablePagination
+                page={ledgerPag.page}
+                limit={ledgerPag.limit}
+                totalItems={ledgerPag.totalItems}
+                onPageChange={ledgerPag.setPage}
+                onLimitChange={ledgerPag.setLimit}
+                itemLabel="receipts"
+                roundedFooter={false}
+              />
             </div>
           )}
         </div>

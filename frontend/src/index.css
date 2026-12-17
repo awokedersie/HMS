@@ -10,72 +10,232 @@ body.font-amharic,
   line-height: 1.55;
 }
 
+.font-hospital {
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+}
+
 @layer base {
   :root {
-    --theme-hue: 221.2;
-    --theme-saturation: 83.2%;
+    --theme-hue: 222;
+    --theme-saturation: 60%;
 
-    /* Dynamic blue color shades mapped to the theme variables */
+    /* Dynamic brand shades mapped to the active theme hue/saturation */
     --blue-50: var(--theme-hue) var(--theme-saturation) 97%;
     --blue-100: var(--theme-hue) var(--theme-saturation) 93%;
-    --blue-200: var(--theme-hue) var(--theme-saturation) 87%;
-    --blue-300: var(--theme-hue) var(--theme-saturation) 78%;
-    --blue-400: var(--theme-hue) var(--theme-saturation) 68%;
-    --blue-500: var(--theme-hue) var(--theme-saturation) 60%;
-    --blue-600: var(--theme-hue) var(--theme-saturation) 53.3%;
-    --blue-700: var(--theme-hue) var(--theme-saturation) 45%;
-    --blue-800: var(--theme-hue) var(--theme-saturation) 37%;
-    --blue-900: var(--theme-hue) var(--theme-saturation) 28%;
+    --blue-200: var(--theme-hue) var(--theme-saturation) 86%;
+    --blue-300: var(--theme-hue) var(--theme-saturation) 75%;
+    --blue-400: var(--theme-hue) var(--theme-saturation) 62%;
+    --blue-500: var(--theme-hue) var(--theme-saturation) 52%;
+    --blue-600: var(--theme-hue) var(--theme-saturation) 47%;
+    --blue-700: var(--theme-hue) var(--theme-saturation) 40%;
+    --blue-800: var(--theme-hue) var(--theme-saturation) 32%;
+    --blue-900: var(--theme-hue) var(--theme-saturation) 24%;
+    --blue-950: var(--theme-hue) var(--theme-saturation) 15%;
 
-    /* Master Midnight Navy color palette (Healthcare SaaS Master Theme) */
-    --background: 222 55% 7%;      /* #070e1e - Deep rich midnight healthcare navy */
-    --foreground: 210 40% 98%;     /* #f8fafc */
-    --card: 222 45% 13%;            /* #0f1d38 - Elevated navy card */
-    --card-foreground: 210 40% 98%;
-    --popover: 222 45% 13%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 187 92% 43%;         /* #06b6d4 - Luminous healthcare cyan */
-    --primary-foreground: 222 55% 7%;
-    --secondary: 222 60% 10%;       /* #0a1329 - Sidebar / navigation navy */
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217 24% 56%;
-    --muted-foreground: 217 24% 65%;
-    --accent: 173 80% 42%;          /* #14b8a6 - Clinical medical teal */
-    --accent-foreground: 210 40% 98%;
-    --destructive: 0 72% 51%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 222 35% 20%;          /* #1c2d54 subtle navy border */
-    --input: 222 35% 20%;
-    --ring: 187 92% 43%;
-    --success: 152 76% 36%;
-    --success-foreground: 210 40% 98%;
+    /* Default: 1. Modern Healthcare Blue (Balanced Clinical SaaS Aesthetic) */
+    --background: 218 28% 97%;      /* #f5f7fb - Soft clean hospital canvas */
+    --foreground: 222 47% 11%;      /* #0f172a - Crisp dark slate text */
+    --card: 0 0% 100%;              /* #ffffff - Pure white card surface */
+    --card-foreground: 222 47% 11%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+    --primary: 222 60% 48%;         /* #315cc4 - Balanced Healthcare Blue */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 218 24% 95%;
+    --secondary-foreground: 222 47% 11%;
+    --muted: 215 19% 93%;
+    --muted-foreground: 215 16% 47%;
+    --accent: 222 65% 56%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 78% 55%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 214 29% 90%;          /* #e2e8f0 */
+    --input: 214 29% 90%;
+    --ring: 222 60% 48%;
+    --success: 142 71% 40%;
+    --success-foreground: 0 0% 100%;
     --warning: 38 92% 50%;
-    --warning-foreground: 210 40% 98%;
-    --error: 0 72% 51%;
-    --error-foreground: 210 40% 98%;
+    --warning-foreground: 0 0% 100%;
+    --error: 0 78% 55%;
+    --error-foreground: 0 0% 100%;
     --radius: 0.75rem;
+
+    /* Brand Shell & Sidebar Tokens */
+    --brand-hex: #315cc4;
+    --brand-soft: #eef3fc;
+    --brand-soft-border: #d5e1f7;
+    --sidebar-bg: #3354a8;
+    --sidebar-bg-end: #29448a;
+    --sidebar-fg: #ffffff;
+    --sidebar-fg-muted: rgba(255, 255, 255, 0.8);
+    --sidebar-active-bg: rgba(255, 255, 255, 0.17);
+    --sidebar-active-fg: #ffffff;
+    --sidebar-hover-bg: rgba(255, 255, 255, 0.1);
+    --sidebar-border: rgba(255, 255, 255, 0.15);
+    --sidebar-logo-bg: #ffffff;
+    --sidebar-logo-fg: #3354a8;
+    --header-bg: rgba(255, 255, 255, 0.96);
+    --header-border: #e5ebf3;
   }
 
-  .dark {
-    --background: 222 55% 7%;      /* #070e1e - Deep rich midnight healthcare navy */
+  /* 1. Modern Healthcare Blue (driven by hue & saturation tokens) */
+  [data-brand="blue"] {
+    --background: 218 28% 97%;
+    --primary: var(--theme-hue) var(--theme-saturation) 48%;
+    --ring: var(--theme-hue) var(--theme-saturation) 48%;
+    --accent: var(--theme-hue) var(--theme-saturation) 56%;
+    --border: 214 29% 90%;
+    --brand-hex: hsl(var(--theme-hue), var(--theme-saturation), 48%);
+    --brand-soft: hsla(var(--theme-hue), var(--theme-saturation), 52%, 0.09);
+    --brand-soft-border: hsla(var(--theme-hue), var(--theme-saturation), 52%, 0.22);
+    --sidebar-bg: hsl(var(--theme-hue), calc(var(--theme-saturation) * 0.9), 43%);
+    --sidebar-bg-end: hsl(var(--theme-hue), calc(var(--theme-saturation) * 0.9), 35%);
+    --sidebar-fg: #ffffff;
+    --sidebar-fg-muted: rgba(255, 255, 255, 0.8);
+    --sidebar-active-bg: rgba(255, 255, 255, 0.17);
+    --sidebar-active-fg: #ffffff;
+    --sidebar-hover-bg: rgba(255, 255, 255, 0.1);
+    --sidebar-border: rgba(255, 255, 255, 0.15);
+    --sidebar-logo-bg: #ffffff;
+    --sidebar-logo-fg: hsl(var(--theme-hue), calc(var(--theme-saturation) * 0.9), 42%);
+  }
+
+  /* 2. Fresh Teal */
+  [data-brand="teal"] {
+    --background: 173 35% 97%;
+    --primary: 175 84% 32%;
+    --ring: 175 84% 32%;
+    --accent: 173 80% 40%;
+    --border: 172 28% 89%;
+    --brand-hex: #0d9488;
+    --brand-soft: #e9f9f6;
+    --brand-soft-border: #c5efe8;
+    --sidebar-bg: #0f766e;
+    --sidebar-bg-end: #115e59;
+    --sidebar-fg: #ffffff;
+    --sidebar-fg-muted: rgba(255, 255, 255, 0.8);
+    --sidebar-active-bg: rgba(255, 255, 255, 0.18);
+    --sidebar-active-fg: #ffffff;
+    --sidebar-hover-bg: rgba(255, 255, 255, 0.1);
+    --sidebar-border: rgba(255, 255, 255, 0.16);
+    --sidebar-logo-bg: #ffffff;
+    --sidebar-logo-fg: #0f766e;
+  }
+
+  /* 3. Elegant Purple */
+  [data-brand="purple"] {
+    --background: 260 40% 97%;
+    --primary: 263 70% 50%;
+    --ring: 263 70% 50%;
+    --accent: 258 90% 66%;
+    --border: 260 28% 90%;
+    --brand-hex: #6d28d9;
+    --brand-soft: #f3eeff;
+    --brand-soft-border: #dfd3fe;
+    --sidebar-bg: #6d28d9;
+    --sidebar-bg-end: #4c1d95;
+    --sidebar-fg: #ffffff;
+    --sidebar-fg-muted: rgba(255, 255, 255, 0.8);
+    --sidebar-active-bg: rgba(255, 255, 255, 0.18);
+    --sidebar-active-fg: #ffffff;
+    --sidebar-hover-bg: rgba(255, 255, 255, 0.1);
+    --sidebar-border: rgba(255, 255, 255, 0.16);
+    --sidebar-logo-bg: #ffffff;
+    --sidebar-logo-fg: #5b21b6;
+  }
+
+  /* 4. Minimal Light */
+  [data-brand="minimal"] {
+    --background: 210 25% 97%;
+    --primary: 222 47% 20%;
+    --ring: 217 33% 35%;
+    --accent: 217 91% 55%;
+    --border: 214 24% 89%;
+    --brand-hex: #1e293b;
+    --brand-soft: #f1f5f9;
+    --brand-soft-border: #cbd5e1;
+    --sidebar-bg: #ffffff;
+    --sidebar-bg-end: #f8fafc;
+    --sidebar-fg: #0f172a;
+    --sidebar-fg-muted: #64748b;
+    --sidebar-active-bg: #eef2f7;
+    --sidebar-active-fg: #0f172a;
+    --sidebar-hover-bg: #f1f5f9;
+    --sidebar-border: #e2e8f0;
+    --sidebar-logo-bg: #0f172a;
+    --sidebar-logo-fg: #ffffff;
+  }
+
+  /* 5. Warm & Caring */
+  [data-brand="warm"] {
+    --background: 30 43% 97%;
+    --primary: 11 61% 49%;
+    --ring: 11 61% 49%;
+    --accent: 24 85% 53%;
+    --border: 28 30% 90%;
+    --brand-hex: #c84b31;
+    --brand-soft: #fff1ec;
+    --brand-soft-border: #fbd7cb;
+    --sidebar-bg: #c84b31;
+    --sidebar-bg-end: #9e3620;
+    --sidebar-fg: #ffffff;
+    --sidebar-fg-muted: rgba(255, 255, 255, 0.82);
+    --sidebar-active-bg: rgba(255, 255, 255, 0.2);
+    --sidebar-active-fg: #ffffff;
+    --sidebar-hover-bg: rgba(255, 255, 255, 0.11);
+    --sidebar-border: rgba(255, 255, 255, 0.18);
+    --sidebar-logo-bg: #ffffff;
+    --sidebar-logo-fg: #b83f27;
+  }
+
+  .dark,
+  .dark[data-brand="blue"] {
+    --background: 222 50% 8%;      /* #0a1222 */
     --foreground: 210 40% 98%;
-    --card: 222 45% 13%;            /* #0f1d38 - Elevated navy card */
+    --card: 222 44% 12%;           /* #111c36 */
     --card-foreground: 210 40% 98%;
-    --popover: 222 45% 13%;
+    --popover: 222 44% 12%;
     --popover-foreground: 210 40% 98%;
-    --primary: 187 92% 43%;         /* #06b6d4 - Luminous healthcare cyan */
-    --primary-foreground: 222 55% 7%;
-    --secondary: 222 60% 10%;       /* #0a1329 - Sidebar / navigation navy */
+    --primary: var(--theme-hue) var(--theme-saturation) 56%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 222 48% 15%;
     --secondary-foreground: 210 40% 98%;
-    --muted: 217 24% 56%;
-    --muted-foreground: 217 24% 65%;
-    --accent: 173 80% 42%;          /* #14b8a6 - Clinical medical teal */
-    --accent-foreground: 210 40% 98%;
+    --muted: 222 35% 18%;
+    --muted-foreground: 217 22% 68%;
+    --accent: var(--theme-hue) var(--theme-saturation) 60%;
+    --accent-foreground: 0 0% 100%;
     --destructive: 0 72% 51%;
     --destructive-foreground: 210 40% 98%;
-    --border: 222 35% 20%;          /* subtle navy border */
-    --input: 222 35% 20%;
-    --ring: 187 92% 43%;
+    --border: 222 32% 20%;
+    --input: 222 32% 20%;
+    --ring: var(--theme-hue) var(--theme-saturation) 56%;
+    --header-bg: rgba(15, 26, 51, 0.96);
+    --header-border: rgba(255, 255, 255, 0.08);
+    --brand-soft: hsla(var(--theme-hue), var(--theme-saturation), 52%, 0.15);
+    --brand-soft-border: hsla(var(--theme-hue), var(--theme-saturation), 56%, 0.3);
+    --sidebar-bg: #0f1b33;
+    --sidebar-bg-end: #0a1326;
+    --sidebar-fg: #f8fafc;
+    --sidebar-fg-muted: #94a3b8;
+    --sidebar-active-bg: hsla(var(--theme-hue), var(--theme-saturation), 56%, 0.18);
+    --sidebar-active-fg: hsl(var(--theme-hue), var(--theme-saturation), 74%);
+    --sidebar-hover-bg: rgba(255, 255, 255, 0.06);
+    --sidebar-border: rgba(255, 255, 255, 0.08);
+    --sidebar-logo-bg: hsl(var(--theme-hue), var(--theme-saturation), 54%);
+    --sidebar-logo-fg: #ffffff;
+  }
+
+  .dark[data-brand="minimal"] {
+    --sidebar-bg: #111827;
+    --sidebar-bg-end: #0b1120;
+    --sidebar-fg: #f8fafc;
+    --sidebar-fg-muted: #94a3b8;
+    --sidebar-active-bg: rgba(255, 255, 255, 0.1);
+    --sidebar-active-fg: #ffffff;
+    --sidebar-hover-bg: rgba(255, 255, 255, 0.06);
+    --sidebar-border: rgba(255, 255, 255, 0.1);
+    --sidebar-logo-bg: #f8fafc;
+    --sidebar-logo-fg: #0f172a;
   }
 }
 
@@ -86,7 +246,7 @@ body.font-amharic,
   html {
     overflow-y: scroll;
     scrollbar-gutter: stable;
-    color-scheme: dark;
+    color-scheme: light;
     background-color: hsl(var(--background));
   }
   html.dark {
@@ -289,40 +449,56 @@ body.font-amharic,
   }
   .stat-card-glow:hover {
     transform: translateY(-2px);
-    box-shadow: 0 12px 30px -10px rgba(6, 182, 212, 0.22);
+    box-shadow: 0 12px 28px -10px hsla(var(--theme-hue), var(--theme-saturation), 48%, 0.18);
   }
   .glass-card-navy {
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+  }
+  .dark .glass-card-navy {
     background: linear-gradient(135deg, rgba(15, 29, 56, 0.92) 0%, rgba(10, 19, 41, 0.96) 100%);
     backdrop-filter: blur(12px);
-    border: 1px solid rgba(56, 189, 248, 0.12);
+    border: 1px solid hsla(var(--theme-hue), var(--theme-saturation), 60%, 0.14);
+  }
+  .brand-sidebar {
+    background: linear-gradient(180deg, var(--sidebar-bg) 0%, var(--sidebar-bg-end) 100%);
+    color: var(--sidebar-fg);
+    border-color: var(--sidebar-border);
   }
 }
 
 /* ─── Enterprise Healthcare Data Tables & Component Primitives ───────────── */
 @layer components {
-  /* Enterprise Data Table */
+  /* Enterprise Data Table (aligned with Patient Directory) */
   .enterprise-table-container {
     @apply w-full overflow-hidden rounded-2xl border border-border bg-card shadow-sm;
   }
   .enterprise-table {
-    @apply w-full text-left border-collapse text-xs sm:text-sm;
+    @apply w-full border-collapse;
+  }
+  .enterprise-thead-row {
+    @apply bg-primary text-primary-foreground;
   }
   .enterprise-th {
-    @apply px-4 py-3 bg-muted/30 text-[11px] font-extrabold uppercase tracking-wider text-muted-foreground border-b border-border select-none;
+    @apply px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap;
+  }
+  .enterprise-tbody {
+    @apply divide-y divide-border text-xs;
   }
   .enterprise-td {
-    @apply px-4 py-3.5 border-b border-border text-foreground font-medium;
+    @apply px-4 py-3.5 text-foreground;
   }
   .enterprise-tr {
-    @apply hover:bg-muted/50 transition-colors;
+    @apply hover:bg-primary/[0.03] transition-colors;
   }
 
   /* Enterprise Interactive Buttons */
   .btn-enterprise-primary {
-    @apply h-9 px-4 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 cursor-pointer;
+    @apply h-9 px-4 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 cursor-pointer;
   }
   .btn-enterprise-secondary {
-    @apply h-9 px-4 rounded-xl bg-secondary hover:bg-secondary/80 text-secondary-foreground border border-border font-semibold text-xs shadow-sm transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 cursor-pointer;
+    @apply h-9 px-4 rounded-xl bg-card hover:bg-secondary text-foreground border border-border font-semibold text-xs shadow-xs transition active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 cursor-pointer;
   }
 
   /* Consistent Card Styling */

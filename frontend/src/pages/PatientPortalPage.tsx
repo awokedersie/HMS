@@ -4,6 +4,7 @@ import {
   CalendarDays, FileText, FlaskConical, Pill, Receipt, RefreshCw, Bell,
   AlertTriangle, Printer, Activity
 } from 'lucide-react';
+import RoleDashboardCharts from '../components/dashboard/RoleDashboardCharts';
 import { DashboardHeader, StatisticCard, ErrorBanner } from '../components/common/PremiumUI';
 
 interface PortalData {
@@ -111,7 +112,6 @@ const PatientPortalPage: React.FC = () => {
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
       <DashboardHeader
         title={`Welcome, ${fullName}`}
-        amharicTitle="የታካሚ የጤና መረጃ ማዕከል"
         subtitle={`MRN #ETH-PT-${patient?.id || '0000'}${patient?.insurance_number ? ` · Policy: ${patient.insurance_number}` : ' · General Patient'}`}
         badge={patient?.blood_type ? `Blood: ${patient.blood_type}` : 'Patient Portal'}
         icon={Activity}
@@ -119,14 +119,14 @@ const PatientPortalPage: React.FC = () => {
           <div className="flex items-center gap-2 flex-wrap">
             <button
               onClick={printHealthSummary}
-              className="h-9 px-3.5 rounded-xl bg-navy-800 hover:bg-navy-700 border border-navy-700 text-slate-200 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+              className="h-9 px-3.5 rounded-xl bg-card hover:bg-secondary border border-border text-foreground text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
             >
-              <Printer className="h-4 w-4 text-cyan-400" /> Print
+              <Printer className="h-4 w-4 text-primary" /> Print
             </button>
             <button
               onClick={loadPortal}
               disabled={loading}
-              className="h-9 px-3.5 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white text-xs font-bold transition shadow-xs disabled:opacity-60 flex items-center gap-1.5 cursor-pointer"
+              className="h-9 px-3.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold transition shadow-xs disabled:opacity-60 flex items-center gap-1.5 cursor-pointer"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
             </button>
@@ -145,10 +145,10 @@ const PatientPortalPage: React.FC = () => {
 
       {/* Allergies Warning Strip (If any) */}
       {patient?.allergies && (
-        <div className="rounded-2xl border border-amber-500/40 bg-amber-950/40 p-4 text-xs text-amber-200 flex items-start gap-3 shadow-xs">
-          <AlertTriangle className="h-5 w-5 text-amber-400 shrink-0 mt-0.5" />
+        <div className="rounded-2xl border border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-950/40 p-4 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-3 shadow-xs">
+          <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
           <div>
-            <p className="font-bold uppercase tracking-wider text-[11px] text-amber-300">
+            <p className="font-bold uppercase tracking-wider text-[11px] text-amber-800 dark:text-amber-300">
               Clinical Allergy Advisory:
             </p>
             <p className="font-medium mt-0.5">{patient.allergies}</p>
@@ -171,7 +171,7 @@ const PatientPortalPage: React.FC = () => {
           value={loading ? '—' : (data?.labTests.length || 0)}
           subtitle="Diagnostic orders"
           icon={FlaskConical}
-          variant="cyan"
+          variant="blue"
           onClick={() => setActiveTab('labs')}
         />
         <StatisticCard
@@ -179,7 +179,7 @@ const PatientPortalPage: React.FC = () => {
           value={loading ? '—' : (data?.prescriptions.length || 0)}
           subtitle="Medication orders"
           icon={Pill}
-          variant="purple"
+          variant="blue"
           onClick={() => setActiveTab('prescriptions')}
         />
         <StatisticCard
@@ -187,13 +187,13 @@ const PatientPortalPage: React.FC = () => {
           value={loading ? '—' : (data?.invoices.length || 0)}
           subtitle="Receipts & statements"
           icon={Receipt}
-          variant="amber"
+          variant="blue"
           onClick={() => setActiveTab('billing')}
         />
       </div>
 
       {/* ── Navigation Tabs ── */}
-      <div className="flex items-center gap-2 border-b border-navy-800 overflow-x-auto pb-2">
+      <div className="flex items-center gap-2 border-b border-border overflow-x-auto pb-2">
         {[
           { key: 'overview', label: 'Overview', icon: Activity },
           { key: 'appointments', label: 'Appointments', icon: CalendarDays },
@@ -210,8 +210,8 @@ const PatientPortalPage: React.FC = () => {
               onClick={() => setActiveTab(tab.key as TabKey)}
               className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
                 isActive
-                  ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 shadow-xs'
-                  : 'text-slate-400 hover:text-white hover:bg-navy-800/70'
+                  ? 'bg-primary/10 text-primary border border-primary/30 shadow-2xs'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-secondary'
               }`}
             >
               <Icon className="h-4 w-4" />
@@ -223,7 +223,42 @@ const PatientPortalPage: React.FC = () => {
 
       {/* ── TAB 1: OVERVIEW ── */}
       {activeTab === 'overview' && (
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="space-y-6">
+          <RoleDashboardCharts
+            loading={loading}
+            donutTitle="Care Records Summary"
+            totalLabel="Total Records"
+            totalValue={
+              (data?.appointments.length || 0) +
+              (data?.labTests.length || 0) +
+              (data?.prescriptions.length || 0) +
+              (data?.invoices.length || 0)
+            }
+            donutData={[
+              { name: 'Appointments', value: data?.appointments.length || 0 },
+              { name: 'Lab Reports', value: data?.labTests.length || 0 },
+              { name: 'Prescriptions', value: data?.prescriptions.length || 0 },
+              { name: 'Invoices', value: data?.invoices.length || 0 },
+            ]}
+            barTitle="Health Activity Overview"
+            barSubtitle="Your appointments, lab tests, prescriptions, and billing records"
+            barTotalLabel="Records"
+            barTotalValue={
+              (data?.appointments.length || 0) +
+              (data?.labTests.length || 0) +
+              (data?.prescriptions.length || 0) +
+              (data?.invoices.length || 0)
+            }
+            barData={[
+              { label: 'Appointments', count: data?.appointments.length || 0 },
+              { label: 'Lab Reports', count: data?.labTests.length || 0 },
+              { label: 'Prescriptions', count: data?.prescriptions.length || 0 },
+              { label: 'Invoices', count: data?.invoices.length || 0 },
+            ]}
+            barSeriesName="Count"
+          />
+
+          <div className="grid gap-6 md:grid-cols-2">
           {/* Recent Appointments */}
           <section className={card}>
             <div className="flex items-center justify-between mb-4">
@@ -348,6 +383,7 @@ const PatientPortalPage: React.FC = () => {
               <p className="text-xs text-slate-400 italic">No diagnoses recorded.</p>
             )}
           </section>
+          </div>
         </div>
       )}
 

@@ -108,7 +108,7 @@ const BoardMembersPage: React.FC = () => {
         {isPrivileged && (
           <button
             onClick={() => setShowAddModal(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium shadow-sm transition-colors text-sm"
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg font-medium shadow-sm transition-colors text-sm"
           >
             <Plus className="w-4 h-4" />
             Appoint Board Trustee
@@ -119,7 +119,7 @@ const BoardMembersPage: React.FC = () => {
       {/* Feedback Toast */}
       {feedbackMsg && (
         <div className={`p-4 rounded-lg flex items-center justify-between text-sm ${
-          feedbackMsg.type === 'success' ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' : 'bg-red-50 text-red-800 dark:bg-red-950/50 dark:text-red-300 border border-red-200 dark:border-red-800'
+          feedbackMsg.type === 'success' ? 'bg-green-50 text-green-800 dark:bg-green-950/50 dark:text-green-200 border border-green-300 dark:border-green-700' : 'bg-red-50 text-red-800 dark:bg-red-950/50 dark:text-red-300 border border-red-200 dark:border-red-800'
         }`}>
           <span>{feedbackMsg.text}</span>
           <button onClick={() => setFeedbackMsg(null)} className="p-1 hover:opacity-75">
@@ -307,7 +307,7 @@ const BoardMembersPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium text-sm transition-colors"
+                  className="px-5 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg font-medium text-sm transition-colors"
                 >
                   {submitting ? 'Appointing...' : 'Confirm Appointment'}
                 </button>

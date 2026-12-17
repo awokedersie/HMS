@@ -132,10 +132,10 @@ export const PatientJourneyHandoff: React.FC<PatientJourneyHandoffProps> = ({
             type="button"
             onClick={onNextAction}
             disabled={nextActionDisabled || nextActionLoading}
-            className="self-stretch md:self-auto min-h-[44px] px-5 py-2.5 bg-teal-500 hover:bg-teal-400 disabled:opacity-50 text-slate-950 font-black text-xs sm:text-sm rounded-2xl transition flex items-center justify-center gap-2 shadow-md active:scale-95 shrink-0"
+            className="self-stretch md:self-auto min-h-[44px] px-5 py-2.5 bg-primary hover:bg-primary/90 disabled:opacity-50 text-primary-foreground font-black text-xs sm:text-sm rounded-2xl transition flex items-center justify-center gap-2 shadow-md active:scale-95 shrink-0"
           >
             {nextActionLoading ? (
-              <span className="w-4 h-4 border-2 border-slate-950 border-t-transparent rounded-full animate-spin" />
+              <span className="w-4 h-4 border-2 border-primary-foreground border-t-transparent rounded-full animate-spin" />
             ) : (
               <ArrowRight className="w-4 h-4" />
             )}

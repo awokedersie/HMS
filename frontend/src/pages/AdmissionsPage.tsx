@@ -3,6 +3,7 @@ import api from '../services/api';
 import { Plus, Search, X, LogOut, Bed, Users, CheckCircle2, ArrowRightLeft, RefreshCw } from 'lucide-react';
 import RoleGuard from '../components/RoleGuard';
 import { DashboardHeader, StatisticCard } from '../components/common/PremiumUI';
+import { TablePagination, useClientPagination } from '../components/common/TablePagination';
 
 interface Admission {
   id: number;
@@ -87,6 +88,15 @@ const AdmissionsPage: React.FC = () => {
     a.ward?.toLowerCase().includes(search.toLowerCase())
   );
 
+  const {
+    page,
+    limit,
+    setPage,
+    setLimit,
+    totalItems,
+    paginatedItems: paginatedAdmissions,
+  } = useClientPagination(filtered || []);
+
   const totalAdmitted = admissions.filter(a => a.status === 'admitted').length;
   const totalDischarged = admissions.filter(a => a.status === 'discharged').length;
   const totalTransferred = admissions.filter(a => a.status === 'transferred').length;
@@ -96,7 +106,6 @@ const AdmissionsPage: React.FC = () => {
       <div className="space-y-6">
         <DashboardHeader
           title="Inpatient Admissions & Ward Management"
-          amharicTitle="የተኝተው ታካሚዎች ቅበላ እና አልጋ አመዳደብ"
           badge="Inpatient Services"
           icon={Bed}
           actions={
@@ -111,7 +120,7 @@ const AdmissionsPage: React.FC = () => {
               </button>
               <button
                 onClick={() => { setFormData({ patient_id: '', bed_id: '', admitting_doctor_id: '', diagnosis: '', treatment_plan: '' }); setShowModal(true); }}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-600 via-teal-600 to-emerald-600 hover:from-cyan-500 hover:to-emerald-500 text-white font-bold text-xs sm:text-sm shadow-lg shadow-teal-500/20 active:scale-95 transition cursor-pointer"
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs sm:text-sm shadow-sm active:scale-95 transition cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>Admit Patient</span>
@@ -189,7 +198,7 @@ const AdmissionsPage: React.FC = () => {
               No admissions found
             </div>
           ) : (
-            filtered.map(a => {
+            paginatedAdmissions.map(a => {
               const conf = statusConfig[a.status] || statusConfig.admitted;
               return (
                 <div
@@ -244,63 +253,75 @@ const AdmissionsPage: React.FC = () => {
               );
             })
           )}
+          {!loading && totalItems > 0 && (
+            <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-sm">
+              <TablePagination
+                page={page}
+                limit={limit}
+                totalItems={totalItems}
+                onPageChange={setPage}
+                onLimitChange={setLimit}
+                itemLabel="admissions"
+              />
+            </div>
+          )}
         </div>
 
         {/* Desktop Data Table (>= sm) */}
-        <div className="hidden sm:block bg-white dark:bg-navy-900 rounded-2xl border border-slate-200 dark:border-navy-800 overflow-hidden shadow-xs">
+        <div className="hidden sm:block bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left">
-              <thead className="bg-slate-50 dark:bg-navy-950/60 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-bold border-b border-slate-100 dark:border-navy-800">
-                <tr>
+            <table className="w-full border-collapse">
+              <thead>
+                <tr className="bg-primary text-primary-foreground">
                   {['Patient', 'Doctor', 'Bed / Ward', 'Admitted', 'Diagnosis', 'Status', 'Actions'].map(h => (
-                    <th key={h} className="px-5 py-3.5">{h}</th>
+                    <th key={h} className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">{h}</th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-navy-800/80">
+              <tbody className="divide-y divide-border text-xs">
                 {loading ? (
                   <tr>
-                    <td colSpan={7} className="px-5 py-12 text-center text-slate-400">
+                    <td colSpan={7} className="px-4 py-12 text-center text-muted-foreground">
                       <RefreshCw className="w-6 h-6 mx-auto mb-2 animate-spin text-cyan-500 opacity-60" />
                       Loading admissions...
                     </td>
                   </tr>
                 ) : filtered.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="px-5 py-12 text-center text-slate-400">
+                    <td colSpan={7} className="px-4 py-12 text-center text-muted-foreground">
                       <Bed className="w-8 h-8 mx-auto mb-2 opacity-30 text-cyan-500" />
                       No admissions found
                     </td>
                   </tr>
                 ) : (
-                  filtered.map(a => {
+                  paginatedAdmissions.map(a => {
                     const conf = statusConfig[a.status] || statusConfig.admitted;
                     return (
-                      <tr key={a.id} className="hover:bg-slate-50/70 dark:hover:bg-navy-800/40 transition-colors">
-                        <td className="px-5 py-4">
-                          <div className="text-sm font-bold text-slate-900 dark:text-white">{a.patient_name}</div>
-                          <div className="text-xs text-slate-500 dark:text-slate-400">{a.patient_phone}</div>
+                      <tr key={a.id} className="hover:bg-primary/[0.03] transition-colors">
+                        <td className="px-4 py-3.5">
+                          <div className="text-sm font-bold text-foreground">{a.patient_name}</div>
+                          <div className="text-xs text-muted-foreground">{a.patient_phone}</div>
                         </td>
-                        <td className="px-5 py-4">
-                          <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">{a.doctor_name || '—'}</div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400">{a.specialization}</div>
+                        <td className="px-4 py-3.5">
+                          <div className="text-xs font-semibold text-foreground">{a.doctor_name || '—'}</div>
+                          <div className="text-[11px] text-muted-foreground">{a.specialization}</div>
                         </td>
-                        <td className="px-5 py-4">
+                        <td className="px-4 py-3.5">
                           <span className="text-xs font-bold text-cyan-600 dark:text-cyan-400">{a.ward}</span>
-                          {a.bed_number && <span className="text-xs text-slate-500 dark:text-slate-400"> · Bed {a.bed_number}</span>}
+                          {a.bed_number && <span className="text-xs text-muted-foreground"> · Bed {a.bed_number}</span>}
                         </td>
-                        <td className="px-5 py-4 text-xs text-slate-600 dark:text-slate-400">
+                        <td className="px-4 py-3.5 text-xs text-muted-foreground">
                           {new Date(a.admission_date).toLocaleDateString()}
                         </td>
-                        <td className="px-5 py-4 text-xs text-slate-600 dark:text-slate-400 max-w-[160px] truncate" title={a.diagnosis}>
+                        <td className="px-4 py-3.5 text-xs text-muted-foreground max-w-[160px] truncate" title={a.diagnosis}>
                           {a.diagnosis || '—'}
                         </td>
-                        <td className="px-5 py-4">
+                        <td className="px-4 py-3.5">
                           <span className={`inline-flex items-center px-2.5 py-1 text-xs font-bold rounded-full border capitalize ${conf.bg} ${conf.text} ${conf.border}`}>
                             {a.status}
                           </span>
                         </td>
-                        <td className="px-5 py-4">
+                        <td className="px-4 py-3.5">
                           {a.status === 'admitted' && (
                             <button
                               onClick={() => { setSelectedAdmission(a); setDischargeData({ discharge_summary: '', total_charges: '' }); setShowDischargeModal(true); }}
@@ -317,6 +338,14 @@ const AdmissionsPage: React.FC = () => {
               </tbody>
             </table>
           </div>
+          <TablePagination
+            page={page}
+            limit={limit}
+            totalItems={totalItems}
+            onPageChange={setPage}
+            onLimitChange={setLimit}
+            itemLabel="admissions"
+          />
         </div>
 
         {/* Admission Modal */}
@@ -394,7 +423,7 @@ const AdmissionsPage: React.FC = () => {
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2 text-xs font-bold text-white bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-500 hover:to-teal-500 rounded-xl shadow-md transition cursor-pointer"
+                    className="px-5 py-2 text-xs font-bold text-primary-foreground bg-primary hover:bg-primary/90 rounded-xl shadow-sm transition cursor-pointer"
                   >
                     Confirm Admission
                   </button>

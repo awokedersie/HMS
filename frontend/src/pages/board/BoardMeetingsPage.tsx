@@ -197,7 +197,7 @@ const BoardMeetingsPage: React.FC = () => {
         {isPrivileged && (
           <button
             onClick={() => setShowCreateModal(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium shadow-sm transition-colors text-sm"
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg font-medium shadow-sm transition-colors text-sm"
           >
             <Plus className="w-4 h-4" />
             Schedule Board Session
@@ -208,7 +208,7 @@ const BoardMeetingsPage: React.FC = () => {
       {/* Feedback Toast */}
       {feedbackMsg && (
         <div className={`p-4 rounded-lg flex items-center justify-between text-sm ${
-          feedbackMsg.type === 'success' ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' : 'bg-red-50 text-red-800 dark:bg-red-950/50 dark:text-red-300 border border-red-200 dark:border-red-800'
+          feedbackMsg.type === 'success' ? 'bg-green-50 text-green-800 dark:bg-green-950/50 dark:text-green-200 border border-green-300 dark:border-green-700' : 'bg-red-50 text-red-800 dark:bg-red-950/50 dark:text-red-300 border border-red-200 dark:border-red-800'
         }`}>
           <span>{feedbackMsg.text}</span>
           <button onClick={() => setFeedbackMsg(null)} className="p-1 hover:opacity-75">
@@ -269,7 +269,7 @@ const BoardMeetingsPage: React.FC = () => {
 
               <button
                 onClick={() => openMeetingDetail(m)}
-                className="px-3.5 py-1.5 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition-colors"
+                className="px-3.5 py-1.5 text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg transition-colors"
               >
                 View Session & Minutes
               </button>
@@ -445,7 +445,7 @@ const BoardMeetingsPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium text-sm"
+                  className="px-5 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg font-medium text-sm"
                 >
                   {submitting ? 'Scheduling...' : 'Convene Session'}
                 </button>
@@ -503,7 +503,7 @@ const BoardMeetingsPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium text-sm"
+                  className="px-5 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg font-medium text-sm"
                 >
                   Add Agenda
                 </button>
@@ -568,7 +568,7 @@ const BoardMeetingsPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium text-sm"
+                  className="px-5 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg font-medium text-sm"
                 >
                   Adopt Resolution
                 </button>

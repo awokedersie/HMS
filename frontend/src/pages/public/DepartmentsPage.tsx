@@ -65,27 +65,34 @@ const staticDepartments = [
 const DepartmentsPage: React.FC = () => {
   const [selected, setSelected] = useState<number | null>(null);
   const [dbDepts, setDbDepts] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     api.get('/departments')
       .then(res => {
-        setDbDepts(res.data.data?.departments || res.data.data || []);
+        const list = res.data.data?.departments || res.data.data || [];
+        setDbDepts(Array.isArray(list) ? list : []);
       })
-      .catch(err => console.error('Failed to load DB departments:', err));
+      .catch(err => {
+        console.error('Failed to load DB departments:', err);
+        setDbDepts([]);
+      })
+      .finally(() => setLoading(false));
   }, []);
 
-  const departments = dbDepts.length > 0 ? dbDepts.map((d) => {
+  const departments = dbDepts.map((d) => {
     const staticMatch = staticDepartments.find(sd =>
-      sd.name.toLowerCase().includes(d.name.toLowerCase()) || d.name.toLowerCase().includes(sd.name.toLowerCase())
+      sd.name.toLowerCase().includes((d.name || '').toLowerCase()) ||
+      (d.name || '').toLowerCase().includes(sd.name.toLowerCase())
     );
     const meta = getDeptIconAndColor(d.name);
     return {
       id: d.id,
       name: d.name,
       tagline: staticMatch?.tagline || 'Specialized Medical Wing',
-      head: d.head_doctor_name || staticMatch?.head || 'Chief Medical Specialist',
-      beds: staticMatch?.beds || 25,
-      staff: d.doctor_count !== undefined ? parseInt(d.doctor_count) : (staticMatch?.staff || 8),
+      head: d.head_doctor_name || 'Department Specialist',
+      beds: staticMatch?.beds || 20,
+      staff: d.doctor_count !== undefined ? parseInt(d.doctor_count, 10) : 0,
       hours: staticMatch?.hours || '24/7 Emergency & Inpatient',
       desc: d.description || staticMatch?.desc || 'Modern hospital wing providing dedicated inpatient and outpatient clinical services.',
       services: staticMatch?.services || ['Specialist Consultations', 'Diagnostic Evaluation', 'Inpatient Treatment', 'Follow-up Clinic'],
@@ -93,7 +100,7 @@ const DepartmentsPage: React.FC = () => {
       icon: staticMatch?.icon || meta.icon,
       color: staticMatch?.color || meta.color,
     };
-  }) : staticDepartments;
+  });
 
   return (
     <PublicLayout>
@@ -145,7 +152,19 @@ const DepartmentsPage: React.FC = () => {
             </p>
           </Reveal>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {departments.map((dept, i) => (
+            {loading ? (
+              Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="bg-white rounded-2xl border border-gray-100 shadow-sm h-56 animate-pulse p-5 space-y-3">
+                  <div className="h-24 bg-slate-100 rounded-xl" />
+                  <div className="h-3 bg-slate-100 rounded w-2/3" />
+                  <div className="h-3 bg-slate-100 rounded w-1/2" />
+                </div>
+              ))
+            ) : departments.length === 0 ? (
+              <div className="col-span-full bg-white rounded-2xl border border-gray-100 p-10 text-center text-gray-500 text-sm">
+                No departments are currently published.
+              </div>
+            ) : departments.map((dept, i) => (
               <Reveal key={dept.id} delay={(i % 3) * 100}>
                 <div
                   className={`bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden cursor-pointer transition-all hover:shadow-xl hover-lift ${selected === dept.id ? 'ring-2 ring-blue-500 shadow-lg' : ''}`}

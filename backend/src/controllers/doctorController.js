@@ -1,6 +1,43 @@
 const pool = require('../config/database');
 const { sendSuccess, sendError, handleAsync } = require('../utils/response');
 
+const getPublicDoctors = handleAsync(async (req, res) => {
+  const result = await pool.query(
+    `SELECT d.id, d.first_name, d.last_name, d.specialization,
+            d.qualification, d.experience_years, d.is_available,
+            d.department_id, dep.name AS department_name,
+            (u.profile_photo IS NOT NULL) AS has_profile_photo
+     FROM doctors d
+     LEFT JOIN departments dep ON dep.id = d.department_id
+     LEFT JOIN users u ON u.id = d.user_id
+     ORDER BY d.is_available DESC, d.experience_years DESC NULLS LAST, d.id ASC`
+  );
+  sendSuccess(res, { doctors: result.rows });
+});
+
+const getPublicDoctorPhoto = handleAsync(async (req, res) => {
+  const doctorId = Number(req.params.id);
+  if (!Number.isInteger(doctorId) || doctorId < 1) {
+    return sendError(res, 'Invalid doctor ID', 400);
+  }
+  const result = await pool.query(
+    `SELECT u.profile_photo, u.profile_photo_mime_type
+     FROM doctors d
+     JOIN users u ON u.id = d.user_id
+     WHERE d.id = $1`,
+    [doctorId]
+  );
+  if (!result.rows.length || !result.rows[0].profile_photo) {
+    return sendError(res, 'Doctor photo not found', 404);
+  }
+  res.set({
+    'Content-Type': result.rows[0].profile_photo_mime_type || 'image/jpeg',
+    'Cache-Control': 'public, max-age=300',
+    'X-Content-Type-Options': 'nosniff'
+  });
+  res.send(result.rows[0].profile_photo);
+});
+
 const getAllDoctors = handleAsync(async (req, res) => {
   const { departmentId, specialization, isAvailable } = req.query;
 
@@ -134,6 +171,8 @@ const getDoctorSchedule = handleAsync(async (req, res) => {
 });
 
 module.exports = {
+  getPublicDoctors,
+  getPublicDoctorPhoto,
   getAllDoctors,
   getDoctorById,
   createDoctor,

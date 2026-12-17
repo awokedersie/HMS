@@ -11,20 +11,16 @@ import {
 } from 'lucide-react';
 import { useInView } from '../../hooks/useInView';
 
-/* ── High Quality Image Assets ─────────────────────────────────────────────── */
+/* ── Local Offline-Safe Image Assets ───────────────────────────────────────── */
 const IMGS = {
-  hero:      'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?w=1200&q=80&auto=format&fit=crop',
-  maternity: 'https://images.unsplash.com/photo-1559757175-5700dde675bc?w=900&q=80&auto=format&fit=crop',
-  pediatrics:'https://images.unsplash.com/photo-1584515933487-779824d29309?w=900&q=80&auto=format&fit=crop',
-  surgery:   'https://images.unsplash.com/photo-1584820927498-cfe5211fd8bf?w=900&q=80&auto=format&fit=crop',
-  lab:       'https://images.unsplash.com/photo-1579154204601-01588f351e67?w=900&q=80&auto=format&fit=crop',
-  building:  '/images/hospital.jpg.webp',
-  doc1:      'https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=500&q=80&auto=format&fit=crop',
-  doc2:      'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=500&q=80&auto=format&fit=crop',
-  doc3:      'https://images.unsplash.com/photo-1537368910025-700350fe46c7?w=500&q=80&auto=format&fit=crop',
-  doc4:      'https://images.unsplash.com/photo-1594824476967-48c8b964273f?w=500&q=80&auto=format&fit=crop',
-  icu:       'https://images.unsplash.com/photo-1516549655169-df83a0774514?w=900&q=80&auto=format&fit=crop',
-  pharmacy:  'https://images.unsplash.com/photo-1586015555751-63bb77f4322a?w=900&q=80&auto=format&fit=crop',
+  hero:      '/images/hms-login-hero.jpg',
+  maternity: '/images/service-maternity.jpg',
+  pediatrics:'/images/service-pediatrics.jpg',
+  surgery:   '/images/service-surgery.jpg',
+  lab:       '/images/service-lab.jpg',
+  building:  '/images/hms-login-hero.jpg',
+  icu:       '/images/service-neurology.jpg',
+  pharmacy:  '/images/service-pharmacy.jpg',
 };
 
 function Reveal({ children, className = '', delay = 0 }: { children: React.ReactNode; className?: string; delay?: number }) {
@@ -64,7 +60,7 @@ const getDeptIconAndColor = (name: string) => {
     return { icon: FlaskConical, color: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-900/30' };
   }
   if (n.includes('pharm')) {
-    return { icon: Pill, color: 'text-teal-600 bg-teal-50 dark:bg-teal-900/30' };
+    return { icon: Pill, color: 'text-primary bg-primary/10 dark:bg-blue-900/30' };
   }
   return { icon: Building2, color: 'text-blue-600 bg-blue-50 dark:bg-blue-900/30' };
 };
@@ -78,15 +74,6 @@ const services = [
   { icon: Pill, title: '24/7 Hospital Pharmacy', desc: 'Authentic medications, prescriptions, and emergency medicine supplies.', color: 'bg-amber-500/10 text-amber-600 dark:text-amber-400', img: IMGS.pharmacy, badge: 'Full Stock' },
 ];
 
-const homeDepartments = [
-  { name: 'Maternity & Obstetrics', head: 'Dr. Alem Tesfaye', beds: '40 Inpatient Beds', icon: Baby, color: 'text-pink-600 bg-pink-50 dark:bg-pink-900/30' },
-  { name: 'Pediatrics & Neonatology (NICU)', head: 'Dr. Selamawit Bekele', beds: '35 Specialized Beds', icon: Heart, color: 'text-rose-600 bg-rose-50 dark:bg-rose-900/30' },
-  { name: 'General Medicine & OPD', head: 'Dr. Mekdes Worku', beds: '30 Recovery Beds', icon: Stethoscope, color: 'text-blue-600 bg-blue-50 dark:bg-blue-900/30' },
-  { name: 'Orthopedics & Surgical Wing', head: 'Dr. Girma Haile', beds: '20 Surgical Beds', icon: Shield, color: 'text-orange-600 bg-orange-50 dark:bg-orange-900/30' },
-  { name: 'Radiology & Medical Imaging', head: 'Dr. Yosef Mekonnen', beds: 'Digital X-Ray / US', icon: Camera, color: 'text-indigo-600 bg-indigo-50 dark:bg-indigo-900/30' },
-  { name: 'Automated Pathology Laboratory', head: 'Mr. Abel Tadesse', beds: '24/7 Diagnostics', icon: FlaskConical, color: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-900/30' },
-];
-
 const stats = [
   { value: '35+', label: 'Years of Excellence', icon: Award, sub: 'Established legacy' },
   { value: '50,000+', label: 'Patients Served', icon: Users, sub: 'Happy families' },
@@ -94,17 +81,10 @@ const stats = [
   { value: '200+', label: 'Modern Hospital Beds', icon: Shield, sub: 'ICU & Private wards' },
 ];
 
-const doctors = [
-  { name: 'Dr. Alem Tesfaye', specialty: 'Obstetrics & Gynecology', exp: '18 Years Experience', status: 'Available Today', img: IMGS.doc1 },
-  { name: 'Dr. Selamawit Bekele', specialty: 'Pediatric Consultant', exp: '14 Years Experience', status: 'Available Today', img: IMGS.doc2 },
-  { name: 'Dr. Girma Haile', specialty: 'General & Laparoscopic Surgeon', exp: '20 Years Experience', status: 'On Call', img: IMGS.doc3 },
-  { name: 'Dr. Hana Mulugeta', specialty: 'Neonatal Specialist', exp: '12 Years Experience', status: 'Available Today', img: IMGS.doc4 },
-];
-
 const testimonials = [
-  { name: 'Tigist Alemu', role: 'Mother of 2', img: 'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=100&q=80&auto=format&fit=crop', text: 'The maternity ward staff at Alem Ketema Enat Hospital were incredibly supportive. I felt safe and cared for during my entire delivery.', stars: 5, date: '2 weeks ago' },
-  { name: 'Dr. Kebede Worku', role: 'Physician Practitioner', img: 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=100&q=80&auto=format&fit=crop', text: 'Alem Ketema Enat Hospital consistently demonstrates outstanding care in maternal-fetal medicine. I refer my patients to them with total confidence.', stars: 5, date: '1 month ago' },
-  { name: 'Meron Tadesse', role: 'Patient', img: 'https://images.unsplash.com/photo-1508214751196-bcfd4ca60f91?w=100&q=80&auto=format&fit=crop', text: 'From the front desk registration to the laboratory and pharmacy, every staff member was polite, professional, and efficient.', stars: 5, date: '3 weeks ago' },
+  { name: 'Tigist Alemu', role: 'Mother of 2', img: '/images/profile-samples/doctor-2.jpg', text: 'The maternity ward staff at Alem Ketema Enat Hospital were incredibly supportive. I felt safe and cared for during my entire delivery.', stars: 5, date: '2 weeks ago' },
+  { name: 'Dr. Kebede Worku', role: 'Physician Practitioner', img: '/images/profile-samples/doctor-1.jpg', text: 'Alem Ketema Enat Hospital consistently demonstrates outstanding care in maternal-fetal medicine. I refer my patients to them with total confidence.', stars: 5, date: '1 month ago' },
+  { name: 'Meron Tadesse', role: 'Patient', img: '/images/profile-samples/doctor-4.jpg', text: 'From the front desk registration to the laboratory and pharmacy, every staff member was polite, professional, and efficient.', stars: 5, date: '3 weeks ago' },
 ];
 
 const faqs = [
@@ -119,27 +99,41 @@ const HomePage: React.FC = () => {
   const [departments, setDepartments] = useState<any[]>([]);
   const [loadingDepts, setLoadingDepts] = useState(true);
   const [showAllDepts, setShowAllDepts] = useState(false);
+  const [publicDoctors, setPublicDoctors] = useState<any[]>([]);
+  const [loadingDoctors, setLoadingDoctors] = useState(true);
 
   useEffect(() => {
     api.get('/departments')
       .then(res => {
         const list = res.data.data?.departments || res.data.data || [];
-        setDepartments(list);
+        setDepartments(Array.isArray(list) ? list : []);
       })
       .catch(err => {
         console.error('Failed to load departments from DB:', err);
+        setDepartments([]);
       })
       .finally(() => setLoadingDepts(false));
+
+    api.get('/doctors/public')
+      .then(res => {
+        const list = res.data.data?.doctors || res.data.data || [];
+        setPublicDoctors(Array.isArray(list) ? list : []);
+      })
+      .catch(err => {
+        console.error('Failed to load doctors from DB:', err);
+        setPublicDoctors([]);
+      })
+      .finally(() => setLoadingDoctors(false));
   }, []);
 
   return (
     <PublicLayout>
-      {/* ── HERO SECTION ────────────────────────────────────────────────────────── */}
-      <section id="home" className="relative bg-slate-950 text-white overflow-hidden pt-12 pb-24 lg:pt-20 lg:pb-32 scroll-mt-24">
-        {/* Glowing Background Orbs */}
-        <div className="absolute top-1/4 left-10 w-96 h-96 bg-blue-600/20 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-10 right-10 w-[500px] h-[500px] bg-teal-500/15 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,#1e293b_1px,transparent_1px),linear-gradient(to_bottom,#1e293b_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] opacity-25 pointer-events-none" />
+      {/* ── HERO SECTION (Light Healthcare Blue Harmony) ────────────────────────── */}
+      <section id="home" className="relative bg-gradient-to-br from-blue-50 via-background to-blue-100/75 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 text-foreground overflow-hidden pt-12 pb-24 lg:pt-20 lg:pb-32 scroll-mt-24 border-b border-blue-100/80 dark:border-slate-800">
+        {/* Soft Healthcare Blue Background Orbs & Grid */}
+        <div className="absolute top-1/4 left-10 w-96 h-96 bg-primary/15 dark:bg-primary/20 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute bottom-10 right-10 w-[500px] h-[500px] bg-blue-300/25 dark:bg-blue-500/15 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(49,92,196,0.06)_1px,transparent_1px),linear-gradient(to_bottom,rgba(49,92,196,0.06)_1px,transparent_1px)] dark:bg-[linear-gradient(to_right,#1e293b_1px,transparent_1px),linear-gradient(to_bottom,#1e293b_1px,transparent_1px)] bg-[size:4rem_4rem] [mask-image:radial-gradient(ellipse_60%_50%_at_50%_0%,#000_70%,transparent_100%)] opacity-60 pointer-events-none" />
 
         <div className="relative z-10 max-w-7xl mx-auto px-6 lg:px-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
@@ -148,25 +142,25 @@ const HomePage: React.FC = () => {
             <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
               
               {/* Emergency Status Pill */}
-              <div className="inline-flex items-center gap-2 rounded-full bg-slate-800/80 border border-slate-700/80 px-4 py-1.5 text-xs font-semibold backdrop-blur-md">
+              <div className="inline-flex items-center gap-2 rounded-full bg-card/90 dark:bg-slate-800/80 border border-blue-200/80 dark:border-slate-700/80 px-4 py-1.5 text-xs font-semibold shadow-2xs backdrop-blur-md">
                 <span className="relative flex h-2.5 w-2.5">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                   <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
                 </span>
-                <span className="text-emerald-400">Emergency & OPD Open 24/7</span>
-                <span className="text-slate-500">•</span>
-                <span className="text-slate-300">Alem Ketema Enat Hospital</span>
+                <span className="text-emerald-600 dark:text-emerald-400">Emergency & OPD Open 24/7</span>
+                <span className="text-muted-foreground">•</span>
+                <span className="text-foreground/80">Alem Ketema Enat Hospital</span>
               </div>
 
               {/* Title */}
-              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.1]">
+              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.1] text-blue-950 dark:text-white">
                 Advanced Care for <br className="hidden sm:inline" />
-                <span className="bg-gradient-to-r from-teal-300 via-blue-400 to-indigo-300 bg-clip-text text-transparent">
+                <span className="text-primary dark:text-blue-400">
                   Mothers, Children & Families
                 </span>
               </h1>
 
-              <p className="text-slate-300 text-base sm:text-lg max-w-2xl leading-relaxed mx-auto lg:mx-0">
+              <p className="text-slate-600 dark:text-slate-300 text-base sm:text-lg max-w-2xl leading-relaxed mx-auto lg:mx-0">
                 Alem Ketema Enat Hospital combines state-of-the-art medical technology with compassionate, patient-centered healthcare. Your family’s well-being is our highest priority.
               </p>
 
@@ -174,7 +168,7 @@ const HomePage: React.FC = () => {
               <div className="flex flex-wrap gap-4 justify-center lg:justify-start pt-2">
                 <Link
                   to="/contact"
-                  className="inline-flex items-center gap-2.5 rounded-2xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold px-7 py-4 text-sm shadow-xl shadow-teal-500/20 transition-all hover:scale-105"
+                  className="inline-flex items-center gap-2.5 rounded-2xl bg-primary hover:bg-blue-700 text-primary-foreground font-bold px-7 py-4 text-sm shadow-xl shadow-primary/25 transition-all hover:scale-105"
                 >
                   <Calendar className="w-4 h-4" />
                   Book Doctor Appointment
@@ -182,7 +176,7 @@ const HomePage: React.FC = () => {
 
                 <a
                   href="tel:+251111234567"
-                  className="inline-flex items-center gap-2.5 rounded-2xl bg-rose-600/90 hover:bg-rose-600 text-white font-bold px-6 py-4 text-sm shadow-xl shadow-rose-600/20 transition-all hover:scale-105 border border-rose-500/40"
+                  className="inline-flex items-center gap-2.5 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold px-6 py-4 text-sm shadow-lg shadow-rose-600/20 transition-all hover:scale-105"
                 >
                   <PhoneCall className="w-4 h-4" />
                   24/7 Emergency Dispatch
@@ -190,25 +184,25 @@ const HomePage: React.FC = () => {
 
                 <Link
                   to="/services"
-                  className="inline-flex items-center gap-2 rounded-2xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 font-semibold px-6 py-4 text-sm border border-slate-700 transition"
+                  className="inline-flex items-center gap-2 rounded-2xl bg-card hover:bg-secondary text-foreground font-semibold px-6 py-4 text-sm border border-border shadow-xs transition"
                 >
-                  Explore Services <ArrowRight className="w-4 h-4 text-teal-400" />
+                  Explore Services <ArrowRight className="w-4 h-4 text-primary" />
                 </Link>
               </div>
 
               {/* Trust Features Badges */}
-              <div className="pt-6 grid grid-cols-3 gap-4 border-t border-slate-800 max-w-lg mx-auto lg:mx-0 text-left">
+              <div className="pt-6 grid grid-cols-3 gap-4 border-t border-blue-200/70 dark:border-slate-800 max-w-lg mx-auto lg:mx-0 text-left">
                 <div>
-                  <div className="text-xl font-extrabold text-white">35+ Years</div>
-                  <div className="text-xs text-slate-400 mt-0.5">Trusted Experience</div>
+                  <div className="text-xl font-extrabold text-blue-950 dark:text-white">35+ Years</div>
+                  <div className="text-xs text-muted-foreground mt-0.5">Trusted Experience</div>
                 </div>
                 <div>
-                  <div className="text-xl font-extrabold text-white">50k+ Patients</div>
-                  <div className="text-xs text-slate-400 mt-0.5">Satisfied Families</div>
+                  <div className="text-xl font-extrabold text-blue-950 dark:text-white">50k+ Patients</div>
+                  <div className="text-xs text-muted-foreground mt-0.5">Satisfied Families</div>
                 </div>
                 <div>
-                  <div className="text-xl font-extrabold text-white">99.8%</div>
-                  <div className="text-xs text-slate-400 mt-0.5">Care Satisfaction</div>
+                  <div className="text-xl font-extrabold text-blue-950 dark:text-white">99.8%</div>
+                  <div className="text-xs text-muted-foreground mt-0.5">Care Satisfaction</div>
                 </div>
               </div>
             </div>
@@ -217,23 +211,23 @@ const HomePage: React.FC = () => {
             <div className="lg:col-span-5 relative">
               <div className="relative mx-auto max-w-md lg:max-w-none">
                 {/* Decorative Frame */}
-                <div className="absolute -inset-2 rounded-3xl bg-gradient-to-r from-teal-500 to-blue-600 opacity-30 blur-xl"></div>
+                <div className="absolute -inset-2 rounded-3xl bg-gradient-to-r from-primary/35 to-blue-400/35 opacity-55 blur-xl"></div>
                 
-                <div className="relative rounded-3xl bg-slate-900 border border-slate-800 p-3 shadow-2xl overflow-hidden">
+                <div className="relative rounded-3xl bg-card border border-blue-100 dark:border-slate-800 p-3 shadow-2xl overflow-hidden">
                   <img
                     src={IMGS.building}
                     alt="Alem Ketema Enat Hospital"
-                    className="w-full h-96 lg:h-[440px] object-cover rounded-2xl"
+                    className="w-full h-96 lg:h-[440px] object-cover object-[28%_45%] rounded-2xl"
                   />
                   
                   {/* Floating Badge 1: Emergency */}
-                  <div className="absolute bottom-6 left-6 right-6 bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-2xl p-4 shadow-xl flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-teal-500/20 text-teal-400 flex items-center justify-center font-bold">
+                  <div className="absolute bottom-6 left-6 right-6 bg-card/95 dark:bg-slate-900/90 backdrop-blur-md border border-border rounded-2xl p-4 shadow-xl flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center font-bold">
                       <Stethoscope className="w-5 h-5" />
                     </div>
                     <div>
-                      <div className="text-sm font-bold text-white">Alem Ketema Enat Hospital</div>
-                      <div className="text-xs text-slate-400">Full Emergency, Maternal & Pediatric Wing</div>
+                      <div className="text-sm font-bold text-foreground">Alem Ketema Enat Hospital</div>
+                      <div className="text-xs text-muted-foreground">Full Emergency, Maternal & Pediatric Wing</div>
                     </div>
                   </div>
                 </div>
@@ -262,13 +256,13 @@ const HomePage: React.FC = () => {
           </div>
 
           <div className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-xl border border-slate-200 dark:border-slate-700 flex items-start gap-4 transition hover:-translate-y-1">
-            <div className="w-12 h-12 rounded-xl bg-teal-100 dark:bg-teal-950/60 text-teal-600 dark:text-teal-400 flex items-center justify-center flex-shrink-0">
+            <div className="w-12 h-12 rounded-xl bg-primary/10 dark:bg-blue-950/60 text-primary dark:text-blue-400 flex items-center justify-center flex-shrink-0">
               <Calendar className="w-6 h-6" />
             </div>
             <div>
               <h3 className="font-bold text-slate-900 dark:text-white text-sm">Doctor Consultation</h3>
               <p className="text-xs text-slate-500 mt-1">Book online or walk-in</p>
-              <Link to="/contact" className="mt-2 inline-block text-xs font-bold text-teal-600 hover:underline">
+              <Link to="/contact" className="mt-2 inline-block text-xs font-bold text-primary hover:underline">
                 Schedule Visit →
               </Link>
             </div>
@@ -288,13 +282,13 @@ const HomePage: React.FC = () => {
           </div>
 
           <div className="bg-white dark:bg-slate-800 rounded-2xl p-5 shadow-xl border border-slate-200 dark:border-slate-700 flex items-start gap-4 transition hover:-translate-y-1">
-            <div className="w-12 h-12 rounded-xl bg-purple-100 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 flex items-center justify-center flex-shrink-0">
+            <div className="w-12 h-12 rounded-xl bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-400 flex items-center justify-center flex-shrink-0">
               <Shield className="w-6 h-6" />
             </div>
             <div>
               <h3 className="font-bold text-slate-900 dark:text-white text-sm">Insurance & Billing</h3>
               <p className="text-xs text-slate-500 mt-1">Cashless & Telebirr payments</p>
-              <Link to="/login" className="mt-2 inline-block text-xs font-bold text-purple-600 hover:underline">
+              <Link to="/login" className="mt-2 inline-block text-xs font-bold text-blue-700 dark:text-blue-400 hover:underline">
                 Patient Portal →
               </Link>
             </div>
@@ -309,7 +303,7 @@ const HomePage: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
             
             <div className="lg:col-span-5 space-y-6">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-100 dark:bg-teal-950 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-teal-700 dark:text-teal-300">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 dark:bg-blue-950 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-primary dark:text-blue-300">
                 <Sparkles className="w-3.5 h-3.5" /> About Us • Why Choose Alem Ketema Enat
               </span>
               <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight leading-tight">
@@ -328,7 +322,7 @@ const HomePage: React.FC = () => {
                 ].map((item) => (
                   <div key={item.title} className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
                     <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-white text-xs">
-                      <CheckCircle2 className="w-4 h-4 text-teal-600 flex-shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-primary flex-shrink-0" />
                       {item.title}
                     </div>
                     <div className="text-[11px] text-slate-500 mt-1 pl-6">{item.desc}</div>
@@ -341,8 +335,8 @@ const HomePage: React.FC = () => {
               <div className="grid grid-cols-2 gap-4">
                 {stats.map((s, idx) => (
                   <Reveal key={s.label} delay={idx * 100}>
-                    <div className="p-6 rounded-2xl bg-gradient-to-br from-slate-50 to-teal-50/50 dark:from-slate-800 dark:to-slate-800/80 border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-md transition">
-                      <div className="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center mb-3">
+                    <div className="p-6 rounded-2xl bg-gradient-to-br from-slate-50 to-blue-50/70 dark:from-slate-800 dark:to-slate-800/80 border border-slate-200 dark:border-slate-700 shadow-sm hover:shadow-md transition">
+                      <div className="w-10 h-10 rounded-xl bg-primary text-primary-foreground flex items-center justify-center mb-3 shadow-sm shadow-primary/25">
                         <s.icon className="w-5 h-5" />
                       </div>
                       <div className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">{s.value}</div>
@@ -399,7 +393,7 @@ const HomePage: React.FC = () => {
                     </p>
 
                     <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-700/60 flex items-center justify-between">
-                      <Link to="/services" className="text-xs font-bold text-teal-600 hover:text-teal-700 flex items-center gap-1">
+                      <Link to="/services" className="text-xs font-bold text-primary hover:underline flex items-center gap-1">
                         View Department Details <ChevronRight className="w-3.5 h-3.5" />
                       </Link>
                       <Link to="/contact" className="text-[11px] font-semibold text-slate-500 hover:text-slate-800">
@@ -420,7 +414,7 @@ const HomePage: React.FC = () => {
       <section id="departments" className="py-20 bg-slate-100 dark:bg-slate-900/60 border-y border-slate-200 dark:border-slate-800 scroll-mt-24">
         <div className="max-w-7xl mx-auto px-6 lg:px-8">
           <div className="text-center max-w-3xl mx-auto mb-14 space-y-3">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-100 dark:bg-purple-950 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 dark:bg-blue-950 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-primary dark:text-blue-300">
               <Building2 className="w-3.5 h-3.5" /> Hospital Infrastructure
             </span>
             <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
@@ -457,17 +451,22 @@ const HomePage: React.FC = () => {
                   return (parseInt(b.doctor_count) || 0) - (parseInt(a.doctor_count) || 0);
                 });
 
-                const allAvailable = sortedDepts.length > 0 ? sortedDepts : homeDepartments;
-                const deptsToDisplay = showAllDepts ? allAvailable : allAvailable.slice(0, 6);
+                const deptsToDisplay = showAllDepts ? sortedDepts : sortedDepts.slice(0, 6);
+
+                if (deptsToDisplay.length === 0) {
+                  return (
+                    <div className="col-span-full rounded-2xl bg-card border border-border p-10 text-center text-sm text-muted-foreground">
+                      No departments are currently published.
+                    </div>
+                  );
+                }
 
                 return deptsToDisplay.map((dept, idx) => {
                   const meta = getDeptIconAndColor(dept.name);
-                  const IconComponent = dept.icon || meta.icon;
-                  const iconColor = dept.color || meta.color;
-                  const head = dept.head_doctor_name || dept.head || 'Chief Medical Officer';
-                  const docCount = dept.doctor_count !== undefined
-                    ? `${dept.doctor_count} Doctor${parseInt(dept.doctor_count) === 1 ? '' : 's'} on duty`
-                    : (dept.beds || '24/7 Clinical Service');
+                  const IconComponent = meta.icon;
+                  const iconColor = meta.color;
+                  const head = dept.head_doctor_name || 'Department Specialist';
+                  const docCount = `${dept.doctor_count ?? 0} Doctor${parseInt(dept.doctor_count) === 1 ? '' : 's'} on duty`;
 
                   return (
                     <Reveal key={dept.id || dept.name} delay={idx * 50}>
@@ -477,7 +476,7 @@ const HomePage: React.FC = () => {
                             <IconComponent className="w-6 h-6" />
                           </div>
                           <div className="flex-1">
-                            <h3 className="font-bold text-slate-900 dark:text-white text-base leading-snug group-hover:text-teal-600 dark:group-hover:text-teal-400 transition-colors">
+                            <h3 className="font-bold text-slate-900 dark:text-white text-base leading-snug group-hover:text-primary transition-colors">
                               {dept.name}
                             </h3>
                             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">
@@ -493,7 +492,7 @@ const HomePage: React.FC = () => {
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200">
                             {docCount}
                           </span>
-                          <Link to="/contact" className="text-[11px] font-semibold text-teal-600 hover:text-teal-700 dark:text-teal-400 hover:underline">
+                          <Link to="/contact" className="text-[11px] font-semibold text-primary hover:underline">
                             Consult Wing →
                           </Link>
                         </div>
@@ -511,15 +510,15 @@ const HomePage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowAllDepts(!showAllDepts)}
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-teal-500 text-xs font-bold text-slate-800 dark:text-slate-200 transition shadow-xs cursor-pointer"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-primary text-xs font-bold text-slate-800 dark:text-slate-200 transition shadow-xs cursor-pointer"
               >
                 <span>{showAllDepts ? 'Show Fewer Departments' : `View More Departments (${departments.length})`}</span>
-                <ChevronDown className={`w-4 h-4 text-teal-600 transition-transform ${showAllDepts ? 'rotate-180' : ''}`} />
+                <ChevronDown className={`w-4 h-4 text-primary transition-transform ${showAllDepts ? 'rotate-180' : ''}`} />
               </button>
             )}
             <Link
               to="/departments"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-md transition"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-primary hover:bg-blue-700 text-primary-foreground text-xs font-bold shadow-md shadow-primary/25 transition"
             >
               <span>Full Department Directory</span>
               <ChevronRight className="w-4 h-4" />
@@ -534,7 +533,7 @@ const HomePage: React.FC = () => {
           
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-14">
             <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-100 dark:bg-teal-950 px-3 py-1 text-xs font-bold uppercase tracking-wider text-teal-700 dark:text-teal-300">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 dark:bg-blue-950 px-3 py-1 text-xs font-bold uppercase tracking-wider text-primary dark:text-blue-300">
                 Medical Team
               </span>
               <h2 className="mt-2 text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
@@ -545,54 +544,90 @@ const HomePage: React.FC = () => {
               to="/our-doctors"
               className="inline-flex items-center gap-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 px-4 py-2.5 text-xs font-bold text-slate-800 dark:text-slate-200 transition"
             >
-              View Full Medical Directory <ArrowRight className="w-4 h-4 text-teal-600" />
+              View Full Medical Directory <ArrowRight className="w-4 h-4 text-primary" />
             </Link>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {doctors.map((doc, idx) => (
-              <Reveal key={doc.name} delay={idx * 90}>
-                <div className="rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 overflow-hidden shadow-sm hover:shadow-lg transition">
-                  <div className="relative h-60">
-                    <img src={doc.img} alt={doc.name} className="w-full h-full object-cover" />
-                    <span className="absolute top-3 left-3 bg-emerald-600 text-white text-[10px] font-bold px-2.5 py-1 rounded-full shadow-sm">
-                      {doc.status}
-                    </span>
-                  </div>
-
-                  <div className="p-5 space-y-2">
-                    <h3 className="font-bold text-slate-900 dark:text-white text-base">{doc.name}</h3>
-                    <p className="text-xs font-semibold text-teal-600 dark:text-teal-400">{doc.specialty}</p>
-                    <p className="text-[11px] text-slate-500">{doc.exp}</p>
-
-                    <div className="pt-3">
-                      <Link
-                        to={`/contact?doctor=${encodeURIComponent(doc.name)}`}
-                        className="w-full inline-flex items-center justify-center rounded-xl bg-teal-50 dark:bg-teal-950/60 hover:bg-teal-600 text-teal-700 dark:text-teal-300 hover:text-white font-bold py-2 px-3 text-xs transition"
-                      >
-                        Book Consultation
-                      </Link>
-                    </div>
+            {loadingDoctors ? (
+              Array.from({ length: 4 }).map((_, idx) => (
+                <div key={idx} className="rounded-3xl border border-border bg-card overflow-hidden shadow-sm animate-pulse">
+                  <div className="h-56 bg-secondary" />
+                  <div className="p-5 space-y-2.5">
+                    <div className="h-4 bg-secondary rounded w-3/4" />
+                    <div className="h-3 bg-secondary rounded w-1/2" />
+                    <div className="h-8 bg-secondary rounded-xl w-full mt-3" />
                   </div>
                 </div>
-              </Reveal>
-            ))}
+              ))
+            ) : publicDoctors.length === 0 ? (
+              <div className="col-span-full rounded-2xl bg-card border border-border p-10 text-center text-sm text-muted-foreground">
+                No specialist doctors are currently listed.
+              </div>
+            ) : (
+              publicDoctors.slice(0, 8).map((doc, idx) => {
+                const fullName = `Dr. ${doc.first_name || ''} ${doc.last_name || ''}`.trim();
+                const initials = `${(doc.first_name || 'D')[0]}${(doc.last_name || '')[0] || ''}`.toUpperCase();
+                const photoSrc = doc.has_profile_photo ? `${api.defaults.baseURL}/doctors/public/${doc.id}/photo` : null;
+                return (
+                  <Reveal key={doc.id || fullName} delay={idx * 90}>
+                    <div className="rounded-3xl border border-border bg-card overflow-hidden shadow-sm hover:shadow-lg transition h-full flex flex-col justify-between">
+                      <div className="relative h-56 bg-primary/10 flex items-center justify-center overflow-hidden">
+                        {photoSrc ? (
+                          <img src={photoSrc} alt={fullName} className="w-full h-full object-cover object-top" />
+                        ) : (
+                          <div className="flex flex-col items-center justify-center text-primary">
+                            <div className="w-20 h-20 rounded-2xl bg-primary text-primary-foreground flex items-center justify-center font-black text-2xl shadow-md">
+                              {initials}
+                            </div>
+                          </div>
+                        )}
+                        <span className={`absolute top-3 left-3 text-white text-[10px] font-bold px-2.5 py-1 rounded-full shadow-sm ${
+                          doc.is_available !== false ? 'bg-emerald-600' : 'bg-slate-600'
+                        }`}>
+                          {doc.is_available !== false ? 'Available Today' : 'On Schedule'}
+                        </span>
+                      </div>
+
+                      <div className="p-5 space-y-2 flex-1 flex flex-col justify-between">
+                        <div>
+                          <h3 className="font-bold text-foreground text-base">{fullName}</h3>
+                          <p className="text-xs font-semibold text-primary">{doc.specialization || doc.department_name || 'Medical Specialist'}</p>
+                          <p className="text-[11px] text-muted-foreground mt-0.5">
+                            {doc.experience_years ? `${doc.experience_years} Years Experience` : (doc.qualification || doc.department_name || 'Hospital Physician')}
+                          </p>
+                        </div>
+
+                        <div className="pt-3">
+                          <Link
+                            to={`/contact?doctor=${encodeURIComponent(fullName)}`}
+                            className="w-full inline-flex items-center justify-center rounded-xl bg-primary/10 hover:bg-primary text-primary hover:text-primary-foreground font-bold py-2 px-3 text-xs transition"
+                          >
+                            Book Consultation
+                          </Link>
+                        </div>
+                      </div>
+                    </div>
+                  </Reveal>
+                );
+              })
+            )}
           </div>
 
         </div>
       </section>
 
       {/* ── PATIENT TESTIMONIALS ────────────────────────────────────────────────── */}
-      <section className="py-20 bg-slate-950 text-white relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
+      <section className="py-20 bg-gradient-to-b from-blue-50/75 to-background dark:from-slate-950 dark:to-slate-900 border-y border-blue-100/70 dark:border-slate-800 relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="max-w-7xl mx-auto px-6 lg:px-8 relative z-10">
           
           <div className="text-center max-w-2xl mx-auto mb-14 space-y-3">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-800 px-3 py-1 text-xs font-bold uppercase tracking-wider text-teal-400">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 dark:bg-slate-800 px-3 py-1 text-xs font-bold uppercase tracking-wider text-primary dark:text-blue-400">
               Verified Reviews
             </span>
-            <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
+            <h2 className="text-3xl sm:text-4xl font-black text-blue-950 dark:text-white tracking-tight">
               What Families Say About Our Care
             </h2>
           </div>
@@ -600,22 +635,22 @@ const HomePage: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {testimonials.map((t, idx) => (
               <Reveal key={t.name} delay={idx * 100}>
-                <div className="p-6 rounded-3xl bg-slate-900/90 border border-slate-800 shadow-xl flex flex-col justify-between h-full space-y-4">
+                <div className="p-6 rounded-3xl bg-card border border-border shadow-md flex flex-col justify-between h-full space-y-4">
                   
                   <div className="space-y-3">
                     <div className="flex items-center gap-1 text-amber-400">
                       {[...Array(t.stars)].map((_, i) => <Star key={i} className="w-4 h-4 fill-amber-400 text-amber-400" />)}
                     </div>
-                    <p className="text-slate-300 text-xs sm:text-sm leading-relaxed italic">
+                    <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed italic">
                       "{t.text}"
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-3 pt-3 border-t border-slate-800">
-                    <img src={t.img} alt={t.name} className="w-10 h-10 rounded-full object-cover border border-slate-700" />
+                  <div className="flex items-center gap-3 pt-3 border-t border-border">
+                    <img src={t.img} alt={t.name} className="w-10 h-10 rounded-full object-cover border border-border" />
                     <div>
-                      <div className="font-bold text-white text-xs">{t.name}</div>
-                      <div className="text-[11px] text-slate-400">{t.role} • {t.date}</div>
+                      <div className="font-bold text-foreground text-xs">{t.name}</div>
+                      <div className="text-[11px] text-muted-foreground">{t.role} • {t.date}</div>
                     </div>
                   </div>
 
@@ -654,7 +689,7 @@ const HomePage: React.FC = () => {
                     className="w-full text-left p-5 flex items-center justify-between font-bold text-slate-900 dark:text-white text-sm"
                   >
                     <span>{faq.q}</span>
-                    <ChevronDown className={`w-4 h-4 text-teal-600 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                    <ChevronDown className={`w-4 h-4 text-primary transition-transform ${isOpen ? 'rotate-180' : ''}`} />
                   </button>
 
                   {isOpen && (
@@ -676,7 +711,7 @@ const HomePage: React.FC = () => {
           
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-widest bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 mb-3">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black uppercase tracking-widest bg-primary/10 text-primary dark:text-blue-400 border border-primary/20 mb-3">
                 <Sparkles className="w-3.5 h-3.5" /> Media & Community Showcase
               </span>
               <h2 className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">
@@ -690,13 +725,13 @@ const HomePage: React.FC = () => {
             <div className="flex items-center gap-3">
               <Link
                 to="/news"
-                className="px-5 py-2.5 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-emerald-500 text-xs font-extrabold text-slate-900 dark:text-white transition flex items-center gap-1.5 shadow-sm"
+                className="px-5 py-2.5 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-primary text-xs font-extrabold text-slate-900 dark:text-white transition flex items-center gap-1.5 shadow-sm"
               >
-                <Newspaper className="w-4 h-4 text-emerald-500" /> Read Newsroom <ChevronRight className="w-4 h-4" />
+                <Newspaper className="w-4 h-4 text-primary" /> Read Newsroom <ChevronRight className="w-4 h-4" />
               </Link>
               <Link
                 to="/gallery"
-                className="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-xs font-extrabold text-white transition flex items-center gap-1.5 shadow-lg"
+                className="px-5 py-2.5 rounded-2xl bg-primary hover:bg-blue-700 text-xs font-extrabold text-primary-foreground transition flex items-center gap-1.5 shadow-lg shadow-primary/25"
               >
                 <Camera className="w-4 h-4" /> View Full Gallery <ChevronRight className="w-4 h-4" />
               </Link>
@@ -708,7 +743,7 @@ const HomePage: React.FC = () => {
             <Link to="/gallery" className="group relative rounded-3xl overflow-hidden shadow-xl bg-slate-950 h-72 border border-slate-700">
               <img src="/images/hospital.jpg.webp" alt="Main Hospital Campus" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-transparent" />
-              <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-black/60 backdrop-blur-md text-emerald-300 border border-emerald-400/40">
+              <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-black/60 backdrop-blur-md text-blue-300 border border-blue-400/40">
                 Main Campus Tour
               </div>
               <div className="absolute bottom-4 left-4 right-4 text-white">
@@ -719,7 +754,7 @@ const HomePage: React.FC = () => {
 
             {/* Gallery Card 2 */}
             <Link to="/gallery" className="group relative rounded-3xl overflow-hidden shadow-xl bg-slate-950 h-72 border border-slate-700">
-              <img src="https://images.unsplash.com/photo-1559757175-5700dde675bc?w=900&q=80&auto=format&fit=crop" alt="Maternal Ward" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
+              <img src={IMGS.maternity} alt="Maternal Ward" className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-transparent" />
               <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-black/60 backdrop-blur-md text-pink-300 border border-pink-400/40">
                 Maternal Care
@@ -731,12 +766,12 @@ const HomePage: React.FC = () => {
             </Link>
 
             {/* Gallery Card 3 - News Teaser */}
-            <Link to="/news" className="group relative rounded-3xl overflow-hidden shadow-xl bg-gradient-to-br from-slate-900 to-emerald-950 h-72 p-6 flex flex-col justify-between border border-emerald-500/30">
+            <Link to="/news" className="group relative rounded-3xl overflow-hidden shadow-xl bg-gradient-to-br from-slate-900 to-blue-950 h-72 p-6 flex flex-col justify-between border border-blue-500/30">
               <div className="space-y-3">
-                <span className="inline-block px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                <span className="inline-block px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-500/20 text-blue-300 border border-blue-400/30">
                   Latest Announcement
                 </span>
-                <h3 className="text-lg font-black text-white group-hover:text-emerald-400 transition-colors leading-snug">
+                <h3 className="text-lg font-black text-white group-hover:text-blue-400 transition-colors leading-snug">
                   24/7 EHR System & Dynamic Telebirr Payment Integration Live
                 </h3>
                 <p className="text-xs text-slate-300 line-clamp-3 leading-relaxed font-medium">
@@ -744,7 +779,7 @@ const HomePage: React.FC = () => {
                 </p>
               </div>
 
-              <div className="flex items-center gap-1.5 text-xs font-black text-emerald-400 group-hover:translate-x-1 transition-transform">
+              <div className="flex items-center gap-1.5 text-xs font-black text-blue-400 group-hover:translate-x-1 transition-transform">
                 Read Press Release <ArrowRight className="w-4 h-4" />
               </div>
             </Link>
@@ -754,7 +789,7 @@ const HomePage: React.FC = () => {
       </section>
 
       {/* ── EMERGENCY CONTACT BANNER ────────────────────────────────────────────── */}
-      <section id="contact" className="py-16 bg-gradient-to-r from-teal-600 via-blue-600 to-indigo-700 text-white shadow-2xl scroll-mt-24">
+      <section id="contact" className="py-16 bg-gradient-to-r from-blue-700 via-primary to-blue-800 text-white shadow-2xl scroll-mt-24">
         <div className="max-w-5xl mx-auto px-6 text-center space-y-6">
           <h2 className="text-3xl sm:text-4xl font-black tracking-tight">
             Need Immediate Medical Assistance or Appointment?

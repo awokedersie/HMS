@@ -19,7 +19,10 @@ import WristbandScannerModal from '../components/WristbandScannerModal';
 import PatientJourneyHandoff from '../components/workflow/PatientJourneyHandoff';
 import PatientIdentityBanner from '../components/PatientIdentityBanner';
 import offlineVitalsService from '../services/offlineVitalsService';
-import { DashboardHeader, WelcomeBanner, StatisticCard, StatusToast } from '../components/common/PremiumUI';
+import RoleDashboardCharts from '../components/dashboard/RoleDashboardCharts';
+import { StatisticCard, StatusToast } from '../components/common/PremiumUI';
+import { TablePagination, useClientPagination } from '../components/common/TablePagination';
+import { getUserDisplayName } from '../utils/format';
 
 interface TriageEncounter {
   id: number;
@@ -53,11 +56,11 @@ interface TriageEncounter {
 interface Department { id: number; name: string; }
 interface Doctor { id: number; first_name: string; last_name: string; specialization: string; is_available: boolean; department_id?: number; }
 
-const priorityConfig: Record<string, { label: string; amharic: string; full: string; color: string; badge: string; icon: string }> = {
-  emergency: { label: 'Emergency', amharic: 'ድንገተኛ', full: 'Emergency — ድንገተኛ', color: 'bg-red-500 text-white', badge: 'bg-red-100 text-red-700 border-red-200', icon: '🚨' },
-  urgent:    { label: 'Urgent',    amharic: 'አስቸኳይ', full: 'Urgent — አስቸኳይ',    color: 'bg-amber-500 text-white', badge: 'bg-amber-100 text-amber-700 border-amber-200', icon: '⚠️' },
-  normal:    { label: 'Routine',   amharic: 'መደበኛ',   full: 'Routine — መደበኛ',   color: 'bg-emerald-500 text-white', badge: 'bg-emerald-100 text-emerald-700 border-emerald-200', icon: '✓' },
-  routine:   { label: 'Routine',   amharic: 'መደበኛ',   full: 'Routine — መደበኛ',   color: 'bg-emerald-500 text-white', badge: 'bg-emerald-100 text-emerald-700 border-emerald-200', icon: '✓' },
+const priorityConfig: Record<string, { label: string; full: string; color: string; badge: string; icon: string }> = {
+  emergency: { label: 'Emergency', full: 'Emergency', color: 'bg-red-500 text-white', badge: 'bg-red-100 text-red-700 border-red-200', icon: '🚨' },
+  urgent:    { label: 'Urgent',    full: 'Urgent',    color: 'bg-amber-500 text-white', badge: 'bg-amber-100 text-amber-700 border-amber-200', icon: '⚠️' },
+  normal:    { label: 'Routine',   full: 'Routine',   color: 'bg-emerald-500 text-white', badge: 'bg-emerald-100 text-emerald-700 border-emerald-200', icon: '✓' },
+  routine:   { label: 'Routine',   full: 'Routine',   color: 'bg-emerald-500 text-white', badge: 'bg-emerald-100 text-emerald-700 border-emerald-200', icon: '✓' },
 };
 
 const fallbackEncounters: TriageEncounter[] = [
@@ -219,24 +222,31 @@ const TriageDashboard: React.FC = () => {
     setTimeout(() => setToast(null), 4000);
   };
 
+  const normalizeEncounterStatus = (status?: string) => String(status || '').trim().toLowerCase();
+
   const fetchAllData = async () => {
     setLoading(true);
     try {
+      let queueFailed = false;
       const [qRes, deptsRes, docsRes] = await Promise.all([
-        api.get(`/encounters/triage-queue?status=all`).catch(() => ({ data: { data: { encounters: fallbackEncounters } } })),
+        api.get(`/encounters/triage-queue?status=all`).catch(() => {
+          queueFailed = true;
+          return { data: { data: { encounters: fallbackEncounters } } };
+        }),
         api.get('/departments').catch(() => api.get('/admin/departments')).catch(() => ({ data: { data: { departments: [] } } })),
         api.get('/doctors').catch(() => ({ data: { data: { doctors: [] } } })),
       ]);
 
-      const raw = qRes.data?.data?.encounters || fallbackEncounters;
-      setEncounters(raw.length > 0 ? raw : fallbackEncounters);
+      const raw = qRes.data?.data?.encounters;
+      setEncounters(queueFailed || !Array.isArray(raw) ? fallbackEncounters : raw);
 
       const targetPatientId = searchParams.get('patient_id');
       if (targetPatientId) {
-        const found = raw.find((e: TriageEncounter) => String(e.patient_id) === String(targetPatientId));
+        const list = Array.isArray(raw) ? raw : [];
+        const found = list.find((e: TriageEncounter) => String(e.patient_id) === String(targetPatientId));
         if (found) {
           selectPatient(found);
-          setStageTab(found.status === 'waiting_for_triage' ? 'waiting' : 'in_triage');
+          setStageTab(normalizeEncounterStatus(found.status) === 'waiting_for_triage' ? 'waiting' : 'in_triage');
         }
       }
 
@@ -253,10 +263,21 @@ const TriageDashboard: React.FC = () => {
     }
   };
 
-  // Stage Categories
-  const waitingList = encounters.filter(e => e.status === 'waiting_for_triage');
-  const inTriageList = encounters.filter(e => e.status === 'in_triage');
-  const completedList = encounters.filter(e => ['triage_completed', 'department_assigned', 'doctor_assigned', 'waiting_for_doctor', 'in_consultation'].includes(e.status));
+  // Stage Categories (case-insensitive to match both lowercase and uppercase workflow statuses)
+  const waitingList = encounters.filter(e => normalizeEncounterStatus(e.status) === 'waiting_for_triage');
+  const inTriageList = encounters.filter(e => normalizeEncounterStatus(e.status) === 'in_triage');
+  const completedList = encounters.filter(e => [
+    'triage_completed',
+    'waiting_for_vitals',
+    'recording_vitals',
+    'vitals_completed',
+    'waiting_for_opd_coordinator',
+    'department_assigned',
+    'doctor_assigned',
+    'waiting_for_doctor',
+    'waiting_for_consultation',
+    'in_consultation',
+  ].includes(normalizeEncounterStatus(e.status)));
 
   const filteredCurrentList = (
     stageTab === 'waiting' ? waitingList :
@@ -266,6 +287,7 @@ const TriageDashboard: React.FC = () => {
     e.encounter_number?.toLowerCase().includes(search.toLowerCase()) ||
     (e.chief_complaint && e.chief_complaint.toLowerCase().includes(search.toLowerCase()))
   );
+  const triagePag = useClientPagination(filteredCurrentList, 10);
 
   // Transition: Start Triage Assessment
   const handleStartTriage = async (enc: TriageEncounter) => {
@@ -388,86 +410,97 @@ const TriageDashboard: React.FC = () => {
         />
       )}
 
-      {/* Modern Responsive Dashboard Header */}
-      <DashboardHeader
-        title="Nurse Triage & Clinical Dashboard"
-        amharicTitle="የነርስ ትሪያጅ እና ክሊኒካል ማዕከል"
-        subtitle="Acuity scoring, vitals observation, and physician clinical routing"
-        badge="Nursing & Triage"
-        icon={Activity}
-        actions={
-          <div className="flex items-center gap-2 flex-wrap">
-            <button
-              type="button"
-              onClick={() => setShowScannerModal(true)}
-              className="h-9 px-3.5 bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white text-xs font-bold rounded-xl shadow-xs transition active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <QrCode className="w-4 h-4" />
-              <span>Scan Wristband</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={fetchAllData}
-              disabled={loading}
-              className="h-9 px-3 bg-navy-800 hover:bg-navy-700 border border-navy-700 text-slate-200 text-xs font-semibold rounded-xl disabled:opacity-50 flex items-center justify-center gap-1.5 transition cursor-pointer"
-              title="Refresh patient list"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              <span className="hidden sm:inline">Refresh</span>
-            </button>
+      {/* Clean Welcome & Header Row */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+            <Activity className="w-4 h-4" />
           </div>
-        }
-      />
+          <div>
+            <h1 className="text-lg sm:text-xl font-bold text-foreground tracking-tight leading-tight">
+              Welcome, {getUserDisplayName(user)}
+            </h1>
+            <p className="text-xs text-muted-foreground">Nurse Triage Overview</p>
+          </div>
+        </div>
 
-      <WelcomeBanner
-        userName={`${user?.firstName || 'Nurse'} ${user?.lastName || ''}`}
-        roleName="Triage Nurse"
-        departmentName="Emergency & Triage Station"
-        metrics={[
-          { label: 'Waiting Triage', value: waitingList.length },
-          { label: 'In Assessment', value: inTriageList.length },
-          { label: 'Completed', value: completedList.length },
-        ]}
-      />
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setShowScannerModal(true)}
+            className="h-9 px-3.5 bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold rounded-xl shadow-xs transition active:scale-95 flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <QrCode className="w-4 h-4" />
+            <span>Scan Wristband</span>
+          </button>
 
-      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <button
+            type="button"
+            onClick={fetchAllData}
+            disabled={loading}
+            className="h-9 w-9 bg-card hover:bg-secondary border border-border text-muted-foreground hover:text-foreground rounded-xl disabled:opacity-50 flex items-center justify-center transition cursor-pointer"
+            title="Refresh patient list"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-primary' : ''}`} />
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatisticCard
           title="Waiting for Triage"
-          amharicTitle="ትሪያጅ የሚጠብቁ"
           value={waitingList.length}
           icon={Clock}
-          variant="amber"
+          variant="blue"
           subtitle="Awaiting nurse intake"
           onClick={() => setStageTab('waiting')}
         />
         <StatisticCard
           title="In Assessment"
-          amharicTitle="በምርመራ ላይ"
           value={inTriageList.length}
           icon={Stethoscope}
-          variant="cyan"
+          variant="blue"
           subtitle="Active vitals capture"
           onClick={() => setStageTab('in_triage')}
         />
         <StatisticCard
           title="Completed Triage"
-          amharicTitle="የተጠናቀቁ"
           value={completedList.length}
           icon={CheckCircle2}
-          variant="teal"
-          subtitle="Forwarded to consultation"
+          variant="blue"
+          subtitle="Forwarded to doctor"
           onClick={() => setStageTab('completed')}
         />
         <StatisticCard
           title="Emergency Priority"
-          amharicTitle="ድንገተኛ"
           value={encounters.filter(e => String(e.priority).toLowerCase() === 'emergency').length}
           icon={AlertOctagon}
           variant="rose"
           subtitle="Immediate escalation"
         />
       </div>
+
+      <RoleDashboardCharts
+        loading={loading}
+        donutTitle="Triage Queue Status"
+        totalLabel="Total Encounters"
+        totalValue={waitingList.length + inTriageList.length + completedList.length}
+        donutData={[
+          { name: 'Waiting', value: waitingList.length },
+          { name: 'In Assessment', value: inTriageList.length },
+          { name: 'Completed', value: completedList.length },
+        ]}
+        barTitle="Triage Priority Breakdown"
+        barSubtitle="Patient acuity distribution across active queue"
+        barTotalLabel="Active Queue"
+        barTotalValue={encounters.length}
+        barData={[
+          { label: 'Emergency', count: encounters.filter(e => String(e.priority).toLowerCase() === 'emergency').length },
+          { label: 'Urgent', count: encounters.filter(e => String(e.priority).toLowerCase() === 'urgent').length },
+          { label: 'Routine', count: encounters.filter(e => !['emergency', 'urgent'].includes(String(e.priority).toLowerCase())).length },
+        ]}
+        barSeriesName="Patients"
+      />
 
       {/* Modern Responsive Segmented Control Tabs */}
       <div className="bg-slate-100/90 dark:bg-navy-950/80 p-1.5 rounded-2xl flex gap-1.5 overflow-x-auto text-xs font-semibold border border-slate-200 dark:border-navy-800">
@@ -621,7 +654,7 @@ const TriageDashboard: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => handleStartTriage(enc)}
-                        className="w-full h-11 flex items-center justify-center gap-2 bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm rounded-xl shadow-xs transition active:scale-[0.99] cursor-pointer"
+                        className="w-full h-11 flex items-center justify-center gap-2 bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-sm rounded-xl shadow-xs transition active:scale-[0.99] cursor-pointer"
                       >
                         <Stethoscope className="w-4 h-4" /> Start Triage Assessment
                       </button>
@@ -631,51 +664,61 @@ const TriageDashboard: React.FC = () => {
               </div>
 
               {/* Desktop Data Table (>= sm) */}
-              <div className="hidden sm:block overflow-x-auto border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 rounded-2xl shadow-xs">
-                <table className="w-full min-w-[760px] text-left">
-                  <thead className="bg-gray-50 dark:bg-gray-700/60 text-[11px] uppercase tracking-wide text-gray-500">
-                    <tr>
-                      <th className="px-4 py-3 font-semibold">Patient</th>
-                      <th className="px-4 py-3 font-semibold">Visit / concern</th>
-                      <th className="px-4 py-3 font-semibold">Safety flags</th>
-                      <th className="px-4 py-3 font-semibold">Arrival</th>
-                      <th className="px-4 py-3 text-right font-semibold">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
-                {filteredCurrentList.map(enc => {
-                  const age = calculateAge(enc.date_of_birth);
-                  return (
-                    <tr
-                      key={enc.id}
-                      className="hover:bg-teal-50/40 dark:hover:bg-teal-900/10"
-                    >
-                      <td className="px-4 py-3">
-                        <div className="font-semibold text-sm text-gray-900 dark:text-white">{enc.first_name} {enc.last_name}</div>
-                        <div className="text-xs text-gray-500">{age != null ? `${age}y` : 'Age unknown'} · {enc.gender || 'Gender unknown'} · <span className="font-mono">{enc.encounter_number}</span></div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="text-sm text-gray-800 dark:text-gray-200">{enc.chief_complaint || 'No concern recorded'}</div>
-                        <div className="text-xs text-gray-500">{enc.department_name || 'Unassigned department'}</div>
-                      </td>
-                      <td className="px-4 py-3 text-xs">
-                        <span className="font-semibold text-red-700 dark:text-red-300">{enc.allergies && enc.allergies.toLowerCase() !== 'none' ? `Allergy: ${enc.allergies}` : 'No known allergy'}</span>
-                        <div className="text-gray-500">Blood {enc.blood_type || 'unknown'}</div>
-                      </td>
-                      <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-300">{new Date(enc.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
-                      <td className="px-4 py-3 text-right">
-                        <button
-                          onClick={() => handleStartTriage(enc)}
-                          className="inline-flex items-center gap-2 px-3 py-2 bg-teal-700 hover:bg-teal-800 text-white font-semibold text-xs rounded-lg transition-colors cursor-pointer"
-                        >
-                          <Stethoscope className="w-4 h-4" /> Assess
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-                  </tbody>
-                </table>
+              <div className="hidden sm:block bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[760px] border-collapse">
+                    <thead>
+                      <tr className="bg-primary text-primary-foreground">
+                        <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Patient</th>
+                        <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Visit / concern</th>
+                        <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Safety flags</th>
+                        <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Arrival</th>
+                        <th className="px-4 py-3.5 text-right text-xs font-bold tracking-wide select-none whitespace-nowrap">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border text-xs">
+                  {triagePag.paginatedItems.map(enc => {
+                    const age = calculateAge(enc.date_of_birth);
+                    return (
+                      <tr
+                        key={enc.id}
+                        className="hover:bg-primary/[0.03] transition-colors"
+                      >
+                        <td className="px-4 py-3.5">
+                          <div className="font-bold text-sm text-foreground">{enc.first_name} {enc.last_name}</div>
+                          <div className="text-xs text-muted-foreground">{age != null ? `${age}y` : 'Age unknown'} · {enc.gender || 'Gender unknown'} · <span className="font-mono">{enc.encounter_number}</span></div>
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <div className="text-sm text-foreground">{enc.chief_complaint || 'No concern recorded'}</div>
+                          <div className="text-xs text-muted-foreground">{enc.department_name || 'Unassigned department'}</div>
+                        </td>
+                        <td className="px-4 py-3.5 text-xs">
+                          <span className="font-semibold text-red-700 dark:text-red-300">{enc.allergies && enc.allergies.toLowerCase() !== 'none' ? `Allergy: ${enc.allergies}` : 'No known allergy'}</span>
+                          <div className="text-muted-foreground">Blood {enc.blood_type || 'unknown'}</div>
+                        </td>
+                        <td className="px-4 py-3.5 text-sm text-muted-foreground">{new Date(enc.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td>
+                        <td className="px-4 py-3.5 text-right">
+                          <button
+                            onClick={() => handleStartTriage(enc)}
+                            className="inline-flex items-center gap-2 px-3 py-2 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-xs rounded-lg transition-colors cursor-pointer"
+                          >
+                            <Stethoscope className="w-4 h-4" /> Assess
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                    </tbody>
+                  </table>
+                </div>
+                <TablePagination
+                  page={triagePag.page}
+                  limit={triagePag.limit}
+                  totalItems={triagePag.totalItems}
+                  onPageChange={triagePag.setPage}
+                  onLimitChange={triagePag.setLimit}
+                  itemLabel="patients"
+                />
               </div>
             </>
           )}
@@ -778,7 +821,7 @@ const TriageDashboard: React.FC = () => {
                 {/* Priority Selection */}
                 <div>
                   <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-2">
-                    Triage Priority Level / የቅድሚያ ደረጃ *
+                    Triage Priority Level *
                   </label>
                   <div className="grid grid-cols-3 gap-3">
                     {(['emergency', 'urgent', 'normal'] as const).map(p => (
@@ -796,9 +839,6 @@ const TriageDashboard: React.FC = () => {
                           <span>{priorityConfig[p].icon}</span>
                           <span className="font-black">{priorityConfig[p].label}</span>
                         </div>
-                        <span className="text-[11px] font-amharic font-semibold opacity-90">
-                          {priorityConfig[p].amharic}
-                        </span>
                       </button>
                     ))}
                   </div>
@@ -1033,8 +1073,8 @@ const TriageDashboard: React.FC = () => {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className={`w-full py-3.5 text-white font-bold text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                    vitals.priority === 'emergency' ? 'bg-red-600 hover:bg-red-700' : 'bg-emerald-600 hover:bg-emerald-700'
+                  className={`w-full py-3.5 font-bold text-xs rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                    vitals.priority === 'emergency' ? 'bg-red-600 hover:bg-red-700 text-white' : 'bg-primary hover:bg-primary/90 text-primary-foreground'
                   }`}
                 >
                   <CheckCircle2 className={`w-4 h-4 ${submitting ? 'animate-spin' : ''}`} />
@@ -1121,36 +1161,35 @@ const TriageDashboard: React.FC = () => {
               </div>
 
               {/* Desktop Table View (>= sm) */}
-              <div className="hidden sm:block bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-xs overflow-hidden">
+              <div className="hidden sm:block bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
-                    <thead className="bg-gray-50 dark:bg-gray-700/50 text-xs font-bold text-gray-500 uppercase">
-                      <tr>
-                        <th className="px-5 py-3.5">Patient / Encounter</th>
-                        <th className="px-5 py-3.5">Priority</th>
-                        <th className="px-5 py-3.5">Vitals Readout</th>
-                        <th className="px-5 py-3.5">Assigned Routing</th>
-                        <th className="px-5 py-3.5">Assessed Time</th>
-                        <th className="px-5 py-3.5 text-right">Actions</th>
+                  <table className="w-full border-collapse">
+                    <thead>
+                      <tr className="bg-primary text-primary-foreground">
+                        <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Patient / Encounter</th>
+                        <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Priority</th>
+                        <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Vitals Readout</th>
+                        <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Assigned Routing</th>
+                        <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Assessed Time</th>
+                        <th className="px-4 py-3.5 text-right text-xs font-bold tracking-wide select-none whitespace-nowrap">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-100 dark:divide-gray-700 text-xs">
-                      {filteredCurrentList.map(enc => {
+                    <tbody className="divide-y divide-border text-xs">
+                      {triagePag.paginatedItems.map(enc => {
                         const pConf = priorityConfig[enc.priority || 'normal'] || priorityConfig.normal;
                         return (
-                          <tr key={enc.id} className="hover:bg-gray-50 dark:hover:bg-gray-750">
-                            <td className="px-5 py-4">
-                              <div className="font-bold text-sm text-gray-900 dark:text-white">{enc.first_name} {enc.last_name}</div>
-                              <div className="text-gray-400 font-mono text-[11px]">{enc.encounter_number}</div>
+                          <tr key={enc.id} className="hover:bg-primary/[0.03] transition-colors">
+                            <td className="px-4 py-3.5">
+                              <div className="font-bold text-sm text-foreground">{enc.first_name} {enc.last_name}</div>
+                              <div className="text-muted-foreground font-mono text-[11px]">{enc.encounter_number}</div>
                             </td>
-                            <td className="px-5 py-4">
+                            <td className="px-4 py-3.5">
                               <span className={`px-2.5 py-1 rounded-full text-xs font-bold border inline-flex items-center gap-1.5 ${pConf.badge}`}>
                                 <span>{pConf.icon}</span>
                                 <span>{pConf.label}</span>
-                                <span className="font-amharic opacity-90 text-[11px]">({pConf.amharic})</span>
                               </span>
                             </td>
-                            <td className="px-5 py-4">
+                            <td className="px-4 py-3.5">
                               <div className="flex flex-wrap gap-2 text-[11px]">
                                 {enc.temperature && <span className="bg-red-50 text-red-700 px-2 py-0.5 rounded font-mono">T: {enc.temperature}°C</span>}
                                 {enc.blood_pressure_systolic && <span className="bg-pink-50 text-pink-700 px-2 py-0.5 rounded font-mono">BP: {enc.blood_pressure_systolic}/{enc.blood_pressure_diastolic}</span>}
@@ -1158,19 +1197,19 @@ const TriageDashboard: React.FC = () => {
                                 {enc.oxygen_saturation && <span className="bg-teal-50 text-teal-700 px-2 py-0.5 rounded font-mono">SpO2: {enc.oxygen_saturation}%</span>}
                               </div>
                             </td>
-                            <td className="px-5 py-4">
+                            <td className="px-4 py-3.5">
                               {enc.doctor_name ? (
                                 <div className="font-semibold text-blue-600 dark:text-blue-400">{enc.doctor_name}</div>
                               ) : enc.department_name ? (
                                 <div className="font-semibold text-purple-600 dark:text-purple-400">{enc.department_name}</div>
                               ) : (
-                                <span className="text-gray-400 italic">General Queue</span>
+                                <span className="text-muted-foreground italic">General Queue</span>
                               )}
                             </td>
-                            <td className="px-5 py-4 text-gray-400 whitespace-nowrap">
+                            <td className="px-4 py-3.5 text-muted-foreground whitespace-nowrap">
                               {enc.assessed_at ? new Date(enc.assessed_at).toLocaleString() : new Date(enc.created_at).toLocaleString()}
                             </td>
-                            <td className="px-5 py-4 text-right">
+                            <td className="px-4 py-3.5 text-right">
                               <button
                                 onClick={() => setViewDetailModal(enc)}
                                 className="px-3 py-1.5 bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-300 font-bold rounded-lg hover:bg-blue-100 transition-all flex items-center gap-1 ml-auto cursor-pointer"
@@ -1184,6 +1223,14 @@ const TriageDashboard: React.FC = () => {
                     </tbody>
                   </table>
                 </div>
+                <TablePagination
+                  page={triagePag.page}
+                  limit={triagePag.limit}
+                  totalItems={triagePag.totalItems}
+                  onPageChange={triagePag.setPage}
+                  onLimitChange={triagePag.setLimit}
+                  itemLabel="assessments"
+                />
               </div>
             </>
           )}

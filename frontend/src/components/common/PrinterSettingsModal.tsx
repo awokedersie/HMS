@@ -143,7 +143,7 @@ export const PrinterSettingsModal: React.FC<PrinterSettingsModalProps> = ({ isOp
                   onClick={() => handleWidthChange(width)}
                   className={`p-3 rounded-xl border text-center transition ${
                     paperWidth === width
-                      ? 'bg-teal-500/10 border-teal-500/50 text-white font-bold'
+                      ? 'bg-primary/15 border-primary text-white font-bold'
                       : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:bg-slate-800/40'
                   }`}
                 >
@@ -161,12 +161,12 @@ export const PrinterSettingsModal: React.FC<PrinterSettingsModalProps> = ({ isOp
             <div
               className={`p-3 rounded-xl flex items-center gap-2 text-xs border ${
                 testStatus.success
-                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                  ? 'bg-green-500/15 border-green-500/40 text-green-300'
                   : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
               }`}
             >
               {testStatus.success ? (
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <CheckCircle2 className="w-4 h-4 text-green-400 shrink-0" />
               ) : (
                 <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
               )}
@@ -189,7 +189,7 @@ export const PrinterSettingsModal: React.FC<PrinterSettingsModalProps> = ({ isOp
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 text-white text-xs font-bold hover:opacity-95 shadow-sm transition"
+            className="px-4 py-1.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold shadow-sm transition"
           >
             Save & Close
           </button>

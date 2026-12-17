@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { Search, User, Phone, Calendar, ShieldAlert, ArrowRight, X, Loader2, Scan } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
-import { useLanguage } from '../contexts/LanguageContext';
 import { getRolePatientWorkflowUrl } from '../utils/roleWorkflowRouting';
 
 interface PatientQuickSearchModalProps {
@@ -14,7 +13,6 @@ interface PatientQuickSearchModalProps {
 
 export const PatientQuickSearchModal: React.FC<PatientQuickSearchModalProps> = ({ isOpen, onClose, onOpenScanner }) => {
   const { user } = useAuth();
-  const { language } = useLanguage();
   const navigate = useNavigate();
 
   const [query, setQuery] = useState('');
@@ -112,11 +110,7 @@ export const PatientQuickSearchModal: React.FC<PatientQuickSearchModalProps> = (
             type="text"
             value={query}
             onChange={e => setQuery(e.target.value)}
-            placeholder={
-              language === 'am'
-                ? 'ታካሚን በስም፣ በስልክ (09...)፣ ወይም በታካሚ ቁጥር (PAT-...) ፈልግ...'
-                : 'Search patient by Name, Phone (09...), or MRN (PAT-...) [Ctrl + K]'
-            }
+            placeholder="Search patient by Name, PID, or Phone [Ctrl + K]"
             className="flex-1 bg-transparent text-sm font-medium text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none"
           />
           {loading && <Loader2 className="w-4 h-4 text-blue-500 animate-spin shrink-0" />}
@@ -153,12 +147,10 @@ export const PatientQuickSearchModal: React.FC<PatientQuickSearchModalProps> = (
             <div className="py-8 text-center text-xs text-slate-400 dark:text-slate-500">
               <Search className="w-8 h-8 mx-auto mb-2 opacity-30 text-blue-500" />
               <p className="font-semibold text-slate-600 dark:text-slate-400">
-                {language === 'am' ? 'ፈጣን የታካሚ ፍለጋ' : 'Universal Patient Quick-Search'}
+                Patient Quick-Search
               </p>
               <p className="mt-1">
-                {language === 'am'
-                  ? 'የታካሚውን ስም፣ የኢትዮጵያ ስልክ ቁጥር ወይም መለያ ቁጥር ይተይቡ'
-                  : 'Type patient name, Ethiopian phone number (09... / +2519...), or MRN'}
+                Type patient Name, PID, or Phone number
               </p>
             </div>
           )}
@@ -166,12 +158,10 @@ export const PatientQuickSearchModal: React.FC<PatientQuickSearchModalProps> = (
           {query.trim().length > 0 && !loading && patients.length === 0 && (
             <div className="py-8 text-center text-xs text-slate-500">
               <p className="font-bold text-slate-700 dark:text-slate-300">
-                {language === 'am' ? 'ምንም ታካሚ አልተገኘም' : 'No matching patients found'}
+                No matching patients found
               </p>
               <p className="mt-1 text-slate-400">
-                {language === 'am'
-                  ? `ለ "${query}" ምንም መረጃ አልተገኘም`
-                  : `No records found matching "${query}"`}
+                No records found matching "{query}"
               </p>
             </div>
           )}

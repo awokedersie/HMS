@@ -6,6 +6,7 @@ export interface WristbandScannerModalProps {
   isOpen: boolean;
   onClose: () => void;
   onPatientVerified?: (patientData: any) => void;
+  onContinue?: (patientData: any) => void;
   onOpenSearch?: () => void;
   qrOnly?: boolean;
   continueLabel?: string;
@@ -17,6 +18,7 @@ const WristbandScannerModal: React.FC<WristbandScannerModalProps> = ({
   isOpen,
   onClose,
   onPatientVerified,
+  onContinue,
   onOpenSearch,
   qrOnly = false,
   continueLabel,
@@ -26,13 +28,15 @@ const WristbandScannerModal: React.FC<WristbandScannerModalProps> = ({
   if (!isOpen) return null;
 
   const handleVerified = (result: { patient: VerifiedPatient; verified_at?: string }) => {
-    if (onPatientVerified) {
+    if (!onContinue && onPatientVerified) {
       onPatientVerified(result);
     }
   };
 
   const handleContinue = (result: { patient: VerifiedPatient; verified_at?: string }) => {
-    if (onPatientVerified) {
+    if (onContinue) {
+      onContinue(result);
+    } else if (onPatientVerified) {
       onPatientVerified(result);
     }
     onClose();

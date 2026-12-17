@@ -47,25 +47,32 @@ app.use(cors({
 }));
 app.options('*', cors());
 
-// Rate limiting — general API limiter
+// Rate limiting — general API limiter (skips auth routes so polling never blocks login, and skips in development)
+const isProduction = process.env.NODE_ENV === 'production';
+
 const limiter = rateLimit({
-  windowMs: (process.env.RATE_LIMIT_WINDOW || 15) * 60 * 1000,
-  max: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS) || 500,
+  windowMs: (Number(process.env.RATE_LIMIT_WINDOW) || 15) * 60 * 1000,
+  max: Math.max(parseInt(process.env.RATE_LIMIT_MAX_REQUESTS || '2000', 10), 2000),
   message: { success: false, message: 'Too many requests from this IP, please try again later.' },
   standardHeaders: true,
   legacyHeaders: false,
+  skip: (req) => !isProduction || req.path.startsWith('/auth/'),
 });
 
-// Stricter limiter for auth routes only (prevent brute-force)
+// Stricter limiter for unauthenticated auth entry endpoints only (prevent brute-force)
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 30,
+  max: isProduction ? 50 : 500,
   message: { success: false, message: 'Too many login attempts, please try again in 15 minutes.' },
   standardHeaders: true,
   legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  skip: () => !isProduction,
 });
 
-app.use('/api/auth', authLimiter);
+app.use('/api/auth/login', authLimiter);
+app.use('/api/auth/register', authLimiter);
+app.use('/api/auth/reset-password', authLimiter);
 app.use('/api/', limiter);
 
 // Logging

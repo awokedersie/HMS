@@ -1,3 +1,10 @@
 export { FormInput } from './FormInput';
-export { FormSelect } from './FormSelect';
-export { FormTextarea } from './FormTextarea';
+export {
+  EthiopianPhoneInput,
+  COUNTRY_DIAL_CODES,
+  parsePhoneParts,
+  validatePhoneWithCountry,
+  toEthLocal9,
+  toFullEthPhone,
+  isValidEthLocal9,
+} from './EthiopianPhoneInput';

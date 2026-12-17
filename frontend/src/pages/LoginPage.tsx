@@ -2,28 +2,34 @@ import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth, User as AuthUser } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
+import { useTheme } from '../contexts/ThemeContext';
 import { getDashboardRouteForRole } from '../utils/roleRoutes';
 import api from '../services/api';
 import {
   Stethoscope, Eye, EyeOff, AlertCircle, Shield, Building2, User,
-  HeartPulse, Receipt, DollarSign, FlaskConical, Pill, Zap, ArrowRight,
-  KeyRound, Lock, CheckCircle2
+  HeartPulse, Receipt, Banknote, FlaskConical, Pill, Zap, ArrowRight,
+  KeyRound, Lock, CheckCircle2, QrCode, ShieldCheck, X,
+  Users, Cpu, HeartHandshake
 } from 'lucide-react';
 
 const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const navState = (location.state as { registrationSuccess?: string; registeredEmail?: string } | null) || null;
-  const { login, logout, setUser } = useAuth();
-  const { t, language } = useLanguage();
+  const { login, demoSwitchRole, logout, setUser } = useAuth();
+  const { t } = useLanguage();
+  const { isDark } = useTheme();
+
   const [email, setEmail] = useState(navState?.registeredEmail || '');
   const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState('');
   const [registrationNotice, setRegistrationNotice] = useState(navState?.registrationSuccess || '');
+  const [infoNotice, setInfoNotice] = useState('');
   const [loading, setLoading] = useState(false);
   const [loadingRole, setLoadingRole] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
-  const [imgError, setImgError] = useState(false);
+  const [showQuickAccessModal, setShowQuickAccessModal] = useState(false);
 
   // Forced password change state
   const [showPasswordChangeModal, setShowPasswordChangeModal] = useState(false);
@@ -38,6 +44,7 @@ const LoginPage: React.FC = () => {
   const performLogin = async (loginEmail: string, loginPass: string) => {
     setError('');
     setRegistrationNotice('');
+    setInfoNotice('');
     setLoading(true);
     try {
       const user = await login(loginEmail, loginPass);
@@ -107,238 +114,412 @@ const LoginPage: React.FC = () => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    performLogin(email, password);
+    performLogin(email.trim(), password);
   };
 
-  const handleQuickRoleLogin = (accEmail: string, roleLabel: string) => {
+  const handleQuickRoleLogin = async (accEmail: string, roleLabel: string, roleKey: string) => {
     setEmail(accEmail);
     setPassword('Hospital@2024');
     setLoadingRole(roleLabel);
-    performLogin(accEmail, 'Hospital@2024');
+    setShowQuickAccessModal(false);
+    try {
+      await performLogin(accEmail, 'Hospital@2024');
+    } catch {
+      if (typeof demoSwitchRole === 'function') {
+        setError('');
+        setLoading(true);
+        try {
+          const switched = await demoSwitchRole(roleKey);
+          navigate(getDashboardRouteForRole(switched?.role));
+        } catch {
+          // keep error from performLogin
+        } finally {
+          setLoading(false);
+          setLoadingRole(null);
+        }
+      }
+    }
   };
 
   const demoAccounts = [
-    { label: 'System Admin', translationKey: 'role.super_admin', email: 'admin@hospital.com', icon: Shield, color: 'hover:bg-purple-50 hover:border-purple-300 text-purple-700' },
-    { label: 'Medical Director', translationKey: 'role.hospital_manager', email: 'manager@hospital.com', icon: Building2, color: 'hover:bg-sky-50 hover:border-sky-300 text-sky-700' },
-    { label: 'Doctor', translationKey: 'role.doctor', email: 'doctor@hospital.com', icon: Stethoscope, color: 'hover:bg-emerald-50 hover:border-emerald-300 text-emerald-700' },
-    { label: 'Nurse / Triage', translationKey: 'role.nurse', email: 'nurse@hospital.com', icon: HeartPulse, color: 'hover:bg-rose-50 hover:border-rose-300 text-rose-700' },
-    { label: 'Receptionist', translationKey: 'role.receptionist', email: 'reception@hospital.com', icon: Receipt, color: 'hover:bg-indigo-50 hover:border-indigo-300 text-indigo-700' },
-    { label: 'Cashier POS', translationKey: 'role.cashier', email: 'cashier@hospital.com', icon: DollarSign, color: 'hover:bg-amber-50 hover:border-amber-300 text-amber-700' },
-    { label: 'Lab Tech', translationKey: 'role.lab_tech', email: 'labtech@hospital.com', icon: FlaskConical, color: 'hover:bg-cyan-50 hover:border-cyan-300 text-cyan-700' },
-    { label: 'Pharmacist', translationKey: 'role.pharmacist', email: 'pharmacist@hospital.com', icon: Pill, color: 'hover:bg-teal-50 hover:border-teal-300 text-teal-700' },
-    { label: 'Patient Portal', translationKey: 'role.patient', email: 'patient@hospital.com', icon: User, color: 'hover:bg-violet-50 hover:border-violet-300 text-violet-700' },
+    { label: 'Super Admin', role: 'super_admin', email: 'superadmin@hospital.com', icon: Shield },
+    { label: 'Medical Director', role: 'hospital_manager', email: 'manager@hospital.com', icon: Building2 },
+    { label: 'Doctor', role: 'doctor', email: 'doctor@hospital.com', icon: Stethoscope },
+    { label: 'Nurse / Triage', role: 'nurse', email: 'nurse@hospital.com', icon: HeartPulse },
+    { label: 'Receptionist', role: 'receptionist', email: 'reception@hospital.com', icon: Receipt },
+    { label: 'Cashier POS', role: 'cashier', email: 'cashier@hospital.com', icon: Banknote },
+    { label: 'Lab Tech', role: 'lab_technician', email: 'labtech@hospital.com', icon: FlaskConical },
+    { label: 'Pharmacist', role: 'pharmacist', email: 'pharmacist@hospital.com', icon: Pill },
+    { label: 'Patient Portal', role: 'patient', email: 'patient@hospital.com', icon: User },
+  ];
+
+  const pillars = [
+    { icon: Users, label: 'Quality Care' },
+    { icon: Cpu, label: 'Advanced\nTechnology' },
+    { icon: HeartHandshake, label: 'Better Tomorrow' },
   ];
 
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-slate-950 flex items-center justify-center px-3 sm:px-6 py-6 sm:py-10 transition-colors">
-      <div className="w-full max-w-5xl bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-2 border border-slate-200 dark:border-slate-800">
+    <div className="min-h-screen lg:h-screen w-full relative overflow-x-hidden lg:overflow-hidden bg-blue-50 dark:bg-slate-950 flex flex-col justify-between transition-colors">
+      {/* Full-Screen Hospital Background Image */}
+      <img
+        src="/images/hms-login-hero.jpg"
+        alt="Alem Ketema Enat Hospital exterior"
+        className="absolute inset-0 w-full h-full object-cover object-[24%_48%] lg:object-[18%_45%] select-none pointer-events-none dark:opacity-35"
+      />
 
-        {/* Brand / Illustration panel */}
-        <div className="hidden lg:flex flex-col items-start justify-between p-10 bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950 text-white relative overflow-hidden">
-          <div className="relative z-10 space-y-6">
-            <div className="flex items-center gap-3">
-              <div className="w-14 h-14 bg-emerald-500/20 border border-emerald-400/30 rounded-2xl flex items-center justify-center shadow-lg">
-                <Stethoscope className="w-7 h-7 text-emerald-400" />
-              </div>
-              <div>
-                <h2 className="text-xl font-extrabold tracking-tight">
-                  {language === 'am' ? 'አለም ከተማ እናት' : 'Alem Ketema Enat'}
-                </h2>
-                <p className="text-xs text-emerald-400 font-bold uppercase tracking-wider">
-                  {language === 'am' ? 'የሆስፒታል አስተዳደር ሲስተም' : 'Hospital Management System'}
-                </p>
-              </div>
-            </div>
+      {/* Top-Left Soft Sky Readability Feather (keeps building & signage crystal-clear) */}
+      <div
+        className="absolute inset-0 pointer-events-none"
+        style={{
+          background: isDark
+            ? 'linear-gradient(115deg, rgba(15,23,42,0.88) 0%, rgba(15,23,42,0.45) 50%, rgba(15,23,42,0.85) 100%)'
+            : 'radial-gradient(ellipse at 14% 18%, rgba(242,248,255,0.88) 0%, rgba(242,248,255,0.52) 28%, rgba(242,248,255,0) 56%)',
+        }}
+      />
 
-            <div className="mt-4 max-w-sm">
-              <span className="inline-block px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 mb-3">
-                {t('auth.role_guarded', 'Role-Guarded Workbench Access')}
-              </span>
-              <h3 className="text-3xl font-black leading-tight text-white">
-                {t('auth.portal_sign_in', 'Clinical Portal Sign In')}
-              </h3>
-              <p className="mt-2 text-xs text-slate-300 leading-relaxed">
-                {t('auth.portal_desc', 'Seamless role switching between Doctor Consultation, Triage Nurse Desk, Reception Invoicing, Pathology Lab, Pharmacy Dispensing, and Cashier POS.')}
-              </p>
+      {/* Graceful Curved Right White/Ice-Blue Swoop Backdrop (lg+) */}
+      <svg
+        viewBox="0 0 640 900"
+        preserveAspectRatio="none"
+        className="hidden lg:block pointer-events-none absolute top-0 right-0 h-full w-[50%] xl:w-[46%] z-[1]"
+        aria-hidden="true"
+      >
+        {/* Outer soft icy-blue ribbon border */}
+        <path
+          d="M120,0 C15,240 25,620 40,900 L640,900 L640,0 Z"
+          fill={isDark ? 'rgba(30, 41, 59, 0.72)' : 'rgba(226, 239, 255, 0.82)'}
+        />
+        {/* Inner crisp white/dark curved canvas */}
+        <path
+          d="M155,0 C55,250 65,630 85,900 L640,900 L640,0 Z"
+          fill={isDark ? '#0b1220' : '#f8fbff'}
+        />
+      </svg>
+
+      {/* Main Content Area (Left Hero + Right Floating Login Card) */}
+      <div className="relative z-20 flex-1 w-full max-w-[1440px] mx-auto px-5 sm:px-10 lg:px-12 py-5 lg:py-6 lg:pb-12 grid grid-cols-1 lg:grid-cols-12 items-center gap-6">
+
+        {/* ── LEFT HERO BRAND & HEADLINE (7 cols) ────────────────────── */}
+        <div className="hidden lg:flex lg:col-span-7 flex-col justify-start self-start pt-2 xl:pt-5 pr-6">
+          {/* Brand Header Lockup */}
+          <div className="flex items-center gap-4">
+            <svg viewBox="0 0 64 58" className="w-12 h-11 drop-shadow-sm shrink-0" aria-hidden="true">
+              <path
+                d="M32 54.5C30.8 54.5 29.7 54 28.9 53.2C20.1 45 6 33.4 6 19.6C6 10.7 13 3.8 21.8 3.8C26.5 3.8 30.8 5.9 33.6 9.3C36.4 5.9 40.7 3.8 45.4 3.8C54.2 3.8 61.2 10.7 61.2 19.6C61.2 33.4 47.1 45 38.3 53.2C37.5 54 36.4 54.5 35.2 54.5H32Z"
+                fill="hsl(var(--theme-hue, 222), var(--theme-saturation, 60%), 48%)"
+              />
+              <polyline
+                points="11,26 21,26 25.5,16.5 31,34 36,20.5 40,26 53,26"
+                fill="none"
+                stroke="#ffffff"
+                strokeWidth="3.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            <div className="w-px h-10 bg-blue-950/20 dark:bg-white/25" />
+            <div>
+              <div className="text-[30px] font-black tracking-tight text-blue-950 dark:text-white leading-none">
+                HMS
+              </div>
+              <div className="text-xs font-semibold text-blue-900 dark:text-blue-200 mt-1">
+                Alem Ketema Enat Hospital
+              </div>
             </div>
           </div>
 
-          {/* Hospital Preview image */}
-          <div className="relative z-10 w-full mt-6">
-            <div className="w-full h-44 rounded-2xl overflow-hidden shadow-xl border border-emerald-500/20">
-              {!imgError ? (
-                <img
-                  src="/images/hospital.jpg.webp"
-                  alt="Alem Ketema Enat Hospital"
-                  onError={() => setImgError(true)}
-                  className="w-full h-full object-cover block"
-                />
-              ) : (
-                <div className="w-full h-full bg-slate-800 flex items-center justify-center text-slate-300 p-4 text-center">
-                  <div>
-                    <p className="font-extrabold text-sm text-emerald-400">Alem Ketema Enat Hospital</p>
-                    <p className="text-xs text-slate-400 mt-1">North Shoa Zone, Amhara Region</p>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="relative z-10 w-full flex items-center justify-between text-slate-400 text-[11px] pt-4 border-t border-slate-800">
-            <span>© 2026 HMS Platform</span>
-            <span>Version 2.4.0 (ETH)</span>
+          {/* Two-Tone Hero Headline */}
+          <div className="mt-10 max-w-xl">
+            <h2 className="text-4xl xl:text-[44px] font-extrabold leading-[1.15] tracking-tight drop-shadow-[0_1px_1px_rgba(255,255,255,0.65)] dark:drop-shadow-none">
+              <span className="text-blue-950 dark:text-white">Better Healthcare,</span>
+              <br />
+              <span className="text-primary dark:text-blue-400">A Healthier Community.</span>
+            </h2>
+            <p className="mt-3 text-base font-medium text-blue-950/85 dark:text-slate-200">
+              Smart. Integrated. Patient-Centered.
+            </p>
+            <div className="mt-3.5 w-12 h-1 rounded-full bg-primary" />
           </div>
         </div>
 
-        {/* Form & 1-Click Actor Switcher Panel */}
-        <div className="p-5 sm:p-8 lg:p-10 flex flex-col justify-between">
-          <div>
-            {/* Mobile Header Branding (Visible on mobile/tablet when left visual panel is hidden) */}
-            <div className="lg:hidden flex items-center justify-between pb-4 mb-4 border-b border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 bg-emerald-500/20 border border-emerald-400/30 rounded-xl flex items-center justify-center text-emerald-500">
-                  <Stethoscope className="w-5 h-5" />
-                </div>
-                <div>
-                  <p className="text-xs font-extrabold text-slate-900 dark:text-white leading-tight">
-                    {language === 'am' ? 'አለም ከተማ እናት' : 'Alem Ketema Enat'}
-                  </p>
-                  <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold uppercase tracking-wider">
-                    {language === 'am' ? 'የሆስፒታል አስተዳደር' : 'Hospital HMS'}
-                  </p>
-                </div>
-              </div>
+        {/* ── RIGHT FLOATING SIGN-IN CARD (5 cols) ────────────────────── */}
+        <div className="lg:col-span-5 flex items-center justify-center lg:justify-end xl:pr-2">
+          <div className="w-full max-w-[445px] xl:max-w-[465px] bg-white dark:bg-slate-900 rounded-[28px] shadow-[0_24px_70px_-14px_rgba(37,83,214,0.22)] border border-blue-100/90 dark:border-slate-800 p-6 sm:p-7 xl:p-8">
+            {/* Mobile compact brand title */}
+            <div className="flex lg:hidden items-center justify-center gap-2 mb-3 text-xs font-bold text-primary dark:text-blue-400">
+              <HeartPulse className="w-4 h-4" />
+              <span>Alem Ketema Enat Hospital</span>
             </div>
 
-            <div className="flex items-start justify-between gap-4 mb-5 sm:mb-6">
-              <div>
-                <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
-                  {t('auth.login_title', 'Account Login')}
-                </h1>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                  {t('auth.login_subtitle', 'Enter your credentials or click any 1-Click Actor Account below.')}
-                </p>
+            {/* Top Circular Lock Emblem */}
+            <div className="flex flex-col items-center text-center mb-4">
+              <div className="w-14 h-14 rounded-full bg-blue-50 dark:bg-blue-950/70 border border-blue-100 dark:border-blue-800/80 flex items-center justify-center mb-2.5 shadow-inner">
+                <div className="w-8 h-8 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shadow-md shadow-primary/30">
+                  <Lock className="w-4 h-4" />
+                </div>
               </div>
+              <h1 className="text-2xl font-extrabold text-blue-950 dark:text-white tracking-tight">
+                Welcome Back!
+              </h1>
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                Sign in to your HMS account
+              </p>
+              <span className="sr-only">Alem Ketema Enat Hospital</span>
             </div>
 
             {registrationNotice && (
-              <div className="flex items-start gap-2.5 p-3.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-700/60 rounded-2xl mb-5" role="status">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0 mt-0.5" />
-                <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">{registrationNotice}</p>
+              <div className="flex items-start gap-2.5 p-3 bg-green-50 dark:bg-green-950/50 border border-green-300 dark:border-green-700 rounded-xl mb-4" role="status">
+                <CheckCircle2 className="w-4 h-4 text-green-600 dark:text-green-400 flex-shrink-0 mt-0.5" />
+                <p className="text-xs font-semibold text-green-800 dark:text-green-200">{registrationNotice}</p>
+              </div>
+            )}
+
+            {infoNotice && (
+              <div className="flex items-start gap-2.5 p-3 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 rounded-xl mb-4" role="status">
+                <AlertCircle className="w-4 h-4 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" />
+                <p className="text-xs font-semibold text-blue-700 dark:text-blue-300">{infoNotice}</p>
               </div>
             )}
 
             {error && (
-              <div className="flex items-start gap-2.5 p-3.5 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-2xl mb-5" role="alert">
+              <div className="flex items-start gap-2.5 p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-xl mb-4" role="alert">
                 <AlertCircle className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />
                 <p className="text-xs font-semibold text-red-600 dark:text-red-300">{error}</p>
               </div>
             )}
 
-            <form onSubmit={handleSubmit} aria-label="login form" className="space-y-4">
+            <form onSubmit={handleSubmit} aria-label="login form" className="space-y-3">
               <div>
-                <label htmlFor="email" className="block text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1">
+                <label htmlFor="email" className="sr-only">
                   {t('auth.email', 'Email Address')}
                 </label>
-                <input
-                  id="email" type="email" required
-                  value={email} onChange={e => setEmail(e.target.value)}
-                  placeholder="user@hospital.com"
-                  className="w-full px-4 py-2.5 sm:py-3 border-2 border-slate-200 dark:border-slate-700 rounded-2xl text-sm font-medium dark:bg-slate-800 dark:text-white focus:ring-4 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
-                />
+                <div className="relative">
+                  <User className="w-4 h-4 text-primary/80 dark:text-blue-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    id="email"
+                    type="email"
+                    required
+                    value={email}
+                    onChange={e => setEmail(e.target.value)}
+                    placeholder="Email Address"
+                    className="w-full pl-10 pr-3.5 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary transition-all"
+                  />
+                </div>
               </div>
 
               <div>
-                <label htmlFor="password" className="block text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1">
+                <label htmlFor="password" className="sr-only">
                   {t('auth.password', 'Password')}
                 </label>
                 <div className="relative">
+                  <Lock className="w-4 h-4 text-primary/80 dark:text-blue-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
-                    id="password" type={showPassword ? 'text' : 'password'} required
-                    value={password} onChange={e => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full px-4 py-2.5 sm:py-3 pr-11 border-2 border-slate-200 dark:border-slate-700 rounded-2xl text-sm font-medium dark:bg-slate-800 dark:text-white focus:ring-4 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all"
+                    id="password"
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    value={password}
+                    onChange={e => setPassword(e.target.value)}
+                    placeholder="Password"
+                    className="w-full pl-10 pr-10 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary transition-all"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-primary dark:hover:text-slate-200 cursor-pointer"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
               </div>
 
-              <button type="submit" disabled={loading}
-                className="w-full py-3 sm:py-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-extrabold rounded-2xl text-sm shadow-xl transition-all disabled:opacity-60 flex items-center justify-center gap-2">
+              {/* Remember Me & Forgot Password */}
+              <div className="flex items-center justify-between text-xs pt-0.5">
+                <label className="inline-flex items-center gap-2 text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    className="w-4 h-4 rounded border-slate-300 text-primary focus:ring-primary accent-primary"
+                  />
+                  <span>Remember me</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setInfoNotice('Please contact your Hospital System Administrator to reset your password.')}
+                  className="font-semibold text-primary dark:text-blue-400 hover:underline cursor-pointer"
+                >
+                  Forgot Password?
+                </button>
+              </div>
+
+              {/* Primary Sign In CTA */}
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-3 bg-primary hover:bg-blue-700 text-primary-foreground font-bold rounded-xl text-sm shadow-lg shadow-primary/30 transition-all disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
+              >
                 {loading && !loadingRole ? (
-                  <><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> {t('auth.signing_in', 'Signing in...')}</>
-                ) : t('auth.sign_in', 'Sign In to Dashboard')}
+                  <>
+                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    <span>{t('auth.signing_in', 'Signing in...')}</span>
+                  </>
+                ) : (
+                  <>
+                    <ArrowRight className="w-4 h-4" />
+                    <span>Sign In</span>
+                  </>
+                )}
               </button>
             </form>
 
-            {/* Quick Demo Actor Accounts */}
-            <div className="mt-5 sm:mt-6 p-3.5 sm:p-4 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 rounded-2xl space-y-2.5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
-                <p className="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
-                  <Zap className="w-4 h-4 text-amber-500 fill-current" />
-                  {t('auth.instant_actors', 'Instant 1-Click Actor Logins')}
-                </p>
-                <span className="text-[10px] font-mono bg-slate-200 dark:bg-slate-700 px-2 py-0.5 rounded text-slate-600 dark:text-slate-300 self-start sm:self-auto">
-                  Password: Hospital@2024
-                </span>
-              </div>
+            {/* OR Divider */}
+            <div className="relative flex items-center justify-center my-3.5">
+              <div className="w-full border-t border-slate-200 dark:border-slate-800" />
+              <span className="px-3 bg-white dark:bg-slate-900 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                OR
+              </span>
+              <div className="w-full border-t border-slate-200 dark:border-slate-800" />
+            </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {demoAccounts.map(acc => {
-                  const Icon = acc.icon;
-                  const isLoadingThis = loadingRole === acc.label;
-                  const translatedLabel = t(acc.translationKey, acc.label);
-                  const isSuperAdmin = acc.email === 'admin@hospital.com' || acc.email === 'superadmin@hospital.com';
+            {/* Secondary QR / Role Access Button */}
+            <button
+              type="button"
+              onClick={() => setShowQuickAccessModal(true)}
+              className="w-full py-2.5 px-4 bg-white dark:bg-slate-800/80 hover:bg-blue-50/70 dark:hover:bg-slate-800 border border-slate-200 hover:border-blue-200 dark:border-slate-700 rounded-xl text-xs font-bold text-blue-950 dark:text-slate-200 shadow-2xs transition flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <QrCode className="w-4 h-4 text-primary dark:text-blue-400" />
+              <span>Login with QR Code</span>
+            </button>
 
-                  return (
-                    <button
-                      key={acc.email}
-                      type="button"
-                      disabled={loading}
-                      onClick={() => handleQuickRoleLogin(acc.email, acc.label)}
-                      className={`px-3.5 py-2.5 bg-white dark:bg-slate-800 border rounded-xl text-xs font-bold transition-all text-left flex items-center justify-between group shadow-xs hover:shadow-sm disabled:opacity-50 ${
-                        isSuperAdmin
-                          ? 'border-purple-300 dark:border-purple-800/80 bg-purple-50/40 dark:bg-purple-950/20 text-purple-800 dark:text-purple-300 hover:bg-purple-100/60 dark:hover:bg-purple-900/30'
-                          : `border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 ${acc.color}`
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 truncate">
-                        <Icon className={`w-4 h-4 flex-shrink-0 transition-colors ${isSuperAdmin ? 'text-purple-600 dark:text-purple-400' : 'text-slate-400 group-hover:text-current'}`} />
-                        <span className="truncate">{translatedLabel}</span>
-                        {isSuperAdmin && (
-                          <span className="hidden sm:inline-block ml-1 px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-purple-200/80 dark:bg-purple-900/60 text-purple-800 dark:text-purple-200">
-                            Executive
-                          </span>
-                        )}
-                      </div>
-                      {isLoadingThis ? (
-                        <div className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin flex-shrink-0" />
-                      ) : (
-                        <ArrowRight className="w-3 h-3 text-slate-300 group-hover:text-current group-hover:translate-x-0.5 transition-all flex-shrink-0" />
-                      )}
-                    </button>
-                  );
-                })}
+            {/* Footer Security Badge & Back to Site */}
+            <div className="mt-4 pt-1 flex flex-col items-center gap-1 text-center">
+              <div className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-950/80 dark:text-slate-300">
+                <ShieldCheck className="w-4 h-4 text-primary dark:text-blue-400" />
+                <span>Secure & Encrypted Access</span>
               </div>
+              <Link to="/home" className="text-[11px] font-semibold text-slate-400 hover:text-primary transition-colors">
+                ← Back to Hospital Main Website
+              </Link>
             </div>
           </div>
+        </div>
+      </div>
 
-          {/* Footer note */}
-          <div className="mt-5 sm:mt-6 text-center text-xs text-slate-500 dark:text-slate-400">
-            <Link to="/home" className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 hover:underline font-bold">
-              ← {t('auth.back_to_site', 'Back to Hospital Main Website')}
-            </Link>
+      {/* ── BOTTOM SWEEPING CURVED HEALTHCARE BLUE RIBBON & FOOTER BAR ── */}
+      <div className="relative lg:absolute lg:bottom-0 lg:inset-x-0 z-10 w-full pointer-events-none select-none">
+        {/* Sweeping Wave Curve rising on the left */}
+        <svg
+          viewBox="0 0 1440 150"
+          preserveAspectRatio="none"
+          className="hidden lg:block w-full h-24 xl:h-28 -mb-1"
+          aria-hidden="true"
+        >
+          {/* Bright Healthcare Blue upper swoosh */}
+          <path
+            d="M0,12 C280,10 640,95 1060,138 L1440,145 L1440,150 L0,150 Z"
+            fill="hsl(var(--theme-hue, 222), var(--theme-saturation, 60%), 54%)"
+          />
+          {/* Deep Royal Healthcare Blue main curve */}
+          <path
+            d="M0,36 C300,32 680,105 1120,142 L1440,148 L1440,150 L0,150 Z"
+            fill="hsl(var(--theme-hue, 222), calc(var(--theme-saturation, 60%) * 0.9), 36%)"
+          />
+        </svg>
+
+        {/* Left Pillars Strip floating over the deep curve */}
+        <div
+          className="hidden lg:block absolute left-10 xl:left-14 bottom-12 z-20 text-white"
+        >
+          <div className="flex items-center gap-6">
+            {pillars.map((item, idx) => {
+              const Icon = item.icon;
+              return (
+                <React.Fragment key={item.label}>
+                  {idx > 0 && <div className="w-px h-8 bg-white/25" />}
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-full bg-white/15 border border-white/25 flex items-center justify-center">
+                      <Icon className="w-4 h-4 text-white" />
+                    </div>
+                    <span className="text-xs font-medium text-white/95 whitespace-pre-line leading-tight">
+                      {item.label}
+                    </span>
+                  </div>
+                </React.Fragment>
+              );
+            })}
           </div>
         </div>
 
+        {/* Bottom-most full-width tagline strip */}
+        <div
+          className="w-full py-2.5 px-4 text-center text-white text-xs font-medium tracking-wide border-t border-white/15"
+          style={{
+            background:
+              'linear-gradient(90deg, hsl(var(--theme-hue, 222), calc(var(--theme-saturation, 60%) * 0.9), 24%) 0%, hsl(var(--theme-hue, 222), calc(var(--theme-saturation, 60%) * 0.9), 31%) 50%, hsl(var(--theme-hue, 222), calc(var(--theme-saturation, 60%) * 0.9), 24%) 100%)',
+          }}
+        >
+          <span>Alem Ketema Enat Hospital</span>
+          <span className="mx-2 opacity-60">—</span>
+          <span className="italic opacity-90">Your Health, Our Priority</span>
+        </div>
       </div>
+
+      {/* ── Quick Role Access Modal ─────────────────────────────────── */}
+      {showQuickAccessModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
+          onClick={() => setShowQuickAccessModal(false)}
+        >
+          <div
+            className="w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div className="flex items-center gap-2">
+                <Zap className="w-4 h-4 text-primary" />
+                <h3 className="text-sm font-extrabold text-blue-950 dark:text-white">
+                  Quick Role Access
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowQuickAccessModal(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {demoAccounts.map(acc => {
+                const Icon = acc.icon;
+                const isLoadingThis = loadingRole === acc.label;
+                return (
+                  <button
+                    key={acc.email}
+                    type="button"
+                    disabled={loading}
+                    onClick={() => handleQuickRoleLogin(acc.email, acc.label, acc.role)}
+                    className="px-3.5 py-2.5 bg-blue-50/50 dark:bg-slate-800 hover:bg-blue-100/70 dark:hover:bg-slate-700 border border-blue-100 dark:border-slate-700 rounded-xl text-xs font-bold text-blue-950 dark:text-slate-200 transition flex items-center justify-between cursor-pointer disabled:opacity-50"
+                  >
+                    <span className="flex items-center gap-2 truncate">
+                      <Icon className="w-4 h-4 text-primary shrink-0" />
+                      <span className="truncate">{acc.label}</span>
+                    </span>
+                    {isLoadingThis ? (
+                      <div className="w-3.5 h-3.5 border-2 border-primary border-t-transparent rounded-full animate-spin shrink-0" />
+                    ) : (
+                      <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Force Password Change Modal */}
       {showPasswordChangeModal && (
@@ -398,31 +579,26 @@ const LoginPage: React.FC = () => {
                   required
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Re-type new password"
+                  placeholder="Re-enter new password"
                   className="w-full px-4 py-2.5 border-2 border-slate-200 dark:border-slate-700 rounded-xl text-sm font-medium dark:bg-slate-800 dark:text-white focus:border-amber-500 focus:ring-4 focus:ring-amber-500/20"
                 />
               </div>
 
-              <div className="pt-2 flex items-center justify-end gap-2.5">
+              <div className="flex gap-3 pt-2">
                 <button
                   type="button"
                   onClick={handleCancelPasswordChange}
                   disabled={changePasswordLoading}
-                  className="px-4 py-2.5 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-all"
+                  className="flex-1 py-2.5 border-2 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold rounded-xl text-xs hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer"
                 >
-                  {t('common.cancel', 'Cancel & Sign Out')}
+                  {t('auth.cancel_logout', 'Cancel & Logout')}
                 </button>
                 <button
                   type="submit"
                   disabled={changePasswordLoading}
-                  className="px-5 py-2.5 bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-700 hover:to-amber-600 text-white text-xs font-extrabold rounded-xl shadow-lg transition-all disabled:opacity-50 flex items-center gap-2"
+                  className="flex-1 py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground font-black rounded-xl text-xs shadow-sm transition disabled:opacity-50 cursor-pointer"
                 >
-                  {changePasswordLoading ? (
-                    <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  ) : (
-                    <Lock className="w-3.5 h-3.5" />
-                  )}
-                  {t('auth.save_and_continue', 'Update & Enter Workbench')}
+                  {changePasswordLoading ? t('auth.updating', 'Updating...') : t('auth.update_and_continue', 'Update & Continue')}
                 </button>
               </div>
             </form>

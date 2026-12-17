@@ -2,19 +2,18 @@ import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { getDashboardRouteForRole } from '../utils/roleRoutes';
+import { getUserDisplayName } from '../utils/format';
 import api from '../services/api';
 import {
-  Users, Stethoscope, Activity,
-  Bed, RefreshCw, Building2, Shield,
-  CreditCard, FileText, ArrowUpRight
+  Users, Stethoscope, Calendar, CreditCard,
+  LayoutGrid, Download, RefreshCw, MoreHorizontal,
+  ArrowDown, ArrowUpRight, Eye
 } from 'lucide-react';
 import {
-  DashboardHeader,
-  WelcomeBanner,
   StatisticCard,
-  ChartCard,
   ErrorBanner
 } from '../components/common/PremiumUI';
+import { TablePagination, useClientPagination } from '../components/common/TablePagination';
 
 const DashboardAnalyticsCharts = lazy(() => import('../components/dashboard/DashboardAnalyticsCharts'));
 
@@ -36,6 +35,24 @@ interface AdminStats {
   totalDepartments: number;
 }
 
+interface DoctorRow {
+  id: number;
+  first_name: string;
+  last_name: string;
+  specialization?: string;
+  department_name?: string;
+  is_available?: boolean;
+}
+
+interface PatientRow {
+  id: number;
+  first_name: string;
+  last_name: string;
+  gender?: string;
+  blood_type?: string;
+  patient_status?: string;
+}
+
 const DashboardPage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -43,25 +60,29 @@ const DashboardPage: React.FC = () => {
   const [adminStats, setAdminStats] = useState<AdminStats | null>(null);
   const [revenueData, setRevenueData] = useState<any[]>([]);
   const [appointmentData, setAppointmentData] = useState<any[]>([]);
-  const [diseaseData, setDiseaseData] = useState<any[]>([]);
   const [patientMonthly, setPatientMonthly] = useState<any[]>([]);
+  const [topDoctors, setTopDoctors] = useState<DoctorRow[]>([]);
+  const [newPatients, setNewPatients] = useState<PatientRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [revenuePeriod, setRevenuePeriod] = useState<'week' | 'month' | 'year'>('month');
+  const [revenuePeriod, setRevenuePeriod] = useState<'week' | 'month' | 'year'>('week');
   const [error, setError] = useState<string | null>(null);
+  const doctorsPag = useClientPagination(topDoctors, 5);
+  const patientsPag = useClientPagination(newPatients, 5);
 
-  const isAdminRole = user?.role === 'super_admin' || user?.role === 'admin';
+  const isAdminRole = user?.role === 'super_admin';
 
   const fetchDashboardData = async () => {
     setLoading(true);
     setError(null);
     try {
-      const [statsRes, adminRes, revenueRes, apptRes, diseaseRes, patientRes] = await Promise.allSettled([
+      const [statsRes, adminRes, revenueRes, apptRes, patientRes, doctorsRes, patientsListRes] = await Promise.allSettled([
         api.get('/reports/dashboard-stats'),
         isAdminRole ? api.get('/admin/stats') : Promise.resolve(null as any),
         api.get(`/reports/revenue?period=${revenuePeriod}`),
         api.get('/reports/appointments'),
-        api.get('/reports/diseases'),
         api.get('/reports/patients'),
+        api.get('/doctors'),
+        api.get('/patients?limit=25'),
       ]);
 
       if (statsRes.status === 'fulfilled') setStats(statsRes.value.data.data);
@@ -75,8 +96,13 @@ const DashboardPage: React.FC = () => {
           }))
         );
       }
-      if (diseaseRes.status === 'fulfilled') setDiseaseData(diseaseRes.value.data.data.topDiseases || []);
       if (patientRes.status === 'fulfilled') setPatientMonthly(patientRes.value.data.data.monthly || []);
+      if (doctorsRes.status === 'fulfilled') {
+        setTopDoctors(doctorsRes.value.data?.data?.doctors || []);
+      }
+      if (patientsListRes.status === 'fulfilled') {
+        setNewPatients(patientsListRes.value.data?.data?.patients || []);
+      }
 
       if (statsRes.status === 'rejected' && revenueRes.status === 'rejected' && apptRes.status === 'rejected') {
         setError('Unable to load hospital telemetry metrics. Please check your connection and retry.');
@@ -101,81 +127,78 @@ const DashboardPage: React.FC = () => {
     }
   }, [user, navigate]);
 
-  const roleHeaderConfig =
-    user?.role === 'super_admin'
-      ? {
-          title: 'Hospital Executive Command Center',
-          amharicTitle: 'የሆስፒታል አመራር ማዕከል',
-          subtitle: 'Real-time clinical census, revenue intelligence, and cross-department telemetry',
-          badge: 'Super Admin',
-        }
-      : user?.role === 'admin'
-      ? {
-          title: 'Hospital Administration Dashboard',
-          amharicTitle: 'የሲስተም አስተዳደር ማዕከል',
-          subtitle: 'Staff accounts, department capacity, operational analytics, and service controls',
-          badge: 'System Admin',
-        }
-      : {
-          title: 'Medical Director Operations Dashboard',
-          amharicTitle: 'የሜዲካል ዳይሬክተር ማዕከል',
-          subtitle: 'Department capacity, inpatient admissions, board governance, and financial telemetry',
-          badge: 'Medical Director',
-        };
+  const handleExportSummary = () => {
+    const rows = [
+      ['Metric', 'Value'],
+      ['Total Patients', String(adminStats?.totalPatients ?? stats?.totalPatients ?? 0)],
+      ['Total Doctors', String(adminStats?.totalDoctors ?? stats?.activeDoctors ?? 0)],
+      ['Today Appointments', String(stats?.todayAppointments ?? 0)],
+      ['Today Revenue (ETB)', String(stats?.todayRevenue ?? 0)],
+      ['Available Beds', String(stats?.availableBeds ?? 0)],
+      ['Current Admissions', String(stats?.currentAdmissions ?? 0)],
+    ];
+    const csv = rows.map(r => r.join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `hms-dashboard-${revenuePeriod}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const getInitials = (first?: string, last?: string) =>
+    `${(first || 'U')[0]}${(last || '')[0] || ''}`.toUpperCase();
 
   return (
-    <div className="space-y-6">
-      {/* ── 1. Master Healthcare SaaS Header ─────────────────────────── */}
-      <DashboardHeader
-        title={roleHeaderConfig.title}
-        amharicTitle={roleHeaderConfig.amharicTitle}
-        subtitle={roleHeaderConfig.subtitle}
-        badge={roleHeaderConfig.badge}
-        icon={Building2}
-        actions={
-          <div className="flex items-center gap-2 flex-wrap">
-            {isAdminRole && (
-              <button
-                type="button"
-                onClick={() => navigate('/admin/users')}
-                className="h-9 px-3 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/25 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shrink-0"
-              >
-                <Shield className="w-4 h-4" />
-                <span>Staff Directory</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => navigate('/reports')}
-              className="h-9 px-3 rounded-xl bg-navy-800 hover:bg-navy-700 text-slate-200 border border-navy-700 text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer shrink-0"
-            >
-              <FileText className="w-4 h-4" />
-              <span>Analytics</span>
-            </button>
-            <button
-              type="button"
-              onClick={fetchDashboardData}
-              disabled={loading}
-              className="h-9 px-3 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white text-xs font-bold shadow-xs transition active:scale-95 disabled:opacity-50 flex items-center gap-1.5 cursor-pointer shrink-0"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              <span>Refresh</span>
-            </button>
+    <div className="space-y-5">
+      {/* ── 1. Dashboard Overview Top Row (Matching Reference Image) ── */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+            <LayoutGrid className="w-4 h-4" />
           </div>
-        }
-      />
+          <div>
+            <h1 className="text-lg sm:text-xl font-bold text-foreground tracking-tight leading-tight">
+              Welcome, {getUserDisplayName(user)}
+            </h1>
+            <p className="text-xs text-muted-foreground">Dashboard Overview</p>
+          </div>
+        </div>
 
-      {/* ── 2. Luminous Welcome Banner ───────────────────────────────── */}
-      <WelcomeBanner
-        userName={`${user?.firstName || 'Staff'} ${user?.lastName || ''}`}
-        roleName={user?.role === 'hospital_manager' ? 'Medical Director' : (user?.role?.replace(/_/g, ' ') || 'Executive')}
-        departmentName="North Shewa Healthcare Network"
-        metrics={[
-          { label: 'Active Beds', value: stats?.availableBeds ?? '—' },
-          { label: 'Admissions', value: stats?.currentAdmissions ?? '—' },
-          { label: 'Revenue (ETB)', value: stats?.todayRevenue != null ? Number(stats.todayRevenue).toLocaleString() : '0' }
-        ]}
-      />
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <select
+            value={revenuePeriod}
+            onChange={(e) => setRevenuePeriod(e.target.value as 'week' | 'month' | 'year')}
+            aria-label="Report period"
+            className="h-9 px-3 rounded-xl bg-card border border-border text-xs font-semibold text-foreground shadow-2xs focus:outline-none focus:ring-2 focus:ring-ring cursor-pointer"
+          >
+            <option value="week">Last Week</option>
+            <option value="month">Last Month</option>
+            <option value="year">This Year</option>
+          </select>
+
+          <button
+            type="button"
+            onClick={handleExportSummary}
+            className="h-9 px-4 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold shadow-xs transition active:scale-95 flex items-center gap-1.5 cursor-pointer"
+          >
+            <span>Export</span>
+            <Download className="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={fetchDashboardData}
+            disabled={loading}
+            title="Refresh Dashboard"
+            aria-label="Refresh Dashboard"
+            className="h-9 w-9 rounded-xl bg-card hover:bg-secondary border border-border text-muted-foreground hover:text-foreground transition flex items-center justify-center cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-primary' : ''}`} />
+          </button>
+        </div>
+      </div>
 
       {error && (
         <ErrorBanner
@@ -187,86 +210,55 @@ const DashboardPage: React.FC = () => {
         />
       )}
 
-      {/* ── 3. Luminous Gradient Statistic Cards ─────────────────────── */}
-      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-7 gap-3 sm:gap-4">
+      {/* ── 2. 4 KPI Cards Row (Identical Layout to Reference Image) ── */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <StatisticCard
           title="Total Patients"
-          amharicTitle="ጠቅላላ ታካሚዎች"
-          value={adminStats?.totalPatients ?? stats?.totalPatients ?? '—'}
+          value={adminStats?.totalPatients ?? stats?.totalPatients ?? 0}
           icon={Users}
-          variant="cyan"
-          change="+14% mo"
+          variant="blue"
+          change="+14%"
           changeType="positive"
-          subtitle="Hospital Census"
+          subtitle="vs past month"
           onClick={() => navigate('/patients')}
         />
         <StatisticCard
-          title="Medical Doctors"
-          amharicTitle="ሀኪሞች"
-          value={adminStats?.totalDoctors ?? stats?.activeDoctors ?? '—'}
+          title="Total Doctors"
+          value={adminStats?.totalDoctors ?? stats?.activeDoctors ?? 0}
           icon={Stethoscope}
           variant="blue"
-          change="Full Roster"
-          changeType="neutral"
-          subtitle="Clinicians On Call"
+          change={`${adminStats?.totalDepartments ?? 8} units`}
+          changeType="positive"
+          subtitle="active roster"
           onClick={() => navigate('/doctors')}
         />
         <StatisticCard
-          title="Clinical Units"
-          amharicTitle="ክፍሎች"
-          value={adminStats?.totalDepartments ?? 8}
-          icon={Building2}
-          variant="purple"
-          subtitle="Departments"
-          onClick={() => navigate('/departments-admin')}
-        />
-        <StatisticCard
-          title="Admissions"
-          amharicTitle="የተኛ ታካሚ"
-          value={stats?.currentAdmissions ?? '—'}
-          icon={Activity}
-          variant="teal"
-          change="Inpatient"
+          title="Appointments"
+          value={stats?.todayAppointments ?? 0}
+          icon={Calendar}
+          variant="blue"
+          change={`${stats?.currentAdmissions ?? 0} admitted`}
           changeType="neutral"
-          subtitle="Ward Census"
-          onClick={() => navigate('/admissions')}
+          subtitle={`${stats?.availableBeds ?? 0} beds free`}
+          onClick={() => navigate('/appointments')}
         />
         <StatisticCard
-          title="Available Beds"
-          amharicTitle="ክፍት አልጋ"
-          value={stats?.availableBeds ?? '—'}
-          icon={Bed}
-          variant="amber"
-          subtitle="Ward Capacity"
-          onClick={() => navigate('/beds')}
-        />
-        <StatisticCard
-          title="Staff on Duty"
-          amharicTitle="ሰራተኞች"
-          value={adminStats?.activeUsers ?? '—'}
-          icon={Shield}
-          variant="cyan"
-          subtitle="Authenticated"
-          onClick={() => navigate('/user-management')}
-        />
-        <StatisticCard
-          title="Today's Revenue"
-          amharicTitle="የዛሬ ገቢ"
-          value={stats?.todayRevenue != null ? `ETB ${Number(stats.todayRevenue).toLocaleString()}` : 'ETB 0'}
+          title="Total Earnings"
+          value={`ETB ${Number(stats?.todayRevenue ?? 0).toLocaleString()}`}
           icon={CreditCard}
-          variant="teal"
-          change="TeleBirr/Cash"
+          variant="blue"
+          change={`${stats?.pendingInvoices ?? 0} pending`}
           changeType="positive"
-          subtitle="Reconciled"
+          subtitle="today's collections"
           onClick={() => navigate('/finance-reports')}
         />
       </div>
 
-      {/* ── 4. Lazy-Loaded Clinical & Financial Telemetry Charts ──── */}
+      {/* ── 3. Middle Analytics Row (Donut + Bar + Revenue Stream) ──── */}
       <Suspense fallback={
-        <div className="h-72 rounded-2xl bg-slate-900/40 border border-slate-800/80 animate-pulse flex flex-col items-center justify-center p-6 space-y-3">
-          <div className="w-8 h-8 rounded-full border-2 border-cyan-500 border-t-transparent animate-spin" />
-          <p className="text-xs text-slate-400 font-medium">Hydrating visual analytics telemetry...</p>
+        <div className="h-72 rounded-2xl bg-card border border-border animate-pulse flex flex-col items-center justify-center p-6 space-y-3">
+          <div className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+          <p className="text-xs text-muted-foreground font-medium">Loading visual analytics...</p>
         </div>
       }>
         <DashboardAnalyticsCharts
@@ -276,46 +268,207 @@ const DashboardPage: React.FC = () => {
           revenueData={revenueData}
           appointmentData={appointmentData}
           patientMonthly={patientMonthly}
+          totalPatients={adminStats?.totalPatients ?? stats?.totalPatients ?? 0}
+          totalStaff={adminStats?.activeUsers ?? 0}
+          onNavigatePatients={() => navigate('/patients')}
+          onNavigateReports={() => navigate('/reports')}
         />
       </Suspense>
 
-      {/* ── 6. Morbidity & Disease Analytics ─────────────────────────── */}
-      {diseaseData.length > 0 && (
-        <ChartCard
-          title="Top Clinical Morbidities & Diagnoses"
-          subtitle="Prevalence of clinical conditions recorded across Outpatient & Emergency consultations"
-          actions={
+      {/* ── 4. Bottom Two-Column Tables (Top Doctors & New Patients) ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        {/* Top Doctors Table Card */}
+        <div className="rounded-2xl bg-card border border-border p-5 shadow-2xs">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-base font-bold text-foreground tracking-tight">Top Doctors</h3>
             <button
-              onClick={() => navigate('/reports')}
-              className="text-xs font-bold text-cyan-600 dark:text-cyan-400 flex items-center gap-1 hover:underline cursor-pointer"
+              type="button"
+              onClick={() => navigate('/doctors')}
+              className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary transition cursor-pointer"
+              title="View All Doctors"
             >
-              <span>Full Morbidity Report</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
+              <MoreHorizontal className="w-4 h-4" />
             </button>
-          }
-        >
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-            {diseaseData.slice(0, 8).map((d: any, i: number) => {
-              const maxCount = parseInt(diseaseData[0]?.count || 1);
-              const pct = Math.min(100, Math.round(((parseInt(d.count) || 0) / maxCount) * 100));
-              return (
-                <div key={i} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-white/5 space-y-1.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-slate-800 dark:text-slate-200 truncate">{d.disease_name}</span>
-                    <span className="font-mono font-bold text-cyan-600 dark:text-cyan-400">{d.count} cases</span>
-                  </div>
-                  <div className="w-full bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-blue-600 transition-all duration-500"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
           </div>
-        </ChartCard>
-      )}
+
+          <div className="rounded-xl border border-border bg-card overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="bg-primary text-primary-foreground">
+                    <th className="px-4 py-3 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1">Doctors <ArrowDown className="w-3 h-3" /></span>
+                    </th>
+                    <th className="px-4 py-3 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1">Department <ArrowDown className="w-3 h-3" /></span>
+                    </th>
+                    <th className="px-4 py-3 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Status</th>
+                    <th className="px-4 py-3 text-right text-xs font-bold tracking-wide select-none whitespace-nowrap">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border text-xs">
+                  {doctorsPag.totalItems === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">
+                        {loading ? 'Loading doctors...' : 'No doctors found'}
+                      </td>
+                    </tr>
+                  ) : (
+                    doctorsPag.paginatedItems.map((doc) => {
+                      const isActive = doc.is_available !== false;
+                      return (
+                        <tr key={doc.id} className="hover:bg-primary/[0.03] transition-colors">
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-2.5">
+                              <div className="w-8 h-8 rounded-full bg-primary/10 text-primary font-bold text-[11px] flex items-center justify-center shrink-0">
+                                {getInitials(doc.first_name, doc.last_name)}
+                              </div>
+                              <span className="font-semibold text-foreground truncate max-w-[140px]">
+                                Dr. {doc.first_name} {doc.last_name}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-muted-foreground truncate max-w-[150px]">
+                            {doc.department_name || doc.specialization || 'General Medicine'}
+                          </td>
+                          <td className="px-4 py-3">
+                            <span
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                                isActive
+                                  ? 'bg-primary/10 text-primary'
+                                  : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                              }`}
+                            >
+                              <span className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-primary' : 'bg-rose-500'}`} />
+                              {isActive ? 'Active' : 'Inactive'}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() => navigate('/doctors')}
+                              className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition cursor-pointer"
+                              title="Open Doctor Directory"
+                            >
+                              <ArrowUpRight className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+            <TablePagination
+              page={doctorsPag.page}
+              limit={doctorsPag.limit}
+              totalItems={doctorsPag.totalItems}
+              onPageChange={doctorsPag.setPage}
+              onLimitChange={doctorsPag.setLimit}
+              pageSizeOptions={[5, 10, 25]}
+              itemLabel="doctors"
+              roundedFooter={false}
+            />
+          </div>
+        </div>
+
+        {/* New Patients Table Card */}
+        <div className="rounded-2xl bg-card border border-border p-5 shadow-2xs">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-base font-bold text-foreground tracking-tight">New Patients</h3>
+            <button
+              type="button"
+              onClick={() => navigate('/patients')}
+              className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary transition cursor-pointer"
+              title="View All Patients"
+            >
+              <MoreHorizontal className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="rounded-xl border border-border bg-card overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="bg-primary text-primary-foreground">
+                    <th className="px-4 py-3 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1">Name <ArrowDown className="w-3 h-3" /></span>
+                    </th>
+                    <th className="px-4 py-3 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1">Blood / Info <ArrowDown className="w-3 h-3" /></span>
+                    </th>
+                    <th className="px-4 py-3 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Status</th>
+                    <th className="px-4 py-3 text-right text-xs font-bold tracking-wide select-none whitespace-nowrap">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border text-xs">
+                  {patientsPag.totalItems === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">
+                        {loading ? 'Loading patients...' : 'No recent patients found'}
+                      </td>
+                    </tr>
+                  ) : (
+                    patientsPag.paginatedItems.map((pat) => {
+                      const isInactive = (pat.patient_status || '').toLowerCase() === 'inactive';
+                      return (
+                        <tr key={pat.id} className="hover:bg-primary/[0.03] transition-colors">
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-2.5">
+                              <div className="w-8 h-8 rounded-full bg-primary/10 text-primary font-bold text-[11px] flex items-center justify-center shrink-0">
+                                {getInitials(pat.first_name, pat.last_name)}
+                              </div>
+                              <span className="font-semibold text-foreground truncate max-w-[140px]">
+                                {pat.first_name} {pat.last_name}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-muted-foreground capitalize">
+                            {[pat.gender, pat.blood_type].filter(Boolean).join(' · ') || `MRN #${pat.id}`}
+                          </td>
+                          <td className="px-4 py-3">
+                            <span
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                                !isInactive
+                                  ? 'bg-primary/10 text-primary'
+                                  : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                              }`}
+                            >
+                              <span className={`w-1.5 h-1.5 rounded-full ${!isInactive ? 'bg-primary' : 'bg-rose-500'}`} />
+                              {!isInactive ? 'Active' : 'Inactive'}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() => navigate('/patients')}
+                              className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition cursor-pointer"
+                              title="View Patient Record"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+            <TablePagination
+              page={patientsPag.page}
+              limit={patientsPag.limit}
+              totalItems={patientsPag.totalItems}
+              onPageChange={patientsPag.setPage}
+              onLimitChange={patientsPag.setLimit}
+              pageSizeOptions={[5, 10, 25]}
+              itemLabel="patients"
+              roundedFooter={false}
+            />
+          </div>
+        </div>
+      </div>
     </div>
   );
 };

@@ -12,7 +12,7 @@ import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import api from '../services/api';
 import {
-  Receipt, CreditCard, DollarSign, CheckCircle2,
+  Receipt, CreditCard, Banknote, CheckCircle2,
   RefreshCw, Printer, Clock, FileText, Smartphone,
   ChevronRight, QrCode
 } from 'lucide-react';
@@ -25,6 +25,7 @@ import WristbandScannerModal from '../components/WristbandScannerModal';
 import PatientJourneyHandoff from '../components/workflow/PatientJourneyHandoff';
 import PatientIdentityBanner from '../components/PatientIdentityBanner';
 import { DashboardHeader, StatisticCard, StatusToast } from '../components/common/PremiumUI';
+import { TablePagination, useClientPagination } from '../components/common/TablePagination';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -109,6 +110,7 @@ const CashierWorkflow: React.FC = () => {
     }
   };
   const [invoiceDetail, setInvoiceDetail] = useState<InvoiceDetail | null>(null);
+  const itemsPag = useClientPagination<any>(invoiceDetail?.items || [], 5);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
@@ -195,7 +197,6 @@ const CashierWorkflow: React.FC = () => {
       {/* ── Premium Cashier Header ─────────────────────────────────── */}
       <DashboardHeader
         title="Billing POS & Payment Processing"
-        amharicTitle="የገንዘብ ተቀባይና የክፍያ ማዕከል"
         subtitle={`Shift-based payment collection, Telebirr/CBE verification, and fiscal thermal receipts${
           activeShiftId ? ` • Shift #${activeShiftId} Active` : ''
         }`}
@@ -206,7 +207,7 @@ const CashierWorkflow: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowScannerModal(true)}
-              className="h-9 px-3.5 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-600 dark:text-cyan-300 border border-cyan-500/25 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+              className="h-9 px-3.5 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary border border-primary/25 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
             >
               <QrCode className="h-4 w-4" />
               <span>Scan Patient</span>
@@ -253,7 +254,6 @@ const CashierWorkflow: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
             <StatisticCard
               title="Pending Invoices"
-              amharicTitle="ያልተከፈሉ"
               value={encounters.length}
               icon={Receipt}
               variant="amber"
@@ -261,15 +261,13 @@ const CashierWorkflow: React.FC = () => {
             />
             <StatisticCard
               title="Outstanding Balance"
-              amharicTitle="ቀሪ ሂሳብ"
               value={`${totalPending.toLocaleString()} ETB`}
-              icon={DollarSign}
+              icon={Banknote}
               variant="rose"
               subtitle="Total receivables"
             />
             <StatisticCard
               title="Partial Payments"
-              amharicTitle="ከፊል ክፍያ"
               value={encounters.filter(e => ['partial'].includes(e.invoice_status)).length}
               icon={CreditCard}
               variant="blue"
@@ -401,27 +399,49 @@ const CashierWorkflow: React.FC = () => {
                   </div>
 
                   {/* Line items table */}
-                  <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
-                    <div className="bg-slate-50 dark:bg-slate-900 px-4 py-2 grid grid-cols-[1fr_auto_auto_auto] gap-4 text-xs font-semibold text-slate-500 uppercase tracking-wide">
-                      <span>Service/Item</span><span>Qty</span><span>Unit Price</span><span>Subtotal</span>
+                  <div className="bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="w-full border-collapse">
+                        <thead>
+                          <tr className="bg-primary text-primary-foreground">
+                            <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Service / Item</th>
+                            <th className="px-4 py-3.5 text-center text-xs font-bold tracking-wide select-none whitespace-nowrap">Qty</th>
+                            <th className="px-4 py-3.5 text-right text-xs font-bold tracking-wide select-none whitespace-nowrap">Unit Price</th>
+                            <th className="px-4 py-3.5 text-right text-xs font-bold tracking-wide select-none whitespace-nowrap">Subtotal</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border text-xs">
+                          {(invoiceDetail.items || []).length === 0 ? (
+                            <tr>
+                              <td colSpan={4} className="px-4 py-6 text-center text-muted-foreground italic">
+                                No itemised breakdown available
+                              </td>
+                            </tr>
+                          ) : itemsPag.paginatedItems.map((item: any) => (
+                            <tr key={item.id} className="hover:bg-primary/[0.03] transition-colors">
+                              <td className="px-4 py-3.5">
+                                <div className="font-semibold text-foreground">{item.description}</div>
+                                <div className="text-[11px] text-muted-foreground capitalize">{(item.source_type || '').replace('_', ' ')}</div>
+                              </td>
+                              <td className="px-4 py-3.5 text-center text-muted-foreground">{item.quantity}</td>
+                              <td className="px-4 py-3.5 text-right text-muted-foreground whitespace-nowrap">{parseFloat(item.unit_price).toLocaleString()} ETB</td>
+                              <td className="px-4 py-3.5 text-right font-bold text-foreground whitespace-nowrap">{parseFloat(item.subtotal).toLocaleString()} ETB</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
-                    <div className="divide-y divide-slate-100 dark:divide-slate-700">
-                      {(invoiceDetail.items || []).length === 0 ? (
-                        <div className="px-4 py-3 text-sm text-slate-400 italic">No itemised breakdown available</div>
-                      ) : (invoiceDetail.items || []).map((item: any) => (
-                        <div key={item.id} className="px-4 py-3 grid grid-cols-[1fr_auto_auto_auto] gap-4 items-center">
-                          <div>
-                            <div className="text-sm text-slate-900 dark:text-white">{item.description}</div>
-                            <div className="text-xs text-slate-400 capitalize">{(item.source_type || '').replace('_', ' ')}</div>
-                          </div>
-                          <div className="text-sm text-slate-600 text-center">{item.quantity}</div>
-                          <div className="text-sm text-slate-600">{parseFloat(item.unit_price).toLocaleString()} ETB</div>
-                          <div className="text-sm font-semibold text-slate-900 dark:text-white">{parseFloat(item.subtotal).toLocaleString()} ETB</div>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="bg-slate-50 dark:bg-slate-900 px-4 py-3 flex justify-end">
-                      <div className="text-base font-bold text-slate-900 dark:text-white">
+                    <TablePagination
+                      page={itemsPag.page}
+                      limit={itemsPag.limit}
+                      totalItems={itemsPag.totalItems}
+                      onPageChange={itemsPag.setPage}
+                      onLimitChange={itemsPag.setLimit}
+                      pageSizeOptions={[5, 10, 25]}
+                      itemLabel="items"
+                    />
+                    <div className="bg-muted/40 border-t border-border px-4 py-3 flex justify-end">
+                      <div className="text-sm font-bold text-foreground">
                         Total: {parseFloat(invoiceDetail.invoice.total_amount || 0).toLocaleString()} ETB
                       </div>
                     </div>
@@ -572,8 +592,8 @@ const CashierWorkflow: React.FC = () => {
                       )}
                       <div className="flex gap-3 justify-end">
                         <button type="submit" disabled={submitting}
-                          className="flex items-center gap-2 px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl disabled:opacity-50 transition">
-                          <DollarSign className="h-4 w-4" />
+                          className="flex items-center gap-2 px-6 py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-semibold rounded-xl disabled:opacity-50 transition">
+                          <Banknote className="h-4 w-4" />
                           {submitting ? 'Processing…' : 'Record Payment'}
                         </button>
                       </div>

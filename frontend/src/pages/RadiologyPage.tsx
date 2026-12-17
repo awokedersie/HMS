@@ -7,6 +7,7 @@ import {
   AlertCircle, Activity, Play, Eye, EyeOff, Sliders
 } from 'lucide-react';
 import { DashboardHeader, StatisticCard } from '../components/common/PremiumUI';
+import { TablePagination, useClientPagination } from '../components/common/TablePagination';
 
 interface LabTest {
   id: number;
@@ -191,12 +192,20 @@ const RadiologyPage: React.FC = () => {
     t.doctor_name?.toLowerCase().includes(search.toLowerCase())
   );
 
+  const {
+    page,
+    limit,
+    setPage,
+    setLimit,
+    totalItems,
+    paginatedItems: paginatedTests,
+  } = useClientPagination(filteredTests || []);
+
   return (
     <div className="space-y-6">
       {/* ── Premium Radiology Header ─────────────────────────────────── */}
       <DashboardHeader
         title="Radiology & Diagnostic Imaging"
-        amharicTitle="የራዲዮሎጂ እና የምስል ምርመራ"
         subtitle="Order medical scans, track image studies, and run AI deep CNN classifications with Grad-CAM heatmaps"
         badge="Imaging Center"
         icon={FlaskConical}
@@ -207,7 +216,7 @@ const RadiologyPage: React.FC = () => {
                 setOrderForm({ patient_id: '', test_name: 'Chest X-Ray', test_type: 'radiology', priority: 'normal', notes: '' });
                 setShowOrderModal(true);
               }}
-              className="h-9 px-4 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white rounded-xl text-xs font-bold shadow-xs transition active:scale-95 flex items-center gap-1.5 cursor-pointer"
+              className="h-9 px-4 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs font-bold shadow-xs transition active:scale-95 flex items-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>Order Diagnostic Scan</span>
@@ -220,7 +229,6 @@ const RadiologyPage: React.FC = () => {
       <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
         <StatisticCard
           title="Total Imaging Orders"
-          amharicTitle="ጠቅላላ ትእዛዞች"
           value={tests.length}
           icon={FlaskConical}
           variant="cyan"
@@ -228,7 +236,6 @@ const RadiologyPage: React.FC = () => {
         />
         <StatisticCard
           title="Awaiting Review"
-          amharicTitle="የሚጠበቁ"
           value={tests.filter(t => t.status === 'pending' || t.status === 'in_progress').length}
           icon={Activity}
           variant="amber"
@@ -236,7 +243,6 @@ const RadiologyPage: React.FC = () => {
         />
         <StatisticCard
           title="Completed Studies"
-          amharicTitle="የተጠናቀቁ"
           value={tests.filter(t => t.status === 'completed').length}
           icon={Eye}
           variant="teal"
@@ -278,7 +284,7 @@ const RadiologyPage: React.FC = () => {
             No radiology scans matching the criteria.
           </div>
         ) : (
-          filteredTests.map((test) => (
+          paginatedTests.map((test) => (
             <div key={test.id} className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-2.5">
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -335,52 +341,65 @@ const RadiologyPage: React.FC = () => {
             </div>
           ))
         )}
+        {!loading && totalItems > 0 && (
+          <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-sm">
+            <TablePagination
+              page={page}
+              limit={limit}
+              totalItems={totalItems}
+              onPageChange={setPage}
+              onLimitChange={setLimit}
+              itemLabel="scans"
+            />
+          </div>
+        )}
       </div>
 
       {/* Main Table (Desktop >= sm) */}
-      <div className="hidden sm:block bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
+      <div className="hidden sm:block bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
         {loading ? (
-          <div className="p-8 text-center text-gray-500 dark:text-gray-400">Loading imaging scans...</div>
+          <div className="p-8 text-center text-muted-foreground">Loading imaging scans...</div>
         ) : filteredTests.length === 0 ? (
-          <div className="p-8 text-center text-gray-500 dark:text-gray-400">No radiology scans matching the criteria.</div>
+          <div className="p-8 text-center text-muted-foreground">No radiology scans matching the criteria.</div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-gray-50 dark:bg-gray-700/50 text-gray-500 dark:text-gray-400 text-left border-b border-gray-100 dark:border-gray-700">
-                <tr>
-                  <th className="px-5 py-3.5 font-semibold">Patient</th>
-                  <th className="px-5 py-3.5 font-semibold">Scan Details</th>
-                  <th className="px-5 py-3.5 font-semibold">Requested By</th>
-                  <th className="px-5 py-3.5 font-semibold">Priority</th>
-                  <th className="px-5 py-3.5 font-semibold">Status</th>
-                  <th className="px-5 py-3.5 font-semibold text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
-                {filteredTests.map((test) => (
-                  <tr key={test.id} className="hover:bg-gray-50/50 dark:hover:bg-gray-700/30 transition-colors">
-                    <td className="px-5 py-4 font-semibold text-gray-900 dark:text-white">
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="bg-primary text-primary-foreground">
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Patient</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Scan Details</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Requested By</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Priority</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Status</th>
+                    <th className="px-4 py-3.5 text-right text-xs font-bold tracking-wide select-none whitespace-nowrap">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border text-xs">
+                  {paginatedTests.map((test) => (
+                  <tr key={test.id} className="hover:bg-primary/[0.03] transition-colors">
+                    <td className="px-4 py-3.5 font-semibold text-foreground">
                       {test.patient_name}
-                      <span className="block text-xs font-normal text-gray-400">ID: #{test.patient_id}</span>
+                      <span className="block text-xs font-normal text-muted-foreground">ID: #{test.patient_id}</span>
                     </td>
-                    <td className="px-5 py-4 text-gray-700 dark:text-gray-300">
+                    <td className="px-4 py-3.5 text-foreground">
                       <span className="font-semibold text-blue-600 dark:text-blue-400">{test.test_name}</span>
-                      <span className="block text-xs text-gray-400">Requested: {new Date(test.requested_date).toLocaleDateString()}</span>
+                      <span className="block text-xs text-muted-foreground">Requested: {new Date(test.requested_date).toLocaleDateString()}</span>
                     </td>
-                    <td className="px-5 py-4 text-gray-600 dark:text-gray-400">
+                    <td className="px-4 py-3.5 text-muted-foreground">
                       Dr. {test.doctor_name || 'System Admin'}
                     </td>
-                    <td className="px-5 py-4">
+                    <td className="px-4 py-3.5">
                       <span className={`text-xs px-2.5 py-1 rounded-full font-semibold capitalize ${PRIORITY_COLORS[test.priority] || ''}`}>
                         {test.priority}
                       </span>
                     </td>
-                    <td className="px-5 py-4">
+                    <td className="px-4 py-3.5">
                       <span className={`text-xs px-2.5 py-1 rounded-full font-semibold capitalize ${STATUS_COLORS[test.status] || ''}`}>
                         {test.status.replace('_', ' ')}
                       </span>
                     </td>
-                    <td className="px-5 py-4 text-right">
+                    <td className="px-4 py-3.5 text-right">
                       <div className="flex items-center justify-end gap-2">
                         {test.status === 'pending' && user?.role === 'lab_technician' && (
                           <button
@@ -404,7 +423,7 @@ const RadiologyPage: React.FC = () => {
                               });
                               setShowAnalysisModal(true);
                             }}
-                            className="flex items-center gap-1 px-3 py-1.5 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-xs font-semibold"
+                            className="flex items-center gap-1 px-3 py-1.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg text-xs font-semibold transition-colors cursor-pointer"
                           >
                             <Play className="w-3 h-3" /> Run AI CNN
                           </button>
@@ -438,6 +457,15 @@ const RadiologyPage: React.FC = () => {
               </tbody>
             </table>
           </div>
+          <TablePagination
+            page={page}
+            limit={limit}
+            totalItems={totalItems}
+            onPageChange={setPage}
+            onLimitChange={setLimit}
+            itemLabel="scans"
+          />
+          </>
         )}
       </div>
 
@@ -572,7 +600,7 @@ const RadiologyPage: React.FC = () => {
                   <button
                     type="submit"
                     disabled={analyzing}
-                    className="w-full flex items-center justify-center gap-2 py-3 bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white font-bold rounded-xl text-sm shadow-md transition-all active:scale-95"
+                    className="w-full flex items-center justify-center gap-2 py-3 bg-primary hover:bg-primary/90 disabled:opacity-50 text-primary-foreground font-bold rounded-xl text-sm shadow-md transition-all active:scale-95 cursor-pointer"
                   >
                     {analyzing ? (
                       <>

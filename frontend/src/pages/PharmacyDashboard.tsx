@@ -15,17 +15,19 @@ import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
-import { useLanguage } from '../contexts/LanguageContext';
 import {
   Pill, RefreshCw, CheckCircle2, Search, AlertTriangle,
   PlusCircle, ShieldAlert, Boxes, FileText, ShoppingCart,
   Trash2, Printer, Shield, Lock, Plus, Minus,
-  Clock, Check, DollarSign, X,
+  Clock, Check, Banknote, X,
   Building, Sparkles, QrCode
 } from 'lucide-react';
 import WristbandScannerModal from '../components/WristbandScannerModal';
 import PatientIdentityBanner from '../components/PatientIdentityBanner';
-import { DashboardHeader, WelcomeBanner, StatisticCard, StatusToast } from '../components/common/PremiumUI';
+import RoleDashboardCharts from '../components/dashboard/RoleDashboardCharts';
+import { StatisticCard, StatusToast } from '../components/common/PremiumUI';
+import { TablePagination, useClientPagination } from '../components/common/TablePagination';
+import { getUserDisplayName } from '../utils/format';
 
 // ── Types ────────────────────────────────────────────────────────────
 interface Prescription {
@@ -141,7 +143,6 @@ interface PrescriptionLabelData {
 
 export const PharmacyDashboard: React.FC = () => {
   const { user } = useAuth();
-  const { language } = useLanguage();
   const [searchParams] = useSearchParams();
 
   // Navigation tab
@@ -715,6 +716,11 @@ export const PharmacyDashboard: React.FC = () => {
     });
   }, [batches, batchSearch, batchFilter]);
 
+  const salesPagination = useClientPagination(recentSales || [], 5);
+  const medicinesPagination = useClientPagination(filteredMedicines || []);
+  const batchesPagination = useClientPagination(filteredBatches || []);
+  const controlledLogsPagination = useClientPagination(controlledLogs || []);
+
   // Expiry counts for top alert banner
   const expiredCount = batches.filter(b => b.daysUntilExpiry <= 0).length;
   const criticalCount = batches.filter(b => b.daysUntilExpiry > 0 && b.daysUntilExpiry <= 30).length;
@@ -733,117 +739,107 @@ export const PharmacyDashboard: React.FC = () => {
         />
       )}
 
-      {/* ── 1. Top Header & Pharmacy Overview ─────────────────────────── */}
-      <DashboardHeader
-        title="Pharmacy & Clinical Dispensing Dashboard"
-        amharicTitle="የመድኃኒት ቤትና ማከፋፈያ ማዕከል"
-        subtitle="FEFO Stock Rotation · EFMHACA Controlled Drugs Register · Walk-In POS"
-        badge="Clinical Pharmacy"
-        icon={Pill}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowScannerModal(true)}
-              className="h-9 px-3 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/25 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
-            >
-              <QrCode className="w-3.5 h-3.5" />
-              <span>Scan Patient QR</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('pos')}
-              className="h-9 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
-            >
-              <ShoppingCart className="w-3.5 h-3.5" />
-              <span>New Walk-in Sale</span>
-            </button>
-
-            <button
-              onClick={() => setShowReceiveModal(true)}
-              className="h-9 px-3 bg-violet-600 hover:bg-violet-700 text-white rounded-xl text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
-            >
-              <PlusCircle className="w-3.5 h-3.5" />
-              <span>Receive Batch</span>
-            </button>
-
-            <button
-              onClick={() => {
-                setEditingMed(null);
-                setMedForm({
-                  name: '', generic_name: '', category: 'Antibiotics', unit: 'tablets',
-                  unit_price: '25.00', reorder_level: '20', is_controlled: false,
-                  is_prescription_required: true, manufacturer: '', storage_conditions: 'Store below 25°C', description: ''
-                });
-                setShowAddMedModal(true);
-              }}
-              className="h-9 px-3 bg-navy-800 hover:bg-navy-700 border border-navy-700 text-slate-200 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Add Medication</span>
-            </button>
-
-            <button
-              onClick={() => {
-                fetchPrescriptions();
-                fetchBatches();
-                fetchMedicines();
-                fetchSales();
-                fetchControlledSubstances();
-                fetchAlerts();
-              }}
-              className="h-9 px-3 rounded-xl bg-navy-800 hover:bg-navy-700 border border-navy-700 text-slate-200 transition flex items-center justify-center cursor-pointer"
-              title="Refresh All Pharmacy Data"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-cyan-400' : ''}`} />
-            </button>
+      {/* ── 1. Clean Welcome & Pharmacy Header ─────────────────────────── */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+            <Pill className="w-4 h-4" />
           </div>
-        }
-      />
+          <div>
+            <h1 className="text-lg sm:text-xl font-bold text-foreground tracking-tight leading-tight">
+              Welcome, {getUserDisplayName(user)}
+            </h1>
+            <p className="text-xs text-muted-foreground">Pharmacy & Dispensary Overview</p>
+          </div>
+        </div>
 
-      <WelcomeBanner
-        userName={`${user?.firstName || 'Pharmacist'} ${user?.lastName || ''}`}
-        roleName="Pharmacist"
-        departmentName="Inpatient & Outpatient Dispensary"
-        metrics={[
-          { label: 'Pending Rx', value: prescriptions.filter(p => !p.is_dispensed).length },
-          { label: 'Dispensed', value: prescriptions.filter(p => p.is_dispensed).length },
-          { label: 'Walk-in (ETB)', value: todaySalesSummary.todayRevenueETB.toFixed(0) },
-        ]}
-      />
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowScannerModal(true)}
+            className="h-9 px-3 bg-primary/10 hover:bg-primary/15 text-primary border border-primary/25 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+          >
+            <QrCode className="w-3.5 h-3.5" />
+            <span>Scan Patient QR</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('pos')}
+            className="h-9 px-3 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+          >
+            <ShoppingCart className="w-3.5 h-3.5" />
+            <span>New Walk-in Sale</span>
+          </button>
+
+          <button
+            onClick={() => setShowReceiveModal(true)}
+            className="h-9 px-3 bg-card hover:bg-secondary border border-border text-foreground rounded-xl text-xs font-bold shadow-2xs transition flex items-center gap-1.5 cursor-pointer"
+          >
+            <PlusCircle className="w-3.5 h-3.5 text-primary" />
+            <span>Receive Batch</span>
+          </button>
+
+          <button
+            onClick={() => {
+              setEditingMed(null);
+              setMedForm({
+                name: '', generic_name: '', category: 'Antibiotics', unit: 'tablets',
+                unit_price: '25.00', reorder_level: '20', is_controlled: false,
+                is_prescription_required: true, manufacturer: '', storage_conditions: 'Store below 25°C', description: ''
+              });
+              setShowAddMedModal(true);
+            }}
+            className="h-9 px-3 bg-card hover:bg-secondary border border-border text-foreground rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5 text-primary" />
+            <span>Add Medication</span>
+          </button>
+
+          <button
+            onClick={() => {
+              fetchPrescriptions();
+              fetchBatches();
+              fetchMedicines();
+              fetchSales();
+              fetchControlledSubstances();
+              fetchAlerts();
+            }}
+            className="h-9 w-9 rounded-xl bg-card hover:bg-secondary border border-border text-muted-foreground hover:text-foreground transition flex items-center justify-center cursor-pointer"
+            title="Refresh All Pharmacy Data"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-primary' : ''}`} />
+          </button>
+        </div>
+      </div>
 
       {/* ── 2. Top KPI Metric Cards ────────────────────────────────────── */}
       <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
         <StatisticCard
           title="Pending Prescriptions"
-          amharicTitle="የሚጠበቁ ማዘዣዎች"
           value={prescriptions.filter(p => !p.is_dispensed).length}
           icon={Clock}
-          variant="amber"
+          variant="blue"
           subtitle="Awaiting dispensing"
           onClick={() => { setActiveTab('prescriptions'); setRxFilter('pending'); }}
         />
         <StatisticCard
           title="Dispensed Today"
-          amharicTitle="ዛሬ የተሰጡ"
           value={prescriptions.filter(p => p.is_dispensed).length}
           icon={CheckCircle2}
-          variant="teal"
+          variant="blue"
           subtitle="Completed fulfillment"
           onClick={() => { setActiveTab('prescriptions'); setRxFilter('dispensed'); }}
         />
         <StatisticCard
           title="Walk-In Sales (ETB)"
-          amharicTitle="ቀጥታ ሽያጭ"
           value={`${todaySalesSummary.todayRevenueETB.toFixed(0)} ETB`}
-          icon={DollarSign}
+          icon={Banknote}
           variant="blue"
           subtitle={`${todaySalesSummary.todaySalesCount} OTC receipts`}
           onClick={() => setActiveTab('pos')}
         />
         <StatisticCard
           title={expiredCount > 0 ? 'Expired Batches' : 'Critical Batches'}
-          amharicTitle="ጊዜያቸው ያለፈ"
           value={expiredCount + criticalCount}
           icon={ShieldAlert}
           variant="rose"
@@ -852,14 +848,37 @@ export const PharmacyDashboard: React.FC = () => {
         />
         <StatisticCard
           title="Low Stock Items"
-          amharicTitle="አነስተኛ ክምችት"
           value={lowStockCount}
           icon={Boxes}
-          variant="purple"
+          variant="blue"
           subtitle="Reorder threshold"
           onClick={() => setActiveTab('catalog')}
         />
       </div>
+
+      <RoleDashboardCharts
+        loading={loading}
+        donutTitle="Prescription Fulfillment"
+        totalLabel="Total Rx"
+        totalValue={prescriptions.length}
+        donutData={[
+          { name: 'Pending Rx', value: prescriptions.filter(p => !p.is_dispensed).length },
+          { name: 'Dispensed', value: prescriptions.filter(p => p.is_dispensed).length },
+        ]}
+        donutActionLabel="Queue"
+        onDonutAction={() => setActiveTab('prescriptions')}
+        barTitle="Inventory & Batch Health"
+        barSubtitle="Catalog stock availability and FEFO expiry status"
+        barTotalLabel="Total Medicines"
+        barTotalValue={medicines.length}
+        barData={[
+          { label: 'Healthy Stock', count: Math.max(0, medicines.length - lowStockCount) },
+          { label: 'Low Stock', count: lowStockCount },
+          { label: 'Near Expiry', count: nearExpiryCount },
+          { label: 'Critical/Exp', count: expiredCount + criticalCount },
+        ]}
+        barSeriesName="Items"
+      />
 
       {/* ── Expiry Safeguard Alert Banner ─────────────────────────────── */}
       {(expiredCount > 0 || criticalCount > 0 || nearExpiryCount > 0) && (
@@ -895,13 +914,13 @@ export const PharmacyDashboard: React.FC = () => {
       {/* ── 3. Tab Navigation Bar (7 Specialized Modules) ─────────────── */}
       <div className="flex items-center space-x-1 border-b border-slate-200 dark:border-slate-800 overflow-x-auto pb-1">
         {[
-          { id: 'prescriptions', label: language === 'am' ? 'የሀኪም ማዘዣዎች' : 'Prescription Queue', icon: FileText, badge: prescriptions.filter(p => !p.is_dispensed).length },
-          { id: 'pos', label: language === 'am' ? 'የቀጥታ ሽያጭ (POS)' : 'Walk-In POS Sales', icon: ShoppingCart, badge: cart.length > 0 ? `${cart.length} in cart` : null },
-          { id: 'catalog', label: language === 'am' ? 'የመድኃኒቶች ዝርዝር' : 'Medication Catalog', icon: Pill, badge: medicines.length },
-          { id: 'batches', label: language === 'am' ? 'የባች እና FEFO ቁጥጥር' : 'FEFO Batches & Expiry', icon: Boxes, badge: batches.length },
-          { id: 'controlled', label: language === 'am' ? 'ቁጥጥር የሚደረግባቸው መድኃኒቶች' : 'Narcotics Register', icon: Lock, badge: safeInventory.length },
-          { id: 'alerts', label: language === 'am' ? 'የደህንነት ማስጠንቀቂያዎች' : 'Safety Alerts', icon: ShieldAlert, badge: inventoryAlerts.filter(a => !a.is_acknowledged).length || null },
-          { id: 'analytics', label: language === 'am' ? 'ትንታኔ እና ሪፖርቶች' : 'Reports & Counters', icon: Building, badge: null }
+          { id: 'prescriptions', label: 'Prescription Queue', icon: FileText, badge: prescriptions.filter(p => !p.is_dispensed).length },
+          { id: 'pos', label: 'Walk-In POS Sales', icon: ShoppingCart, badge: cart.length > 0 ? `${cart.length} in cart` : null },
+          { id: 'catalog', label: 'Medication Catalog', icon: Pill, badge: medicines.length },
+          { id: 'batches', label: 'FEFO Batches & Expiry', icon: Boxes, badge: batches.length },
+          { id: 'controlled', label: 'Narcotics Register', icon: Lock, badge: safeInventory.length },
+          { id: 'alerts', label: 'Safety Alerts', icon: ShieldAlert, badge: inventoryAlerts.filter(a => !a.is_acknowledged).length || null },
+          { id: 'analytics', label: 'Reports & Counters', icon: Building, badge: null }
         ].map(tab => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -976,7 +995,7 @@ export const PharmacyDashboard: React.FC = () => {
                   onClick={() => setRxFilter(f)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold transition capitalize ${
                     rxFilter === f
-                      ? 'bg-cyan-600 text-white shadow-sm'
+                      ? 'bg-primary text-primary-foreground shadow-sm'
                       : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
                   }`}
                 >
@@ -1069,7 +1088,7 @@ export const PharmacyDashboard: React.FC = () => {
                       <button
                         onClick={() => handleDispenseFEFO(rx)}
                         disabled={dispensingRxId === rx.id}
-                        className="flex items-center space-x-1.5 px-4 py-2 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white rounded-xl text-xs font-bold shadow-sm transition disabled:opacity-50"
+                        className="flex items-center space-x-1.5 px-4 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs font-bold shadow-sm transition disabled:opacity-50"
                       >
                         <Check className="w-4 h-4" />
                         <span>{dispensingRxId === rx.id ? 'Allocating...' : 'Dispense FEFO'}</span>
@@ -1128,7 +1147,7 @@ export const PharmacyDashboard: React.FC = () => {
                       onClick={() => setPosCategoryFilter(cat)}
                       className={`px-3 py-1 rounded-lg font-semibold transition whitespace-nowrap ${
                         posCategoryFilter === cat
-                          ? 'bg-cyan-600 text-white'
+                          ? 'bg-primary text-primary-foreground'
                           : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
                       }`}
                     >
@@ -1191,46 +1210,64 @@ export const PharmacyDashboard: React.FC = () => {
                 </button>
               </div>
 
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
-                      <th className="pb-2">Receipt #</th>
-                      <th className="pb-2">Customer</th>
-                      <th className="pb-2">Payment</th>
-                      <th className="pb-2 text-right">Amount</th>
-                      <th className="pb-2 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {recentSales.slice(0, 5).map(sale => (
-                      <tr key={sale.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                        <td className="py-2.5 font-mono font-bold text-slate-900 dark:text-white">
-                          {sale.sale_receipt_number}
-                        </td>
-                        <td className="py-2.5 text-slate-700 dark:text-slate-300">
-                          {sale.customer_name}
-                        </td>
-                        <td className="py-2.5">
-                          <span className="uppercase text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-                            {sale.payment_method}
-                          </span>
-                        </td>
-                        <td className="py-2.5 text-right font-mono font-bold text-cyan-600 dark:text-cyan-400">
-                          {parseFloat(String(sale.final_amount)).toFixed(2)} ETB
-                        </td>
-                        <td className="py-2.5 text-right">
-                          <button
-                            onClick={() => setSelectedReceipt(sale)}
-                            className="px-2 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 rounded text-[11px] font-semibold text-slate-700 dark:text-slate-300"
-                          >
-                            Receipt
-                          </button>
-                        </td>
+              <div className="rounded-xl border border-border bg-card overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse">
+                    <thead>
+                      <tr className="bg-primary text-primary-foreground">
+                        <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Receipt #</th>
+                        <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Customer</th>
+                        <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Payment</th>
+                        <th className="px-4 py-3.5 text-right text-xs font-bold tracking-wide select-none whitespace-nowrap">Amount</th>
+                        <th className="px-4 py-3.5 text-right text-xs font-bold tracking-wide select-none whitespace-nowrap">Actions</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-border text-xs">
+                      {salesPagination.paginatedItems.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="px-4 py-6 text-center text-muted-foreground">
+                            No recent walk-in sales
+                          </td>
+                        </tr>
+                      ) : salesPagination.paginatedItems.map(sale => (
+                        <tr key={sale.id} className="hover:bg-primary/[0.03] transition-colors">
+                          <td className="px-4 py-3.5 font-mono font-bold text-foreground">
+                            {sale.sale_receipt_number}
+                          </td>
+                          <td className="px-4 py-3.5 text-foreground">
+                            {sale.customer_name}
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <span className="uppercase text-[10px] font-bold px-2 py-0.5 rounded bg-muted text-muted-foreground">
+                              {sale.payment_method}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3.5 text-right font-mono font-bold text-cyan-600 dark:text-cyan-400">
+                            {parseFloat(String(sale.final_amount)).toFixed(2)} ETB
+                          </td>
+                          <td className="px-4 py-3.5 text-right">
+                            <button
+                              onClick={() => setSelectedReceipt(sale)}
+                              className="px-2 py-1 bg-muted hover:bg-muted/80 rounded text-[11px] font-semibold text-foreground"
+                            >
+                              Receipt
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <TablePagination
+                  page={salesPagination.page}
+                  limit={salesPagination.limit}
+                  totalItems={salesPagination.totalItems}
+                  onPageChange={salesPagination.setPage}
+                  onLimitChange={salesPagination.setLimit}
+                  itemLabel="receipts"
+                  pageSizeOptions={[5, 10, 25]}
+                  roundedFooter={false}
+                />
               </div>
             </div>
           </div>
@@ -1396,7 +1433,7 @@ export const PharmacyDashboard: React.FC = () => {
                 <button
                   type="submit"
                   disabled={submittingSale || cart.length === 0}
-                  className="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold rounded-xl shadow-md transition disabled:opacity-50 flex items-center justify-center space-x-2"
+                  className="w-full py-3 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl shadow-md transition disabled:opacity-50 flex items-center justify-center space-x-2"
                 >
                   <ShoppingCart className="w-4 h-4" />
                   <span>{submittingSale ? 'Processing...' : 'Complete Sale & Issue Receipt'}</span>
@@ -1445,7 +1482,7 @@ export const PharmacyDashboard: React.FC = () => {
                   setEditingMed(null);
                   setShowAddMedModal(true);
                 }}
-                className="flex items-center space-x-1.5 px-3.5 py-2 bg-cyan-600 hover:bg-cyan-700 text-white rounded-xl text-xs font-bold transition shadow-sm"
+                className="flex items-center space-x-1.5 px-3.5 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs font-bold transition shadow-sm"
               >
                 <Plus className="w-4 h-4" />
                 <span>Add Medication</span>
@@ -1454,38 +1491,38 @@ export const PharmacyDashboard: React.FC = () => {
           </div>
 
           {/* Medicines Table */}
-          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+          <div className="bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full border-collapse">
                 <thead>
-                  <tr className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 font-semibold uppercase tracking-wider text-[11px]">
-                    <th className="py-3 px-4">Medication Name</th>
-                    <th className="py-3 px-4">Generic Name</th>
-                    <th className="py-3 px-4">Category</th>
-                    <th className="py-3 px-4">Unit Price</th>
-                    <th className="py-3 px-4">Safety Level</th>
-                    <th className="py-3 px-4">Controls</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
+                  <tr className="bg-primary text-primary-foreground">
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Medication Name</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Generic Name</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Category</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Unit Price</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Safety Level</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Controls</th>
+                    <th className="px-4 py-3.5 text-right text-xs font-bold tracking-wide select-none whitespace-nowrap">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {filteredMedicines.map(m => (
-                    <tr key={m.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
-                      <td className="py-3 px-4 font-bold text-slate-900 dark:text-white">
+                <tbody className="divide-y divide-border text-xs">
+                  {medicinesPagination.paginatedItems.map(m => (
+                    <tr key={m.id} className="hover:bg-primary/[0.03] transition-colors">
+                      <td className="px-4 py-3.5 font-bold text-foreground">
                         {m.name}
                       </td>
-                      <td className="py-3 px-4 text-slate-500">
+                      <td className="px-4 py-3.5 text-muted-foreground">
                         {m.generic_name || '—'}
                       </td>
-                      <td className="py-3 px-4">
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                      <td className="px-4 py-3.5">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-muted text-foreground">
                           {m.category || 'General'}
                         </span>
                       </td>
-                      <td className="py-3 px-4 font-mono font-bold text-slate-900 dark:text-white">
+                      <td className="px-4 py-3.5 font-mono font-bold text-foreground">
                         {m.unit_price} ETB
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="px-4 py-3.5">
                         <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${
                           (m.stock_quantity || 0) <= 0
                             ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
@@ -1496,16 +1533,16 @@ export const PharmacyDashboard: React.FC = () => {
                           {(m.stock_quantity || 0) <= 0 ? 'Out of Stock' : (m.stock_quantity || 0) <= (m.reorder_level || 20) ? 'Low Stock' : 'In Stock'}
                         </span>
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="px-4 py-3.5">
                         {m.is_controlled ? (
                           <span className="text-[10px] font-bold text-rose-600 bg-rose-50 dark:bg-rose-950 px-2 py-0.5 rounded border border-rose-200">
                             Controlled Drug
                           </span>
                         ) : (
-                          <span className="text-[10px] text-slate-400">Regular</span>
+                          <span className="text-[10px] text-muted-foreground">Regular</span>
                         )}
                       </td>
-                      <td className="py-3 px-4 text-right space-x-1">
+                      <td className="px-4 py-3.5 text-right space-x-1">
                         <button
                           onClick={() => {
                             setEditingMed(m);
@@ -1543,6 +1580,14 @@ export const PharmacyDashboard: React.FC = () => {
                 </tbody>
               </table>
             </div>
+            <TablePagination
+              page={medicinesPagination.page}
+              limit={medicinesPagination.limit}
+              totalItems={medicinesPagination.totalItems}
+              onPageChange={medicinesPagination.setPage}
+              onLimitChange={medicinesPagination.setLimit}
+              itemLabel="medications"
+            />
           </div>
         </div>
       )}
@@ -1577,7 +1622,7 @@ export const PharmacyDashboard: React.FC = () => {
                   onClick={() => setBatchFilter(f.id as any)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
                     batchFilter === f.id
-                      ? 'bg-violet-600 text-white shadow-sm'
+                      ? 'bg-primary text-primary-foreground shadow-sm'
                       : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
                   }`}
                 >
@@ -1588,22 +1633,22 @@ export const PharmacyDashboard: React.FC = () => {
           </div>
 
           {/* Batches Table */}
-          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+          <div className="bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full border-collapse">
                 <thead>
-                  <tr className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 font-semibold uppercase tracking-wider text-[11px]">
-                    <th className="py-3 px-4">Medication</th>
-                    <th className="py-3 px-4">Batch Number</th>
-                    <th className="py-3 px-4">Available Qty</th>
-                    <th className="py-3 px-4">Expiry Date</th>
-                    <th className="py-3 px-4">Shelf-Life Status</th>
-                    <th className="py-3 px-4">Location</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
+                  <tr className="bg-primary text-primary-foreground">
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Medication</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Batch Number</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Available Qty</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Expiry Date</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Shelf-Life Status</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Location</th>
+                    <th className="px-4 py-3.5 text-right text-xs font-bold tracking-wide select-none whitespace-nowrap">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {filteredBatches.map(batch => {
+                <tbody className="divide-y divide-border text-xs">
+                  {batchesPagination.paginatedItems.map(batch => {
                     const isExpired = batch.daysUntilExpiry <= 0;
                     const isCritical = batch.daysUntilExpiry > 0 && batch.daysUntilExpiry <= 30;
                     const isNear = batch.daysUntilExpiry > 30 && batch.daysUntilExpiry <= 90;
@@ -1625,34 +1670,34 @@ export const PharmacyDashboard: React.FC = () => {
                     }
 
                     return (
-                      <tr key={batch.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
-                        <td className="py-3 px-4 font-bold text-slate-900 dark:text-white">
+                      <tr key={batch.id} className="hover:bg-primary/[0.03] transition-colors">
+                        <td className="px-4 py-3.5 font-bold text-foreground">
                           {batch.medication_name}
                         </td>
-                        <td className="py-3 px-4 font-mono font-bold text-slate-700 dark:text-slate-300">
+                        <td className="px-4 py-3.5 font-mono font-bold text-foreground">
                           {batch.batch_number}
                         </td>
-                        <td className="py-3 px-4">
-                          <span className="font-extrabold text-sm text-slate-900 dark:text-white font-mono">
+                        <td className="px-4 py-3.5">
+                          <span className="font-extrabold text-sm text-foreground font-mono">
                             {batch.quantity_available}
                           </span>
-                          <span className="text-[10px] text-slate-400 ml-1">units</span>
+                          <span className="text-[10px] text-muted-foreground ml-1">units</span>
                         </td>
-                        <td className="py-3 px-4 font-semibold text-slate-700 dark:text-slate-300">
+                        <td className="px-4 py-3.5 font-semibold text-foreground">
                           {new Date(batch.expiry_date).toLocaleDateString('en-GB')}
                         </td>
-                        <td className="py-3 px-4">
+                        <td className="px-4 py-3.5">
                           <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeClass}`}>
                             {label}
                           </span>
                         </td>
-                        <td className="py-3 px-4 text-slate-500">
+                        <td className="px-4 py-3.5 text-muted-foreground">
                           {batch.storage_location || 'Main Pharmacy'}
                         </td>
-                        <td className="py-3 px-4 text-right">
+                        <td className="px-4 py-3.5 text-right">
                           <button
                             onClick={() => setShowAdjustModal(batch)}
-                            className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 rounded text-xs font-semibold text-slate-700 dark:text-slate-300"
+                            className="px-2.5 py-1 bg-muted hover:bg-muted/80 rounded text-xs font-semibold text-foreground"
                           >
                             Adjust / Quarantine
                           </button>
@@ -1663,6 +1708,14 @@ export const PharmacyDashboard: React.FC = () => {
                 </tbody>
               </table>
             </div>
+            <TablePagination
+              page={batchesPagination.page}
+              limit={batchesPagination.limit}
+              totalItems={batchesPagination.totalItems}
+              onPageChange={batchesPagination.setPage}
+              onLimitChange={batchesPagination.setLimit}
+              itemLabel="batches"
+            />
           </div>
         </div>
       )}
@@ -1706,50 +1759,50 @@ export const PharmacyDashboard: React.FC = () => {
           </div>
 
           {/* Controlled Log Table */}
-          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+          <div className="bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full border-collapse">
                 <thead>
-                  <tr className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-slate-500 font-semibold uppercase tracking-wider text-[11px]">
-                    <th className="py-3 px-4">Log #</th>
-                    <th className="py-3 px-4">Medication & Batch</th>
-                    <th className="py-3 px-4">Patient (MRN)</th>
-                    <th className="py-3 px-4">Prescriber</th>
-                    <th className="py-3 px-4 text-center">Dispensed</th>
-                    <th className="py-3 px-4 text-center">Safe Balance</th>
-                    <th className="py-3 px-4">Witness Staff</th>
-                    <th className="py-3 px-4 text-right">Date & Time</th>
+                  <tr className="bg-primary text-primary-foreground">
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Log #</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Medication & Batch</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Patient (MRN)</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Prescriber</th>
+                    <th className="px-4 py-3.5 text-center text-xs font-bold tracking-wide select-none whitespace-nowrap">Dispensed</th>
+                    <th className="px-4 py-3.5 text-center text-xs font-bold tracking-wide select-none whitespace-nowrap">Safe Balance</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Witness Staff</th>
+                    <th className="px-4 py-3.5 text-right text-xs font-bold tracking-wide select-none whitespace-nowrap">Date & Time</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {controlledLogs.map(log => (
-                    <tr key={log.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
-                      <td className="py-3 px-4 font-mono font-bold text-rose-600 dark:text-rose-400">
+                <tbody className="divide-y divide-border text-xs">
+                  {controlledLogsPagination.paginatedItems.map(log => (
+                    <tr key={log.id} className="hover:bg-primary/[0.03] transition-colors">
+                      <td className="px-4 py-3.5 font-mono font-bold text-rose-600 dark:text-rose-400">
                         {log.log_number}
                       </td>
-                      <td className="py-3 px-4">
-                        <div className="font-bold text-slate-900 dark:text-white">{log.medication_name}</div>
-                        <div className="text-[10px] text-slate-400 font-mono">Lot: {log.batch_number}</div>
+                      <td className="px-4 py-3.5">
+                        <div className="font-bold text-foreground">{log.medication_name}</div>
+                        <div className="text-[10px] text-muted-foreground font-mono">Lot: {log.batch_number}</div>
                       </td>
-                      <td className="py-3 px-4">
-                        <div className="font-bold text-slate-800 dark:text-slate-200">{log.patient_name}</div>
-                        <div className="text-[10px] text-slate-400 font-mono">{log.patient_mrn}</div>
+                      <td className="px-4 py-3.5">
+                        <div className="font-bold text-foreground">{log.patient_name}</div>
+                        <div className="text-[10px] text-muted-foreground font-mono">{log.patient_mrn}</div>
                       </td>
-                      <td className="py-3 px-4">
-                        <div className="font-semibold text-slate-700 dark:text-slate-300">{log.doctor_name}</div>
-                        <div className="text-[10px] text-slate-400">{log.doctor_license_number}</div>
+                      <td className="px-4 py-3.5">
+                        <div className="font-semibold text-foreground">{log.doctor_name}</div>
+                        <div className="text-[10px] text-muted-foreground">{log.doctor_license_number}</div>
                       </td>
-                      <td className="py-3 px-4 text-center font-bold text-rose-600">
+                      <td className="px-4 py-3.5 text-center font-bold text-rose-600">
                         {log.quantity_dispensed} {log.unit}
                       </td>
-                      <td className="py-3 px-4 text-center font-mono font-bold text-slate-900 dark:text-white">
+                      <td className="px-4 py-3.5 text-center font-mono font-bold text-foreground">
                         {log.balance_remaining}
                       </td>
-                      <td className="py-3 px-4">
-                        <div className="font-semibold text-slate-800 dark:text-slate-200">{log.witness_name}</div>
-                        <div className="text-[10px] text-slate-400">{log.witness_role}</div>
+                      <td className="px-4 py-3.5">
+                        <div className="font-semibold text-foreground">{log.witness_name}</div>
+                        <div className="text-[10px] text-muted-foreground">{log.witness_role}</div>
                       </td>
-                      <td className="py-3 px-4 text-right text-slate-500 font-mono">
+                      <td className="px-4 py-3.5 text-right text-muted-foreground font-mono">
                         {new Date(log.dispensed_at).toLocaleString('en-GB')}
                       </td>
                     </tr>
@@ -1757,6 +1810,14 @@ export const PharmacyDashboard: React.FC = () => {
                 </tbody>
               </table>
             </div>
+            <TablePagination
+              page={controlledLogsPagination.page}
+              limit={controlledLogsPagination.limit}
+              totalItems={controlledLogsPagination.totalItems}
+              onPageChange={controlledLogsPagination.setPage}
+              onLimitChange={controlledLogsPagination.setLimit}
+              itemLabel="logs"
+            />
           </div>
         </div>
       )}
@@ -1780,7 +1841,7 @@ export const PharmacyDashboard: React.FC = () => {
             <button
               onClick={handleEvaluateAlerts}
               disabled={evaluatingAlerts}
-              className="flex items-center space-x-1.5 px-4 py-2 bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm transition disabled:opacity-50"
+              className="flex items-center space-x-1.5 px-4 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs font-bold shadow-sm transition disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${evaluatingAlerts ? 'animate-spin' : ''}`} />
               <span>{evaluatingAlerts ? 'Auditing...' : 'Run Stock & Expiry Audit'}</span>
@@ -1968,9 +2029,8 @@ export const PharmacyDashboard: React.FC = () => {
               </div>
 
               <div>
-                <span className="text-[10px] text-slate-500 uppercase font-bold">Directions / መመሪያ:</span>
+                <span className="text-[10px] text-slate-500 uppercase font-bold">Directions:</span>
                 <div className="font-semibold text-xs text-slate-800">{labelModalData.instructions}</div>
-                <div className="font-bold text-xs text-emerald-800 mt-0.5">{labelModalData.instructionsAmharic}</div>
               </div>
 
               <div className="text-[10px] text-slate-500 italic pt-1 border-t">
@@ -1986,7 +2046,7 @@ export const PharmacyDashboard: React.FC = () => {
             <div className="flex items-center space-x-2 pt-2">
               <button
                 onClick={() => window.print()}
-                className="flex-1 py-2.5 bg-cyan-600 hover:bg-cyan-700 text-white font-bold rounded-xl shadow-md transition flex items-center justify-center space-x-1.5 text-xs"
+                className="flex-1 py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl shadow-md transition flex items-center justify-center space-x-1.5 text-xs"
               >
                 <Printer className="w-4 h-4" />
                 <span>Print Sticker Label</span>
@@ -2061,7 +2121,7 @@ export const PharmacyDashboard: React.FC = () => {
             <div className="flex items-center space-x-2 pt-2">
               <button
                 onClick={() => window.print()}
-                className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow-md transition flex items-center justify-center space-x-1.5 text-xs"
+                className="flex-1 py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl shadow-md transition flex items-center justify-center space-x-1.5 text-xs"
               >
                 <Printer className="w-4 h-4" />
                 <span>Print Receipt</span>
@@ -2261,7 +2321,7 @@ export const PharmacyDashboard: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-cyan-600 hover:bg-cyan-700 text-white font-bold rounded-xl shadow-md"
+                  className="px-5 py-2 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl shadow-md"
                 >
                   {editingMed ? 'Update Medication' : 'Save New Medication'}
                 </button>
@@ -2366,7 +2426,7 @@ export const PharmacyDashboard: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-violet-600 hover:bg-violet-700 text-white font-bold rounded-xl shadow-md"
+                  className="px-5 py-2 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl shadow-md"
                 >
                   Record Batch Reception
                 </button>

@@ -65,6 +65,8 @@ router.post(
 
 // ── Authenticated ────────────────────────────────────────────────────────────
 
+router.get('/me', authenticate, authController.getMe);
+
 router.post('/logout', authenticate, authController.logout);
 
 router.put('/profile-photo', authenticate, (req, res, next) => {

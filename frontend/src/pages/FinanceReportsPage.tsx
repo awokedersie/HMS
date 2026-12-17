@@ -16,7 +16,7 @@ import api from '../services/api';
 import { Link } from 'react-router-dom';
 import { ErrorBanner } from '../components/common/PremiumUI';
 import {
-  BarChart2, ArrowLeft, TrendingUp, TrendingDown, DollarSign,
+  BarChart2, ArrowLeft, TrendingUp, TrendingDown, Wallet,
   RefreshCw, AlertTriangle, CheckCircle2, Clock, Shield,
   Banknote, Smartphone, CreditCard, Building2, BarChart3,
   Activity, FileText
@@ -192,7 +192,7 @@ const FinanceReportsPage: React.FC = () => {
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm">
           <div className="flex items-center justify-between mb-3">
             <span className="text-xs font-semibold text-slate-400 uppercase tracking-wide">Today</span>
-            <div className="p-1.5 bg-emerald-50 dark:bg-emerald-900/30 rounded-lg text-emerald-600"><DollarSign className="h-4 w-4" /></div>
+            <div className="p-1.5 bg-emerald-50 dark:bg-emerald-900/30 rounded-lg text-emerald-600"><Banknote className="h-4 w-4" /></div>
           </div>
           <div className="text-2xl font-bold text-slate-900 dark:text-white">{fmtK(todayNum)} ETB</div>
           {todayChange !== null && (
@@ -281,7 +281,7 @@ const FinanceReportsPage: React.FC = () => {
                     <div className="flex items-center justify-between text-xs mb-1">
                       <div className="flex items-center gap-1.5">
                         <span style={{ color: CHART_COLORS[i % CHART_COLORS.length] }}>
-                          {METHOD_ICONS[m.name.replace(' ', '_')] || <DollarSign className="h-3.5 w-3.5" />}
+                          {METHOD_ICONS[m.name.replace(' ', '_')] || <Wallet className="h-3.5 w-3.5" />}
                         </span>
                         <span className="text-slate-700 dark:text-slate-300 capitalize">{m.name}</span>
                       </div>

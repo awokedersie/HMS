@@ -104,18 +104,29 @@ router.post('/pending-operations', authenticate, async (req, res) => {
             throw new Error('encounter_id is required for offline triage assessment');
           }
 
+          const encInfo = await client.query('SELECT patient_id FROM patient_encounters WHERE id = $1', [encounter_id]);
+          if (!encInfo.rows.length) {
+            throw new Error(`Encounter ${encounter_id} not found on server`);
+          }
+          const rawPriority = String(priority || 'normal').toLowerCase();
+          const safePriority = ['emergency', 'red', 'critical'].includes(rawPriority)
+            ? 'emergency'
+            : (rawPriority === 'urgent' || rawPriority === 'yellow' ? 'urgent' : 'normal');
+
           const triageRes = await client.query(
             `INSERT INTO triage_assessments (
-              encounter_id, triage_nurse_id, priority, temperature,
+              encounter_id, patient_id, assessed_by, chief_complaint, priority, temperature,
               blood_pressure_systolic, blood_pressure_diastolic, heart_rate,
               respiratory_rate, oxygen_saturation, assessed_at
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, COALESCE($10::timestamp, NOW()))
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, COALESCE($12::timestamp, NOW()))
             RETURNING id`,
             [
               encounter_id,
+              encInfo.rows[0].patient_id,
               req.user.id,
-              priority || 'yellow',
+              payload.chief_complaint || 'Offline triage assessment',
+              safePriority,
               temperature || null,
               blood_pressure_systolic || null,
               blood_pressure_diastolic || null,
@@ -159,12 +170,16 @@ router.post('/pending-operations', authenticate, async (req, res) => {
           const targetPatientId = patient_id || encRes.rows[0].patient_id;
           const currentStatus = (encRes.rows[0].status || '').toUpperCase();
 
-          // Calculate BMI
+          // Calculate BMI safely
           let calculatedBmi = null;
           const numWeight = parseFloat(weight);
           const numHeight = parseFloat(height);
-          if (!isNaN(numWeight) && !isNaN(numHeight) && numHeight > 0) {
-            calculatedBmi = +(numWeight / Math.pow(numHeight / 100, 2)).toFixed(2);
+          if (!isNaN(numWeight) && !isNaN(numHeight) && numWeight > 0 && numHeight > 0) {
+            const heightCm = numHeight < 3 ? numHeight * 100 : numHeight;
+            const rawBmi = +(numWeight / Math.pow(heightCm / 100, 2)).toFixed(2);
+            if (Number.isFinite(rawBmi) && rawBmi > 0 && rawBmi <= 999.99) {
+              calculatedBmi = rawBmi;
+            }
           }
 
           const vitalsRes = await client.query(
@@ -174,7 +189,7 @@ router.post('/pending-operations', authenticate, async (req, res) => {
               respiratory_rate, oxygen_saturation, weight, height, blood_glucose,
               pain_score, bmi, notes, recorded_at
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, COALESCE($16::timestamp, NOW()))
+            VALUES ($1, $2, (SELECT id FROM nurses WHERE user_id = $3 LIMIT 1), $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, COALESCE($16::timestamp, NOW()))
             RETURNING id`,
             [
               targetPatientId,

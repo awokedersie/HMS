@@ -12,10 +12,11 @@ import React, { useState, useEffect, useCallback } from 'react';
 import api from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import { StatusToast } from '../components/common/PremiumUI';
+import { TablePagination, useClientPagination } from '../components/common/TablePagination';
 import {
   Shield, Plus, Search, FileText, X, CheckCircle2,
   AlertTriangle, RefreshCw, ChevronUp,
-  Building2, CreditCard, DollarSign, TrendingUp,
+  Building2, CreditCard, Receipt, TrendingUp,
   Eye, Edit2, Banknote,
   Activity, BarChart3, Filter
 } from 'lucide-react';
@@ -312,6 +313,11 @@ const InsurancePage: React.FC = () => {
     p.provider_name?.toLowerCase().includes(policySearch.toLowerCase())
   );
 
+  const providersAnalyticsPag = useClientPagination(analytics?.byProvider || [], 10);
+  const policiesPag = useClientPagination(filteredPolicies, 10);
+  const claimsPag = useClientPagination(filteredClaims, 10);
+  const paRequestsPag = useClientPagination(paRequests, 10);
+
   // ── Render ──────────────────────────────────────────────────────────────────
   return (
     <div className="space-y-0">
@@ -373,7 +379,7 @@ const InsurancePage: React.FC = () => {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {[
               { label: 'Total Claims', value: parseInt(analytics.totals.total_claims).toLocaleString(), icon: <FileText className="h-5 w-5" />, color: 'text-blue-600', bg: 'bg-blue-50 border-blue-100' },
-              { label: 'Total Billed', value: `${fmt(analytics.totals.total_billed)} ETB`, icon: <DollarSign className="h-5 w-5" />, color: 'text-amber-600', bg: 'bg-amber-50 border-amber-100' },
+              { label: 'Total Billed', value: `${fmt(analytics.totals.total_billed)} ETB`, icon: <Receipt className="h-5 w-5" />, color: 'text-amber-600', bg: 'bg-amber-50 border-amber-100' },
               { label: 'Approved Coverage', value: `${fmt(analytics.totals.total_approved)} ETB`, icon: <CheckCircle2 className="h-5 w-5" />, color: 'text-emerald-600', bg: 'bg-emerald-50 border-emerald-100' },
               { label: 'Paid to Hospital', value: `${fmt(analytics.totals.total_paid)} ETB`, icon: <Banknote className="h-5 w-5" />, color: 'text-green-600', bg: 'bg-green-50 border-green-100' },
             ].map(k => (
@@ -425,30 +431,43 @@ const InsurancePage: React.FC = () => {
                   Provider Performance
                 </h3>
               </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="bg-slate-50 dark:bg-slate-900">
-                    <tr>{['Provider','Claims','Billed','Approved'].map(h => (
-                      <th key={h} className="px-4 py-2.5 text-left text-xs font-semibold text-slate-500 uppercase">{h}</th>
-                    ))}</tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
-                    {analytics.byProvider.map(p => (
-                      <tr key={p.code} className="hover:bg-slate-50 dark:hover:bg-slate-700/30">
-                        <td className="px-4 py-3">
-                          <div className="font-medium text-slate-900 dark:text-white text-xs">{p.provider_name}</div>
-                          <div className="text-xs text-slate-400">{p.code}</div>
-                        </td>
-                        <td className="px-4 py-3 text-slate-600 dark:text-slate-400">{p.claims}</td>
-                        <td className="px-4 py-3 font-mono text-xs">{fmt(p.billed)}</td>
-                        <td className="px-4 py-3 font-mono text-xs text-emerald-600">{fmt(p.approved)}</td>
+              <div className="rounded-xl border border-border bg-card overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse">
+                    <thead>
+                      <tr className="bg-primary text-primary-foreground">
+                        {['Provider','Claims','Billed','Approved'].map(h => (
+                          <th key={h} className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">{h}</th>
+                        ))}
                       </tr>
-                    ))}
-                    {analytics.byProvider.length === 0 && (
-                      <tr><td colSpan={4} className="px-4 py-8 text-center text-slate-400">No provider data yet</td></tr>
-                    )}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-border text-xs">
+                      {providersAnalyticsPag.paginatedItems.map(p => (
+                        <tr key={p.code} className="hover:bg-primary/[0.03] transition-colors">
+                          <td className="px-4 py-3.5">
+                            <div className="font-medium text-slate-900 dark:text-white text-xs">{p.provider_name}</div>
+                            <div className="text-xs text-slate-400">{p.code}</div>
+                          </td>
+                          <td className="px-4 py-3.5 text-slate-600 dark:text-slate-400">{p.claims}</td>
+                          <td className="px-4 py-3.5 font-mono text-xs">{fmt(p.billed)}</td>
+                          <td className="px-4 py-3.5 font-mono text-xs text-emerald-600">{fmt(p.approved)}</td>
+                        </tr>
+                      ))}
+                      {analytics.byProvider.length === 0 && (
+                        <tr><td colSpan={4} className="px-4 py-8 text-center text-slate-400">No provider data yet</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                <TablePagination
+                  page={providersAnalyticsPag.page}
+                  limit={providersAnalyticsPag.limit}
+                  totalItems={providersAnalyticsPag.totalItems}
+                  onPageChange={providersAnalyticsPag.setPage}
+                  onLimitChange={providersAnalyticsPag.setLimit}
+                  itemLabel="providers"
+                  roundedFooter={false}
+                />
               </div>
             </div>
           </div>
@@ -485,77 +504,89 @@ const InsurancePage: React.FC = () => {
             </button>
           </div>
 
-          <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700">
-                <tr>{['Patient','Provider / Policy','Plan','Benefits','Co-pay','Status',''].map(h => (
-                  <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">{h}</th>
-                ))}</tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
-                {filteredPolicies.length === 0 ? (
-                  <tr><td colSpan={7} className="px-4 py-12 text-center text-slate-400">
-                    {loading ? 'Loading…' : 'No policies enrolled. Click "Enroll Policy" to add one.'}
-                  </td></tr>
-                ) : filteredPolicies.map(pol => {
-                  const remainingPct = pol.annual_limit && pol.remaining_benefit
-                    ? Math.max(0, Math.min(100, pol.remaining_benefit / pol.annual_limit * 100))
-                    : null;
-                  return (
-                    <tr key={pol.id} className="hover:bg-slate-50 dark:hover:bg-slate-700/30">
-                      <td className="px-4 py-3">
-                        <div className="font-semibold text-slate-900 dark:text-white">{pol.patient_name}</div>
-                        <div className="text-xs text-slate-400">#{pol.patient_id}</div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="font-medium text-slate-800 dark:text-slate-200">{pol.provider_name}</div>
-                        <div className="text-xs font-mono text-slate-400">{pol.policy_number}</div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="text-slate-700 dark:text-slate-300">{pol.plan_name || '—'}</div>
-                        <div className="text-xs text-slate-400 capitalize">{pol.plan_type?.replace(/_/g,' ')}</div>
-                      </td>
-                      <td className="px-4 py-3">
-                        {pol.annual_limit ? (
-                          <div>
-                            <div className="text-xs text-slate-500 mb-1">
-                              {fmt(pol.remaining_benefit)} / {fmt(pol.annual_limit)} ETB
+          <div className="bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="bg-primary text-primary-foreground">
+                    {['Patient','Provider / Policy','Plan','Benefits','Co-pay','Status',''].map(h => (
+                      <th key={h} className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border text-xs">
+                  {filteredPolicies.length === 0 ? (
+                    <tr><td colSpan={7} className="px-4 py-12 text-center text-slate-400">
+                      {loading ? 'Loading…' : 'No policies enrolled. Click "Enroll Policy" to add one.'}
+                    </td></tr>
+                  ) : policiesPag.paginatedItems.map(pol => {
+                    const remainingPct = pol.annual_limit && pol.remaining_benefit
+                      ? Math.max(0, Math.min(100, pol.remaining_benefit / pol.annual_limit * 100))
+                      : null;
+                    return (
+                      <tr key={pol.id} className="hover:bg-primary/[0.03] transition-colors">
+                        <td className="px-4 py-3.5">
+                          <div className="font-semibold text-slate-900 dark:text-white">{pol.patient_name}</div>
+                          <div className="text-xs text-slate-400">#{pol.patient_id}</div>
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <div className="font-medium text-slate-800 dark:text-slate-200">{pol.provider_name}</div>
+                          <div className="text-xs font-mono text-slate-400">{pol.policy_number}</div>
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <div className="text-slate-700 dark:text-slate-300">{pol.plan_name || '—'}</div>
+                          <div className="text-xs text-slate-400 capitalize">{pol.plan_type?.replace(/_/g,' ')}</div>
+                        </td>
+                        <td className="px-4 py-3.5">
+                          {pol.annual_limit ? (
+                            <div>
+                              <div className="text-xs text-slate-500 mb-1">
+                                {fmt(pol.remaining_benefit)} / {fmt(pol.annual_limit)} ETB
+                              </div>
+                              <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden w-24">
+                                <div className={`h-full rounded-full ${remainingPct! > 30 ? 'bg-emerald-500' : 'bg-red-500'}`}
+                                  style={{ width: `${remainingPct}%` }} />
+                              </div>
                             </div>
-                            <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden w-24">
-                              <div className={`h-full rounded-full ${remainingPct! > 30 ? 'bg-emerald-500' : 'bg-red-500'}`}
-                                style={{ width: `${remainingPct}%` }} />
-                            </div>
-                          </div>
-                        ) : <span className="text-xs text-slate-400">Unlimited</span>}
-                      </td>
-                      <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-400">
-                        {pol.copay_fixed > 0 && <div>Fixed: {fmt(pol.copay_fixed)} ETB</div>}
-                        {pol.copay_percentage > 0 && <div>{pol.copay_percentage}%</div>}
-                        {!pol.copay_fixed && !pol.copay_percentage && <span className="text-slate-400">None</span>}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${STATUS_COLORS[pol.verification_status] || 'bg-slate-100 text-slate-500'}`}>
-                          {pol.verification_status}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3">
-                        {isAdmin && pol.verification_status !== 'verified' && (
-                          <button onClick={async () => {
-                            try {
-                              await api.post(`/insurance/policies/${pol.id}/verify`, { verification_status: 'verified' });
-                              showToast('success', 'Policy verified');
-                              fetchPolicies();
-                            } catch { showToast('error', 'Verification failed'); }
-                          }} className="text-xs text-emerald-700 hover:text-emerald-900 font-semibold">
-                            Verify
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                          ) : <span className="text-xs text-slate-400">Unlimited</span>}
+                        </td>
+                        <td className="px-4 py-3.5 text-xs text-slate-600 dark:text-slate-400">
+                          {pol.copay_fixed > 0 && <div>Fixed: {fmt(pol.copay_fixed)} ETB</div>}
+                          {pol.copay_percentage > 0 && <div>{pol.copay_percentage}%</div>}
+                          {!pol.copay_fixed && !pol.copay_percentage && <span className="text-slate-400">None</span>}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${STATUS_COLORS[pol.verification_status] || 'bg-slate-100 text-slate-500'}`}>
+                            {pol.verification_status}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3.5">
+                          {isAdmin && pol.verification_status !== 'verified' && (
+                            <button onClick={async () => {
+                              try {
+                                await api.post(`/insurance/policies/${pol.id}/verify`, { verification_status: 'verified' });
+                                showToast('success', 'Policy verified');
+                                fetchPolicies();
+                              } catch { showToast('error', 'Verification failed'); }
+                            }} className="text-xs text-emerald-700 hover:text-emerald-900 font-semibold">
+                              Verify
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <TablePagination
+              page={policiesPag.page}
+              limit={policiesPag.limit}
+              totalItems={policiesPag.totalItems}
+              onPageChange={policiesPag.setPage}
+              onLimitChange={policiesPag.setLimit}
+              itemLabel="policies"
+            />
           </div>
         </div>
       )}
@@ -586,83 +617,95 @@ const InsurancePage: React.FC = () => {
             </button>
           </div>
 
-          <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700">
-                <tr>{['Claim #','Patient','Provider / Policy','Billed','Approved','Co-pay','Status','Date',''].map(h => (
-                  <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wide">{h}</th>
-                ))}</tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
-                {filteredClaims.length === 0 ? (
-                  <tr><td colSpan={9} className="px-4 py-12 text-center text-slate-400">
-                    {loading ? 'Loading…' : 'No claims found. File a claim using the button above.'}
-                  </td></tr>
-                ) : filteredClaims.map(c => (
-                  <React.Fragment key={c.id}>
-                    <tr className="hover:bg-slate-50 dark:hover:bg-slate-700/30">
-                      <td className="px-4 py-3 font-mono text-xs font-semibold text-blue-700 dark:text-blue-400">{c.claim_number}</td>
-                      <td className="px-4 py-3">
-                        <div className="font-semibold text-slate-900 dark:text-white">{c.patient_name}</div>
-                        {c.diagnosis_code && <div className="text-xs text-slate-400">{c.diagnosis_code}</div>}
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="text-slate-700 dark:text-slate-300">{c.provider_name || '—'}</div>
-                        {c.policy_number && <div className="text-xs font-mono text-slate-400">{c.policy_number}</div>}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-xs font-semibold">{fmt(c.claim_amount)}</td>
-                      <td className="px-4 py-3 font-mono text-xs text-emerald-600">{c.approved_amount ? fmt(c.approved_amount) : '—'}</td>
-                      <td className="px-4 py-3 font-mono text-xs text-amber-600">{c.patient_copay ? fmt(c.patient_copay) : '0.00'}</td>
-                      <td className="px-4 py-3">
-                        <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${STATUS_COLORS[c.status] || 'bg-slate-100 text-slate-500'}`}>
-                          {c.status.replace(/_/g,' ')}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-xs text-slate-400">{fmtDate(c.created_at)}</td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-2">
-                          <button onClick={() => setExpandedClaim(expandedClaim === c.id ? null : c.id)}
-                            className="p-1 hover:bg-slate-100 dark:hover:bg-slate-700 rounded">
-                            {expandedClaim === c.id ? <ChevronUp className="h-4 w-4 text-slate-400" /> : <Eye className="h-4 w-4 text-slate-400" />}
-                          </button>
-                          {isAdmin && ['pending','submitted','processing'].includes(c.status) && (
-                            <button onClick={() => { setSelectedClaim(c); setReviewForm({ status:'approved', approved_amount: c.claim_amount, provider_claim_ref:'', notes:'', rejection_reason:'' }); setShowReviewModal(true); }}
-                              className="p-1 hover:bg-blue-100 rounded">
-                              <Edit2 className="h-4 w-4 text-blue-500" />
+          <div className="bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="bg-primary text-primary-foreground">
+                    {['Claim #','Patient','Provider / Policy','Billed','Approved','Co-pay','Status','Date',''].map(h => (
+                      <th key={h} className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border text-xs">
+                  {filteredClaims.length === 0 ? (
+                    <tr><td colSpan={9} className="px-4 py-12 text-center text-slate-400">
+                      {loading ? 'Loading…' : 'No claims found. File a claim using the button above.'}
+                    </td></tr>
+                  ) : claimsPag.paginatedItems.map(c => (
+                    <React.Fragment key={c.id}>
+                      <tr className="hover:bg-primary/[0.03] transition-colors">
+                        <td className="px-4 py-3.5 font-mono text-xs font-semibold text-blue-700 dark:text-blue-400">{c.claim_number}</td>
+                        <td className="px-4 py-3.5">
+                          <div className="font-semibold text-slate-900 dark:text-white">{c.patient_name}</div>
+                          {c.diagnosis_code && <div className="text-xs text-slate-400">{c.diagnosis_code}</div>}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <div className="text-slate-700 dark:text-slate-300">{c.provider_name || '—'}</div>
+                          {c.policy_number && <div className="text-xs font-mono text-slate-400">{c.policy_number}</div>}
+                        </td>
+                        <td className="px-4 py-3.5 font-mono text-xs font-semibold">{fmt(c.claim_amount)}</td>
+                        <td className="px-4 py-3.5 font-mono text-xs text-emerald-600">{c.approved_amount ? fmt(c.approved_amount) : '—'}</td>
+                        <td className="px-4 py-3.5 font-mono text-xs text-amber-600">{c.patient_copay ? fmt(c.patient_copay) : '0.00'}</td>
+                        <td className="px-4 py-3.5">
+                          <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${STATUS_COLORS[c.status] || 'bg-slate-100 text-slate-500'}`}>
+                            {c.status.replace(/_/g,' ')}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3.5 text-xs text-slate-400">{fmtDate(c.created_at)}</td>
+                        <td className="px-4 py-3.5">
+                          <div className="flex items-center gap-2">
+                            <button onClick={() => setExpandedClaim(expandedClaim === c.id ? null : c.id)}
+                              className="p-1 hover:bg-slate-100 dark:hover:bg-slate-700 rounded">
+                              {expandedClaim === c.id ? <ChevronUp className="h-4 w-4 text-slate-400" /> : <Eye className="h-4 w-4 text-slate-400" />}
                             </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                    {expandedClaim === c.id && (
-                      <tr>
-                        <td colSpan={9} className="bg-slate-50 dark:bg-slate-900/40 px-6 py-4">
-                          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs">
-                            {[
-                              { l:'Claim Type', v: c.claim_type },
-                              { l:'Payment Received', v: c.payment_amount ? `${fmt(c.payment_amount)} ETB` : '—' },
-                              { l:'Provider Ref', v: c.provider_claim_ref || '—' },
-                              { l:'Deductible Applied', v: c.deductible_applied ? `${fmt(c.deductible_applied)} ETB` : '—' },
-                              { l:'Submitted By', v: c.submitted_by_email || '—' },
-                              { l:'Reviewed By', v: c.reviewed_by_email || '—' },
-                              { l:'Reviewed At', v: fmtDate(c.reviewed_at) },
-                              { l:'Paid At', v: fmtDate(c.payment_received_at) },
-                            ].map(r => (
-                              <div key={r.l}>
-                                <div className="text-slate-400 uppercase tracking-wide text-xs mb-0.5">{r.l}</div>
-                                <div className="font-medium text-slate-800 dark:text-white">{r.v}</div>
-                              </div>
-                            ))}
-                            {c.notes && <div className="col-span-2 md:col-span-4"><div className="text-slate-400 uppercase tracking-wide text-xs mb-0.5">Notes</div><div className="text-slate-700 dark:text-slate-300">{c.notes}</div></div>}
-                            {c.rejection_reason && <div className="col-span-2 md:col-span-4"><div className="text-red-400 uppercase tracking-wide text-xs mb-0.5">Rejection Reason</div><div className="text-red-700 dark:text-red-400">{c.rejection_reason}</div></div>}
+                            {isAdmin && ['pending','submitted','processing'].includes(c.status) && (
+                              <button onClick={() => { setSelectedClaim(c); setReviewForm({ status:'approved', approved_amount: c.claim_amount, provider_claim_ref:'', notes:'', rejection_reason:'' }); setShowReviewModal(true); }}
+                                className="p-1 hover:bg-blue-100 rounded">
+                                <Edit2 className="h-4 w-4 text-blue-500" />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
-                    )}
-                  </React.Fragment>
-                ))}
-              </tbody>
-            </table>
+                      {expandedClaim === c.id && (
+                        <tr>
+                          <td colSpan={9} className="bg-slate-50 dark:bg-slate-900/40 px-6 py-4">
+                            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs">
+                              {[
+                                { l:'Claim Type', v: c.claim_type },
+                                { l:'Payment Received', v: c.payment_amount ? `${fmt(c.payment_amount)} ETB` : '—' },
+                                { l:'Provider Ref', v: c.provider_claim_ref || '—' },
+                                { l:'Deductible Applied', v: c.deductible_applied ? `${fmt(c.deductible_applied)} ETB` : '—' },
+                                { l:'Submitted By', v: c.submitted_by_email || '—' },
+                                { l:'Reviewed By', v: c.reviewed_by_email || '—' },
+                                { l:'Reviewed At', v: fmtDate(c.reviewed_at) },
+                                { l:'Paid At', v: fmtDate(c.payment_received_at) },
+                              ].map(r => (
+                                <div key={r.l}>
+                                  <div className="text-slate-400 uppercase tracking-wide text-xs mb-0.5">{r.l}</div>
+                                  <div className="font-medium text-slate-800 dark:text-white">{r.v}</div>
+                                </div>
+                              ))}
+                              {c.notes && <div className="col-span-2 md:col-span-4"><div className="text-slate-400 uppercase tracking-wide text-xs mb-0.5">Notes</div><div className="text-slate-700 dark:text-slate-300">{c.notes}</div></div>}
+                              {c.rejection_reason && <div className="col-span-2 md:col-span-4"><div className="text-red-400 uppercase tracking-wide text-xs mb-0.5">Rejection Reason</div><div className="text-red-700 dark:text-red-400">{c.rejection_reason}</div></div>}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </React.Fragment>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <TablePagination
+              page={claimsPag.page}
+              limit={claimsPag.limit}
+              totalItems={claimsPag.totalItems}
+              onPageChange={claimsPag.setPage}
+              onLimitChange={claimsPag.setLimit}
+              itemLabel="claims"
+            />
           </div>
         </div>
       )}
@@ -678,47 +721,59 @@ const InsurancePage: React.FC = () => {
             </button>
           </div>
 
-          <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700">
-                <tr>{['PA #','Patient','Provider','Service','Requested','Approved','Status','Valid Until',''].map(h => (
-                  <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">{h}</th>
-                ))}</tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
-                {paRequests.length === 0 ? (
-                  <tr><td colSpan={9} className="px-4 py-12 text-center text-slate-400">
-                    {loading ? 'Loading…' : 'No pre-authorization requests yet'}
-                  </td></tr>
-                ) : paRequests.map(pa => (
-                  <tr key={pa.id} className="hover:bg-slate-50 dark:hover:bg-slate-700/30">
-                    <td className="px-4 py-3 font-mono text-xs font-semibold text-blue-600">{pa.pa_number}</td>
-                    <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white">{pa.patient_name}</td>
-                    <td className="px-4 py-3 text-slate-600 dark:text-slate-400 text-xs">{pa.provider_name}</td>
-                    <td className="px-4 py-3">
-                      <div className="capitalize text-slate-700 dark:text-slate-300 text-xs">{pa.service_type?.replace(/_/g,' ')}</div>
-                      <div className="text-xs text-slate-400 line-clamp-1">{pa.service_description}</div>
-                    </td>
-                    <td className="px-4 py-3 font-mono text-xs">{fmt(pa.requested_amount)} ETB</td>
-                    <td className="px-4 py-3 font-mono text-xs text-emerald-600">{pa.approved_amount ? `${fmt(pa.approved_amount)} ETB` : '—'}</td>
-                    <td className="px-4 py-3">
-                      <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${STATUS_COLORS[pa.status] || 'bg-slate-100 text-slate-500'}`}>
-                        {pa.status.replace(/_/g,' ')}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-xs text-slate-400">{fmtDate(pa.valid_until)}</td>
-                    <td className="px-4 py-3">
-                      {isAdmin && ['pending','submitted'].includes(pa.status) && (
-                        <button onClick={() => { setSelectedPA(pa); setPAReviewForm({ status:'approved', approved_amount: String(pa.requested_amount), provider_reference:'', review_notes:'', valid_from:'', valid_until:'' }); setShowPAReviewModal(true); }}
-                          className="text-xs text-blue-600 hover:text-blue-800 font-semibold">
-                          Review
-                        </button>
-                      )}
-                    </td>
+          <div className="bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="bg-primary text-primary-foreground">
+                    {['PA #','Patient','Provider','Service','Requested','Approved','Status','Valid Until',''].map(h => (
+                      <th key={h} className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">{h}</th>
+                    ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-border text-xs">
+                  {paRequests.length === 0 ? (
+                    <tr><td colSpan={9} className="px-4 py-12 text-center text-slate-400">
+                      {loading ? 'Loading…' : 'No pre-authorization requests yet'}
+                    </td></tr>
+                  ) : paRequestsPag.paginatedItems.map(pa => (
+                    <tr key={pa.id} className="hover:bg-primary/[0.03] transition-colors">
+                      <td className="px-4 py-3.5 font-mono text-xs font-semibold text-blue-600">{pa.pa_number}</td>
+                      <td className="px-4 py-3.5 font-semibold text-slate-900 dark:text-white">{pa.patient_name}</td>
+                      <td className="px-4 py-3.5 text-slate-600 dark:text-slate-400 text-xs">{pa.provider_name}</td>
+                      <td className="px-4 py-3.5">
+                        <div className="capitalize text-slate-700 dark:text-slate-300 text-xs">{pa.service_type?.replace(/_/g,' ')}</div>
+                        <div className="text-xs text-slate-400 line-clamp-1">{pa.service_description}</div>
+                      </td>
+                      <td className="px-4 py-3.5 font-mono text-xs">{fmt(pa.requested_amount)} ETB</td>
+                      <td className="px-4 py-3.5 font-mono text-xs text-emerald-600">{pa.approved_amount ? `${fmt(pa.approved_amount)} ETB` : '—'}</td>
+                      <td className="px-4 py-3.5">
+                        <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${STATUS_COLORS[pa.status] || 'bg-slate-100 text-slate-500'}`}>
+                          {pa.status.replace(/_/g,' ')}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 text-xs text-slate-400">{fmtDate(pa.valid_until)}</td>
+                      <td className="px-4 py-3.5">
+                        {isAdmin && ['pending','submitted'].includes(pa.status) && (
+                          <button onClick={() => { setSelectedPA(pa); setPAReviewForm({ status:'approved', approved_amount: String(pa.requested_amount), provider_reference:'', review_notes:'', valid_from:'', valid_until:'' }); setShowPAReviewModal(true); }}
+                            className="text-xs text-blue-600 hover:text-blue-800 font-semibold">
+                            Review
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <TablePagination
+              page={paRequestsPag.page}
+              limit={paRequestsPag.limit}
+              totalItems={paRequestsPag.totalItems}
+              onPageChange={paRequestsPag.setPage}
+              onLimitChange={paRequestsPag.setLimit}
+              itemLabel="requests"
+            />
           </div>
         </div>
       )}

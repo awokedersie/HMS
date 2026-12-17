@@ -1,6 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import api from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { TablePagination, useClientPagination } from '../../components/common/TablePagination';
 import {
   FileText, Plus, Search, CheckCircle2,
   Download, Eye, Filter, X, ShieldCheck, Clock,
@@ -91,14 +93,51 @@ const DeathCertificatesPage: React.FC = () => {
   // Patient search state
   const [patientSearch, setPatientSearch] = useState('');
   const [patientResults, setPatientResults] = useState<any[]>([]);
+  const debouncedSearchTerm = useDebouncedValue(searchTerm, 250);
+  const debouncedPatientSearch = useDebouncedValue(patientSearch, 250);
+  const skipPatientLookupRef = useRef(false);
 
   const isPrivileged = ['admin', 'super_admin', 'hospital_manager'].includes(user?.role || '');
   const isDoctor = ['doctor', 'admin', 'super_admin'].includes(user?.role || '');
+  const {
+    page,
+    setPage,
+    limit,
+    setLimit,
+    totalItems,
+    paginatedItems: paginatedRecords,
+  } = useClientPagination(records);
+
+  useEffect(() => {
+    fetchDepartments();
+  }, []);
 
   useEffect(() => {
     fetchRecords();
-    fetchDepartments();
-  }, [statusFilter, searchTerm]);
+  }, [statusFilter, debouncedSearchTerm]);
+
+  useEffect(() => {
+    if (skipPatientLookupRef.current) {
+      skipPatientLookupRef.current = false;
+      return;
+    }
+    const q = debouncedPatientSearch.trim();
+    if (q.length < 2) {
+      setPatientResults([]);
+      return;
+    }
+    let cancelled = false;
+    api.get('/patients', { params: { search: q, limit: 6 } })
+      .then(res => {
+        if (!cancelled) {
+          setPatientResults(res.data?.data?.patients || res.data?.data || []);
+        }
+      })
+      .catch(e => {
+        if (!cancelled) console.error('Patient search error:', e);
+      });
+    return () => { cancelled = true; };
+  }, [debouncedPatientSearch]);
 
   const fetchDepartments = async () => {
     try {
@@ -129,21 +168,15 @@ const DeathCertificatesPage: React.FC = () => {
     }
   };
 
-  const searchPatients = async (query: string) => {
+  const searchPatients = (query: string) => {
     setPatientSearch(query);
-    if (!query || query.length < 2) {
+    if (!query || query.trim().length < 2) {
       setPatientResults([]);
-      return;
-    }
-    try {
-      const res = await api.get('/patients', { params: { search: query, limit: 6 } });
-      setPatientResults(res.data?.data?.patients || res.data?.data || []);
-    } catch (e) {
-      console.error('Patient search error:', e);
     }
   };
 
   const selectPatient = (patient: any) => {
+    skipPatientLookupRef.current = true;
     let calculatedAge = '';
     if (patient.date_of_birth) {
       const dob = new Date(patient.date_of_birth);
@@ -316,7 +349,7 @@ const DeathCertificatesPage: React.FC = () => {
       {/* Feedback Toast */}
       {feedbackMsg && (
         <div className={`p-4 rounded-lg flex items-center justify-between text-sm ${
-          feedbackMsg.type === 'success' ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' : 'bg-red-50 text-red-800 dark:bg-red-950/50 dark:text-red-300 border border-red-200 dark:border-red-800'
+          feedbackMsg.type === 'success' ? 'bg-green-50 text-green-800 dark:bg-green-950/50 dark:text-green-200 border border-green-300 dark:border-green-700' : 'bg-red-50 text-red-800 dark:bg-red-950/50 dark:text-red-300 border border-red-200 dark:border-red-800'
         }`}>
           <span>{feedbackMsg.text}</span>
           <button onClick={() => setFeedbackMsg(null)} className="p-1 hover:opacity-75">
@@ -356,7 +389,7 @@ const DeathCertificatesPage: React.FC = () => {
       </div>
 
       {/* Records Table */}
-      <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm overflow-hidden">
+      <div className="bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
         {loading ? (
           <div className="p-12 text-center text-gray-500 dark:text-gray-400">
             <Clock className="w-8 h-8 animate-spin mx-auto mb-2 text-slate-600" />
@@ -369,23 +402,24 @@ const DeathCertificatesPage: React.FC = () => {
             <p className="text-xs mt-1">Try adjusting your filter or search query.</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-gray-50 dark:bg-gray-900/50 text-gray-700 dark:text-gray-300 font-semibold border-b border-gray-200 dark:border-gray-700">
-                <tr>
-                  <th className="py-3.5 px-4">Document / Record #</th>
-                  <th className="py-3.5 px-4">Deceased Patient</th>
-                  <th className="py-3.5 px-4">Date & Department</th>
-                  <th className="py-3.5 px-4">Immediate Cause (ICD-10)</th>
-                  <th className="py-3.5 px-4">Attending Doctor</th>
-                  <th className="py-3.5 px-4">Status</th>
-                  <th className="py-3.5 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-gray-700/60">
-                {records.map((r) => (
-                  <tr key={r.id} className="hover:bg-gray-50/70 dark:hover:bg-gray-750/50 transition-colors">
-                    <td className="py-3.5 px-4 font-mono text-xs font-semibold text-gray-900 dark:text-gray-100">
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="bg-primary text-primary-foreground">
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Document / Record #</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Deceased Patient</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Date & Department</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Immediate Cause (ICD-10)</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Attending Doctor</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Status</th>
+                    <th className="px-4 py-3.5 text-right text-xs font-bold tracking-wide select-none whitespace-nowrap">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border text-xs">
+                  {paginatedRecords.map((r) => (
+                  <tr key={r.id} className="hover:bg-primary/[0.03] transition-colors">
+                    <td className="px-4 py-3.5 font-mono text-xs font-semibold text-gray-900 dark:text-gray-100">
                       {r.record_number}
                       {r.document_number && (
                         <span className="block text-[11px] text-blue-600 dark:text-blue-400 font-sans mt-0.5">
@@ -393,17 +427,17 @@ const DeathCertificatesPage: React.FC = () => {
                         </span>
                       )}
                     </td>
-                    <td className="py-3.5 px-4">
+                    <td className="px-4 py-3.5">
                       <div className="font-medium text-gray-900 dark:text-white">{r.patient_name}</div>
                       <div className="text-xs text-gray-500 dark:text-gray-400 capitalize">
                         {r.gender} · {r.age_years ? `${r.age_years} yrs` : 'Age Unspecified'} · MRN: {r.mrn || `ETH-MRN-${r.patient_id}`}
                       </div>
                     </td>
-                    <td className="py-3.5 px-4">
+                    <td className="px-4 py-3.5">
                       <div className="text-gray-900 dark:text-gray-200">{new Date(r.date_of_death).toLocaleDateString()} {r.time_of_death?.slice(0, 5)}</div>
                       <div className="text-xs text-gray-500 dark:text-gray-400">{r.dept_name || 'Hospital Inpatient'}</div>
                     </td>
-                    <td className="py-3.5 px-4">
+                    <td className="px-4 py-3.5">
                       <div className="text-gray-900 dark:text-gray-200 font-medium">{r.immediate_cause}</div>
                       {r.icd10_code && (
                         <span className="inline-block mt-0.5 text-[11px] font-mono px-1.5 py-0.5 bg-gray-100 dark:bg-gray-700 rounded text-gray-600 dark:text-gray-300">
@@ -411,13 +445,13 @@ const DeathCertificatesPage: React.FC = () => {
                         </span>
                       )}
                     </td>
-                    <td className="py-3.5 px-4">
+                    <td className="px-4 py-3.5">
                       <div className="text-gray-900 dark:text-gray-200">{r.attending_doctor_full_name || 'Dr. Certifying'}</div>
                     </td>
-                    <td className="py-3.5 px-4">
+                    <td className="px-4 py-3.5">
                       {getStatusBadge(r.document_status)}
                     </td>
-                    <td className="py-3.5 px-4 text-right">
+                    <td className="px-4 py-3.5 text-right">
                       <div className="inline-flex items-center gap-1.5">
                         <button
                           onClick={() => { setSelectedRecord(r); setShowDetailModal(true); }}
@@ -463,6 +497,15 @@ const DeathCertificatesPage: React.FC = () => {
               </tbody>
             </table>
           </div>
+          <TablePagination
+            page={page}
+            limit={limit}
+            totalItems={totalItems}
+            onPageChange={setPage}
+            onLimitChange={setLimit}
+            itemLabel="death records"
+          />
+          </>
         )}
       </div>
 
@@ -600,7 +643,7 @@ const DeathCertificatesPage: React.FC = () => {
                 {isDoctor && selectedRecord.document_status === 'pending_medical_verification' && (
                   <button
                     onClick={() => handleVerify(selectedRecord.id)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg transition-colors"
                   >
                     <Stethoscope className="w-4 h-4" />
                     Physician Verify

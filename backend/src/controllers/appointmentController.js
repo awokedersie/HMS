@@ -18,12 +18,16 @@ const canAccessAppointment = async (appointment, user) => {
 };
 
 const notifyAppointmentPatient = async (appointment, title, message) => {
-  await pool.query(
-    `INSERT INTO notifications (user_id, patient_id, type, title, message, channel)
-     SELECT p.user_id, p.id, 'appointment', $1, $2, 'in_app'
-     FROM patients p WHERE p.id = $3 AND p.user_id IS NOT NULL`,
-    [title, message, appointment.patient_id]
-  );
+  try {
+    await pool.query(
+      `INSERT INTO notifications (user_id, patient_id, type, title, message, channel)
+       SELECT p.user_id, p.id, 'appointment', $1, $2, 'in_app'
+       FROM patients p WHERE p.id = $3 AND p.user_id IS NOT NULL`,
+      [title, message, appointment.patient_id]
+    );
+  } catch (err) {
+    console.warn('Appointment in-app notification skipped:', err.message);
+  }
 };
 
 const getAllAppointments = handleAsync(async (req, res) => {

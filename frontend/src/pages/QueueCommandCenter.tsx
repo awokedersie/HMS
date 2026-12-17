@@ -9,11 +9,11 @@ import { useNavigate } from 'react-router-dom';
 import io from 'socket.io-client';
 import api from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
-import { useLanguage } from '../contexts/LanguageContext';
 import {
   Volume2, VolumeX, Megaphone, Users, Clock, Hourglass, CheckCircle2,
   Tv, RefreshCw, Radio, Stethoscope, Pill, Building, ArrowUpRight
 } from 'lucide-react';
+import TablePagination, { useClientPagination } from '../components/common/TablePagination';
 
 interface WaitingToken {
   token: string;
@@ -67,7 +67,6 @@ interface ServiceCounter {
 
 export const QueueCommandCenter: React.FC = () => {
   const { user } = useAuth();
-  const { language } = useLanguage();
   const navigate = useNavigate();
 
   // Live Data States
@@ -145,9 +144,11 @@ export const QueueCommandCenter: React.FC = () => {
 
   const [allCounters, setAllCounters] = useState<ServiceCounter[]>([]);
 
+  const doctorQueuePagination = useClientPagination(queueByDoctor, 5);
+  const pharmacyPagination = useClientPagination(pharmacyCounters, 5);
+
   // Audio / Announcement Settings
   const [audioEnabled, setAudioEnabled] = useState(true);
-  const [audioVoiceLang, setAudioVoiceLang] = useState<'en' | 'am'>('en');
   const [callModalOpen, setCallModalOpen] = useState(false);
   const [callingInProgress, setCallingInProgress] = useState(false);
 
@@ -218,23 +219,18 @@ export const QueueCommandCenter: React.FC = () => {
     }
   };
 
-  // Bilingual Speech Synthesis (English + Amharic)
-  const speakTokenAnnouncement = (token: string, counter: string, lang = audioVoiceLang) => {
+  // English Speech Synthesis
+  const speakTokenAnnouncement = (token: string, counter: string) => {
     if (!('speechSynthesis' in window)) return;
     try {
       window.speechSynthesis.cancel();
-      let text = '';
-      if (lang === 'am') {
-        text = `ቶከን ቁጥር ${token}፣ እባክዎ ወደ ${counter} ይሂዱ።`;
-      } else {
-        text = `Token number ${token}, please proceed to ${counter}.`;
-      }
+      const text = `Token number ${token}, please proceed to ${counter}.`;
 
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.rate = 0.9;
       utterance.pitch = 1.05;
       utterance.volume = 1.0;
-      utterance.lang = lang === 'am' ? 'am-ET' : 'en-US';
+      utterance.lang = 'en-US';
       window.speechSynthesis.speak(utterance);
     } catch (e) {
       console.error('Speech synthesis error:', e);
@@ -312,7 +308,7 @@ export const QueueCommandCenter: React.FC = () => {
     return () => {
       socket.disconnect();
     };
-  }, [audioEnabled, audioVoiceLang]);
+  }, [audioEnabled]);
 
   // Handle Calling Next Token
   const handleCallTokenSubmit = async (e: React.FormEvent) => {
@@ -460,11 +456,11 @@ export const QueueCommandCenter: React.FC = () => {
                 connected ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
               }`}>
                 <span className={`w-1.5 h-1.5 rounded-full mr-1.5 ${connected ? 'bg-emerald-500 animate-ping' : 'bg-amber-500'}`} />
-                {connected ? (language === 'am' ? 'የቀጥታ ስርጭት' : 'Live WebSocket') : 'Connecting...'}
+                {connected ? 'Live WebSocket' : 'Connecting...'}
               </span>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              {language === 'am' ? 'የቶከን እና የተራ መቆጣጠሪያ ማዕከል' : 'Smart Queue & Patient Calling Command Center'}
+              Smart Queue &amp; Patient Calling Command Center
             </p>
           </div>
         </div>
@@ -482,7 +478,7 @@ export const QueueCommandCenter: React.FC = () => {
             title="Toggle Audio Chime"
           >
             {audioEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-            <span>{audioEnabled ? (language === 'am' ? 'ድምፅ በርቷል' : 'Chime ON') : (language === 'am' ? 'ድምፅ ጠፍቷል' : 'Muted')}</span>
+            <span>{audioEnabled ? 'Chime ON' : 'Muted'}</span>
           </button>
 
           {/* Test Sound */}
@@ -493,25 +489,16 @@ export const QueueCommandCenter: React.FC = () => {
             }}
             className="px-3 py-2 text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-lg text-slate-700 dark:text-slate-200 transition-colors"
           >
-            {language === 'am' ? 'ድምፅ ሞክር' : 'Test Chime'}
-          </button>
-
-          {/* Language Switch */}
-          <button
-            onClick={() => setAudioVoiceLang(l => (l === 'en' ? 'am' : 'en'))}
-            className="px-2.5 py-2 text-xs font-semibold bg-slate-100 dark:bg-slate-800 rounded-lg text-slate-600 dark:text-slate-300 hover:text-cyan-600"
-            title="Switch Announcement Voice Language"
-          >
-            {audioVoiceLang === 'en' ? 'EN Voice' : 'አማርኛ ድምፅ'}
+            Test Chime
           </button>
 
           {/* Call Token Button */}
           <button
             onClick={() => setCallModalOpen(true)}
-            className="flex items-center space-x-1.5 px-3.5 py-2 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white rounded-lg text-xs font-semibold shadow-sm transition-all"
+            className="flex items-center space-x-1.5 px-3.5 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg text-xs font-semibold shadow-sm transition-all"
           >
             <Megaphone className="w-4 h-4" />
-            <span>{language === 'am' ? 'ቶከን ጥራ' : 'Call Next Token'}</span>
+            <span>Call Next Token</span>
           </button>
 
           {/* Public TV View Button */}
@@ -521,7 +508,7 @@ export const QueueCommandCenter: React.FC = () => {
             title="Open Large Waiting Room TV Display"
           >
             <Tv className="w-4 h-4 text-cyan-400" />
-            <span>{language === 'am' ? 'የቲቪ ማሳያ' : 'TV Display'}</span>
+            <span>TV Display</span>
           </button>
 
           {/* Location Selector */}
@@ -890,37 +877,49 @@ export const QueueCommandCenter: React.FC = () => {
             </span>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-medium">
-                  <th className="pb-2">Doctor</th>
-                  <th className="pb-2">Department</th>
-                  <th className="pb-2 text-center">Waiting</th>
-                  <th className="pb-2 text-right">Avg. Wait Time</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                {queueByDoctor.map((row, idx) => (
-                  <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
-                    <td className="py-2.5 font-semibold text-slate-800 dark:text-slate-200">
-                      {row.doctor}
-                    </td>
-                    <td className="py-2.5 text-slate-500 dark:text-slate-400">
-                      {row.department}
-                    </td>
-                    <td className="py-2.5 text-center">
-                      <span className="inline-block px-2 py-0.5 rounded-full text-xs font-bold bg-cyan-50 dark:bg-cyan-950/80 text-cyan-700 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800">
-                        {String(row.waiting).padStart(2, '0')}
-                      </span>
-                    </td>
-                    <td className="py-2.5 text-right font-medium text-slate-600 dark:text-slate-300">
-                      {row.avgWaitTime}
-                    </td>
+          <div className="rounded-xl border border-border bg-card overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="bg-primary text-primary-foreground">
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Doctor</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Department</th>
+                    <th className="px-4 py-3.5 text-center text-xs font-bold tracking-wide select-none whitespace-nowrap">Waiting</th>
+                    <th className="px-4 py-3.5 text-right text-xs font-bold tracking-wide select-none whitespace-nowrap">Avg. Wait Time</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-border text-xs">
+                  {doctorQueuePagination.paginatedItems.map((row, idx) => (
+                    <tr key={idx} className="hover:bg-primary/[0.03] transition-colors">
+                      <td className="px-4 py-3.5 font-semibold text-slate-800 dark:text-slate-200">
+                        {row.doctor}
+                      </td>
+                      <td className="px-4 py-3.5 text-slate-500 dark:text-slate-400">
+                        {row.department}
+                      </td>
+                      <td className="px-4 py-3.5 text-center">
+                        <span className="inline-block px-2 py-0.5 rounded-full text-xs font-bold bg-cyan-50 dark:bg-cyan-950/80 text-cyan-700 dark:text-cyan-300 border border-cyan-200 dark:border-cyan-800">
+                          {String(row.waiting).padStart(2, '0')}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 text-right font-medium text-slate-600 dark:text-slate-300">
+                        {row.avgWaitTime}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <TablePagination
+              page={doctorQueuePagination.page}
+              limit={doctorQueuePagination.limit}
+              totalItems={doctorQueuePagination.totalItems}
+              onPageChange={doctorQueuePagination.setPage}
+              onLimitChange={doctorQueuePagination.setLimit}
+              pageSizeOptions={[5, 10, 25]}
+              itemLabel="doctors"
+              roundedFooter={false}
+            />
           </div>
         </div>
 
@@ -995,46 +994,58 @@ export const QueueCommandCenter: React.FC = () => {
             </button>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-medium">
-                  <th className="pb-2">Counter</th>
-                  <th className="pb-2">Status</th>
-                  <th className="pb-2 text-center">Token</th>
-                  <th className="pb-2 text-right">Wait Time</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                {pharmacyCounters.map((row) => (
-                  <tr
-                    key={row.id}
-                    onClick={() => handleTogglePharmacyCounter(row)}
-                    className="hover:bg-slate-50 dark:hover:bg-slate-800/40 cursor-pointer transition-colors"
-                    title="Click to toggle status"
-                  >
-                    <td className="py-2.5 font-semibold text-slate-800 dark:text-slate-200">
-                      {row.counter}
-                    </td>
-                    <td className="py-2.5">
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                        row.status.toLowerCase() === 'serving'
-                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300'
-                          : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
-                      }`}>
-                        {row.status}
-                      </span>
-                    </td>
-                    <td className="py-2.5 text-center font-bold text-slate-900 dark:text-white">
-                      {row.token}
-                    </td>
-                    <td className="py-2.5 text-right font-medium text-slate-500 dark:text-slate-400">
-                      {row.waitTime}
-                    </td>
+          <div className="rounded-xl border border-border bg-card overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="bg-primary text-primary-foreground">
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Counter</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Status</th>
+                    <th className="px-4 py-3.5 text-center text-xs font-bold tracking-wide select-none whitespace-nowrap">Token</th>
+                    <th className="px-4 py-3.5 text-right text-xs font-bold tracking-wide select-none whitespace-nowrap">Wait Time</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-border text-xs">
+                  {pharmacyPagination.paginatedItems.map((row) => (
+                    <tr
+                      key={row.id}
+                      onClick={() => handleTogglePharmacyCounter(row)}
+                      className="hover:bg-primary/[0.03] cursor-pointer transition-colors"
+                      title="Click to toggle status"
+                    >
+                      <td className="px-4 py-3.5 font-semibold text-slate-800 dark:text-slate-200">
+                        {row.counter}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                          row.status.toLowerCase() === 'serving'
+                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300'
+                            : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+                        }`}>
+                          {row.status}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 text-center font-bold text-slate-900 dark:text-white">
+                        {row.token}
+                      </td>
+                      <td className="px-4 py-3.5 text-right font-medium text-slate-500 dark:text-slate-400">
+                        {row.waitTime}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <TablePagination
+              page={pharmacyPagination.page}
+              limit={pharmacyPagination.limit}
+              totalItems={pharmacyPagination.totalItems}
+              onPageChange={pharmacyPagination.setPage}
+              onLimitChange={pharmacyPagination.setLimit}
+              pageSizeOptions={[5, 10, 25]}
+              itemLabel="counters"
+              roundedFooter={false}
+            />
           </div>
 
           <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
@@ -1052,11 +1063,11 @@ export const QueueCommandCenter: React.FC = () => {
             <div className="flex items-center space-x-2">
               <Building className="w-4 h-4 text-cyan-500" />
               <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                {language === 'am' ? 'ሁሉም ንቁ የጥሪ ቆጣሪዎች' : 'All Active Calling Stations & Counters'}
+                All Active Calling Stations &amp; Counters
               </h3>
             </div>
             <span className="text-xs text-slate-500 dark:text-slate-400">
-              {allCounters.length} {language === 'am' ? 'የተመደቡ ቆጣሪዎች' : 'Configured Counters'}
+              {allCounters.length} Configured Counters
             </span>
           </div>
 
@@ -1100,7 +1111,7 @@ export const QueueCommandCenter: React.FC = () => {
               <div className="flex items-center space-x-2">
                 <Megaphone className="w-5 h-5 text-cyan-600" />
                 <h3 className="font-bold text-lg text-slate-900 dark:text-white">
-                  {language === 'am' ? 'የታካሚ ቶከን መጥሪያ' : 'Call Token Announcement'}
+                  Call Token Announcement
                 </h3>
               </div>
               <button
@@ -1114,7 +1125,7 @@ export const QueueCommandCenter: React.FC = () => {
             <form onSubmit={handleCallTokenSubmit} className="space-y-4 text-xs">
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  {language === 'am' ? 'የቶከን ቁጥር' : 'Token Number (e.g. A-042)'}
+                  Token Number (e.g. A-042)
                 </label>
                 <input
                   type="text"
@@ -1128,7 +1139,7 @@ export const QueueCommandCenter: React.FC = () => {
 
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  {language === 'am' ? 'የተመደበበት ቆጣሪ / ክፍል' : 'Service Counter / Station'}
+                  Service Counter / Station
                 </label>
                 <select
                   value={callForm.counter_name}
@@ -1150,7 +1161,7 @@ export const QueueCommandCenter: React.FC = () => {
 
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  {language === 'am' ? 'የአገልግሎት ዘርፍ' : 'Service Category'}
+                  Service Category
                 </label>
                 <select
                   value={callForm.service_category}
@@ -1171,10 +1182,10 @@ export const QueueCommandCenter: React.FC = () => {
                 <button
                   type="submit"
                   disabled={callingInProgress}
-                  className="flex-1 py-2.5 px-4 bg-cyan-600 hover:bg-cyan-700 disabled:opacity-50 text-white font-bold rounded-lg shadow-md transition-all flex items-center justify-center space-x-1.5"
+                  className="flex-1 py-2.5 px-4 bg-primary hover:bg-primary/90 disabled:opacity-50 text-primary-foreground font-bold rounded-lg shadow-md transition-all flex items-center justify-center space-x-1.5"
                 >
                   <Megaphone className="w-4 h-4" />
-                  <span>{callingInProgress ? 'Broadcasting...' : (language === 'am' ? 'በቀጥታ ጥራ እና አሰማ' : 'Broadcast Call Announcement')}</span>
+                  <span>{callingInProgress ? 'Broadcasting...' : 'Broadcast Call Announcement'}</span>
                 </button>
                 <button
                   type="button"

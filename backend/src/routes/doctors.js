@@ -5,6 +5,8 @@ const doctorController = require('../controllers/doctorController');
 const validate = require('../middleware/validation');
 const { authenticate, authorize } = require('../middleware/auth');
 
+router.get('/public', doctorController.getPublicDoctors);
+router.get('/public/:id/photo', doctorController.getPublicDoctorPhoto);
 router.get('/', authenticate, doctorController.getAllDoctors);
 router.get('/:id', authenticate, doctorController.getDoctorById);
 router.get('/:id/schedule', authenticate, doctorController.getDoctorSchedule);

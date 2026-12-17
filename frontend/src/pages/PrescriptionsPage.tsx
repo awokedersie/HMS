@@ -17,6 +17,7 @@ import {
   Layers, Package, Check
 } from 'lucide-react';
 import { DashboardHeader } from '../components/common/PremiumUI';
+import { TablePagination, useClientPagination } from '../components/common/TablePagination';
 
 const inp = 'w-full px-4 py-2.5 border border-gray-300 dark:border-gray-600 rounded-xl text-sm focus:ring-2 focus:ring-purple-500 dark:bg-gray-700 dark:text-white transition';
 const lbl = 'block text-xs font-semibold uppercase tracking-wider text-gray-700 dark:text-gray-300 mb-1.5';
@@ -213,6 +214,21 @@ const PrescriptionsPage: React.FC = () => {
       return matchSearch && matchStatus && matchStock;
     });
   }, [prescriptions, search, statusFilter, stockFilter]);
+
+  const filteredHistory = useMemo(() => {
+    const s = historySearch.toLowerCase();
+    return globalHistory.filter(h =>
+      !historySearch ||
+      h.patient_name?.toLowerCase().includes(s) ||
+      h.medication_name?.toLowerCase().includes(s) ||
+      h.batch_number?.toLowerCase().includes(s) ||
+      h.pharmacist_name?.toLowerCase().includes(s)
+    );
+  }, [globalHistory, historySearch]);
+
+  const rxPagination = useClientPagination(filtered || []);
+  const batchPagination = useClientPagination(detailsModal?.batches || [], 5);
+  const historyPagination = useClientPagination(filteredHistory || []);
 
   // Open Detailed Prescription View Modal
   const openViewDetails = async (prescriptionId: number) => {
@@ -425,7 +441,6 @@ const PrescriptionsPage: React.FC = () => {
       {/* ── Top Header & Actions ────────────────────────────────────────── */}
       <DashboardHeader
         title="Prescription Management"
-        amharicTitle="የመድኃኒት ማዘዣዎች መቆጣጠሪያ"
         subtitle={
           isPharmacist
             ? 'Clinical Pharmacist Dispensing Queue, Batch Allocation & Inventory Verification'
@@ -440,7 +455,7 @@ const PrescriptionsPage: React.FC = () => {
             <button
               onClick={() => refetch()}
               title="Refresh queue"
-              className="h-9 px-3 rounded-xl bg-navy-800 hover:bg-navy-700 border border-navy-700 text-slate-200 text-xs font-semibold transition flex items-center justify-center cursor-pointer"
+              className="h-9 px-3 rounded-xl bg-card hover:bg-secondary border border-border text-foreground text-xs font-semibold transition flex items-center justify-center cursor-pointer"
             >
               <RefreshCw className="w-4 h-4" />
             </button>
@@ -448,9 +463,9 @@ const PrescriptionsPage: React.FC = () => {
             {(isPharmacist || isAdmin || isDoctor) && (
               <button
                 onClick={openDispensingHistory}
-                className="h-9 px-3.5 text-xs font-bold text-slate-200 bg-navy-800 hover:bg-navy-700 border border-navy-700 rounded-xl transition flex items-center gap-1.5 cursor-pointer"
+                className="h-9 px-3.5 text-xs font-bold text-foreground bg-card hover:bg-secondary border border-border rounded-xl transition flex items-center gap-1.5 cursor-pointer"
               >
-                <History className="w-4 h-4 text-cyan-400" />
+                <History className="w-4 h-4 text-primary" />
                 <span>Dispensing History</span>
               </button>
             )}
@@ -458,7 +473,7 @@ const PrescriptionsPage: React.FC = () => {
             {can('prescriptions:create') && !isPharmacist && (
               <button
                 onClick={openAdd}
-                className="h-9 px-4 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white rounded-xl text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+                className="h-9 px-4 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>New Prescription</span>
@@ -572,9 +587,9 @@ const PrescriptionsPage: React.FC = () => {
             <button
               key={tab.id}
               onClick={() => setStatusFilter(tab.id)}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg whitespace-nowrap transition ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded-lg whitespace-nowrap transition cursor-pointer ${
                 statusFilter.toLowerCase() === tab.id.toLowerCase()
-                  ? 'bg-purple-600 text-white shadow-sm'
+                  ? 'bg-primary text-primary-foreground shadow-sm'
                   : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'
               }`}
             >
@@ -585,26 +600,26 @@ const PrescriptionsPage: React.FC = () => {
       </div>
 
       {/* ── Main Prescriptions Table ────────────────────────────────────── */}
-      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden">
+      <div className="bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead className="bg-gray-50/80 dark:bg-gray-700/50 border-b border-gray-100 dark:border-gray-700 text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-              <tr>
-                <th className="py-3.5 px-4">Patient</th>
-                <th className="py-3.5 px-3">Prescribing Doctor</th>
-                <th className="py-3.5 px-3">Medication & Regimen</th>
-                <th className="py-3.5 px-3 text-center">Prescribed</th>
-                <th className="py-3.5 px-3 text-center">Dispensed</th>
-                <th className="py-3.5 px-3">Inventory Stock</th>
-                <th className="py-3.5 px-3 text-center">Status</th>
-                <th className="py-3.5 px-3">Order Date</th>
-                <th className="py-3.5 px-4 text-right">Actions</th>
+          <table className="w-full border-collapse">
+            <thead>
+              <tr className="bg-primary text-primary-foreground">
+                <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Patient</th>
+                <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Prescribing Doctor</th>
+                <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Medication & Regimen</th>
+                <th className="px-4 py-3.5 text-center text-xs font-bold tracking-wide select-none whitespace-nowrap">Prescribed</th>
+                <th className="px-4 py-3.5 text-center text-xs font-bold tracking-wide select-none whitespace-nowrap">Dispensed</th>
+                <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Inventory Stock</th>
+                <th className="px-4 py-3.5 text-center text-xs font-bold tracking-wide select-none whitespace-nowrap">Status</th>
+                <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Order Date</th>
+                <th className="px-4 py-3.5 text-right text-xs font-bold tracking-wide select-none whitespace-nowrap">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-gray-700 text-sm">
+            <tbody className="divide-y divide-border text-xs">
               {isLoading ? (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-gray-400">
+                  <td colSpan={9} className="px-4 py-12 text-center text-muted-foreground">
                     <div className="flex items-center justify-center gap-2">
                       <RefreshCw className="w-5 h-5 animate-spin text-purple-600" />
                       <span>Loading prescription records...</span>
@@ -613,14 +628,14 @@ const PrescriptionsPage: React.FC = () => {
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-gray-400">
-                    <Pill className="w-10 h-10 text-gray-300 dark:text-gray-600 mx-auto mb-2" />
-                    <p className="font-semibold text-gray-600 dark:text-gray-300">No prescriptions found</p>
-                    <p className="text-xs text-gray-400 mt-1">Try adjusting your filters or search keywords</p>
+                  <td colSpan={9} className="px-4 py-12 text-center text-muted-foreground">
+                    <Pill className="w-10 h-10 text-muted-foreground/50 mx-auto mb-2" />
+                    <p className="font-semibold text-foreground">No prescriptions found</p>
+                    <p className="text-xs text-muted-foreground mt-1">Try adjusting your filters or search keywords</p>
                   </td>
                 </tr>
               ) : (
-                filtered.map(p => {
+                rxPagination.paginatedItems.map(p => {
                   const prescribedQty = p.quantity || 1;
                   const dispensedQty = p.quantity_dispensed || 0;
                   const remainingQty = Math.max(0, prescribedQty - dispensedQty);
@@ -632,31 +647,31 @@ const PrescriptionsPage: React.FC = () => {
                   const isExpired = st === 'expired' || (p.expiry_date && new Date(p.expiry_date) < new Date());
 
                   return (
-                    <tr key={p.id} className="hover:bg-purple-50/30 dark:hover:bg-gray-750 transition">
+                    <tr key={p.id} className="hover:bg-primary/[0.03] transition-colors">
                       {/* Patient */}
-                      <td className="py-3.5 px-4">
-                        <div className="font-semibold text-gray-900 dark:text-white flex items-center gap-1.5">
+                      <td className="px-4 py-3.5">
+                        <div className="font-semibold text-foreground flex items-center gap-1.5">
                           <span>{p.patient_name}</span>
                         </div>
                         <div className="text-xs text-purple-600 dark:text-purple-400 font-mono mt-0.5">
                           {p.patient_mrn || `AKEH-${String(p.patient_id).padStart(4, '0')}`}
-                          {p.patient_gender && <span className="text-gray-400 font-sans ml-1.5 capitalize">• {p.patient_gender}</span>}
+                          {p.patient_gender && <span className="text-muted-foreground font-sans ml-1.5 capitalize">• {p.patient_gender}</span>}
                         </div>
                       </td>
 
                       {/* Doctor */}
-                      <td className="py-3.5 px-3">
-                        <div className="text-sm font-medium text-gray-800 dark:text-gray-200">
+                      <td className="px-4 py-3.5">
+                        <div className="text-sm font-medium text-foreground">
                           {p.doctor_name}
                         </div>
-                        <div className="text-xs text-gray-400">
+                        <div className="text-xs text-muted-foreground">
                           {p.doctor_department || 'General OPD'}
                         </div>
                       </td>
 
                       {/* Medication & Regimen */}
-                      <td className="py-3.5 px-3">
-                        <div className="font-bold text-gray-900 dark:text-white flex items-center gap-1.5">
+                      <td className="px-4 py-3.5">
+                        <div className="font-bold text-foreground flex items-center gap-1.5">
                           <span>{p.medication_name}</span>
                           {p.is_controlled && (
                             <span className="px-1.5 py-0.2 bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300 text-[10px] font-black rounded">
@@ -664,37 +679,37 @@ const PrescriptionsPage: React.FC = () => {
                             </span>
                           )}
                         </div>
-                        <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                        <div className="text-xs text-muted-foreground mt-0.5">
                           {p.dosage} • {p.frequency} • {p.duration}
                         </div>
                         {p.instructions && (
-                          <div className="text-[11px] text-gray-400 italic truncate max-w-xs mt-0.5">
+                          <div className="text-[11px] text-muted-foreground italic truncate max-w-xs mt-0.5">
                             "{p.instructions}"
                           </div>
                         )}
                       </td>
 
                       {/* Prescribed Qty */}
-                      <td className="py-3.5 px-3 text-center">
-                        <span className="font-mono font-bold text-gray-700 dark:text-gray-200">
+                      <td className="px-4 py-3.5 text-center">
+                        <span className="font-mono font-bold text-foreground">
                           {prescribedQty}
                         </span>
                       </td>
 
                       {/* Dispensed Qty */}
-                      <td className="py-3.5 px-3 text-center">
+                      <td className="px-4 py-3.5 text-center">
                         <span className={`font-mono font-bold ${
                           isFullyDispensed ? 'text-emerald-600 dark:text-emerald-400' :
-                          dispensedQty > 0 ? 'text-blue-600 dark:text-blue-400' : 'text-gray-400'
+                          dispensedQty > 0 ? 'text-blue-600 dark:text-blue-400' : 'text-muted-foreground'
                         }`}>
                           {dispensedQty} / {prescribedQty}
                         </span>
                       </td>
 
                       {/* Inventory Stock Availability */}
-                      <td className="py-3.5 px-3">
+                      <td className="px-4 py-3.5">
                         {isFullyDispensed ? (
-                          <span className="text-xs text-gray-400 flex items-center gap-1">
+                          <span className="text-xs text-muted-foreground flex items-center gap-1">
                             <Check className="w-3.5 h-3.5 text-emerald-500" /> Fulfilled
                           </span>
                         ) : stockAvail === 0 ? (
@@ -713,7 +728,7 @@ const PrescriptionsPage: React.FC = () => {
                       </td>
 
                       {/* Status */}
-                      <td className="py-3.5 px-3 text-center">
+                      <td className="px-4 py-3.5 text-center">
                         <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold ${
                           isFullyDispensed ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300' :
                           st.includes('partial') ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/80 dark:text-blue-300' :
@@ -731,17 +746,17 @@ const PrescriptionsPage: React.FC = () => {
                       </td>
 
                       {/* Date */}
-                      <td className="py-3.5 px-3 text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">
+                      <td className="px-4 py-3.5 text-xs text-muted-foreground whitespace-nowrap">
                         <div>{new Date(p.prescribed_date).toLocaleDateString()}</div>
                         {p.expiry_date && (
-                          <div className={`text-[10px] ${isExpired ? 'text-red-500 font-bold' : 'text-gray-400'}`}>
+                          <div className={`text-[10px] ${isExpired ? 'text-red-500 font-bold' : 'text-muted-foreground'}`}>
                             Exp: {new Date(p.expiry_date).toLocaleDateString()}
                           </div>
                         )}
                       </td>
 
                       {/* Actions */}
-                      <td className="py-3.5 px-4 text-right">
+                      <td className="px-4 py-3.5 text-right">
                         <div className="flex items-center justify-end gap-1.5">
                           {/* View Details */}
                           <button
@@ -757,7 +772,7 @@ const PrescriptionsPage: React.FC = () => {
                             <button
                               onClick={() => openDispenseModal(p)}
                               title="Dispense Medication"
-                              className="flex items-center gap-1 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow-sm transition"
+                              className="flex items-center gap-1 px-3 py-1.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg text-xs font-bold shadow-sm transition cursor-pointer"
                             >
                               <Pill className="w-3.5 h-3.5" />
                               <span>Dispense</span>
@@ -812,6 +827,14 @@ const PrescriptionsPage: React.FC = () => {
             </tbody>
           </table>
         </div>
+        <TablePagination
+          page={rxPagination.page}
+          limit={rxPagination.limit}
+          totalItems={rxPagination.totalItems}
+          onPageChange={rxPagination.setPage}
+          onLimitChange={rxPagination.setLimit}
+          itemLabel="prescriptions"
+        />
       </div>
 
       {/* ═══════════════════════════════════════════════════════════════════ */}
@@ -957,45 +980,57 @@ const PrescriptionsPage: React.FC = () => {
                     No active non-expired stock available in inventory for this medication.
                   </div>
                 ) : (
-                  <div className="border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
-                    <table className="w-full text-left text-xs">
-                      <thead className="bg-gray-100 dark:bg-gray-700/60 font-semibold text-gray-600 dark:text-gray-300">
-                        <tr>
-                          <th className="p-2.5">Batch Number</th>
-                          <th className="p-2.5">Expiry Date</th>
-                          <th className="p-2.5">Shelf Status</th>
-                          <th className="p-2.5 text-right">Available Qty</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
-                        {detailsModal.batches.map(b => (
-                          <tr key={b.id} className="hover:bg-gray-50 dark:hover:bg-gray-750">
-                            <td className="p-2.5 font-mono font-bold text-gray-900 dark:text-white">
-                              {b.batch_number}
-                            </td>
-                            <td className="p-2.5 text-gray-600 dark:text-gray-400">
-                              {new Date(b.expiry_date).toLocaleDateString()}
-                              {b.daysUntilExpiry !== undefined && (
-                                <span className="text-[10px] text-gray-400 ml-1.5">({b.daysUntilExpiry} days left)</span>
-                              )}
-                            </td>
-                            <td className="p-2.5">
-                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                                b.shelfStatus === 'CRITICAL_NEAR_EXPIRY' ? 'bg-orange-100 text-orange-800' :
-                                b.shelfStatus === 'NEAR_EXPIRY' ? 'bg-yellow-100 text-yellow-800' :
-                                b.shelfStatus === 'EXPIRED' ? 'bg-red-100 text-red-800' :
-                                'bg-emerald-100 text-emerald-800'
-                              }`}>
-                                {b.shelfStatus || 'VALID'}
-                              </span>
-                            </td>
-                            <td className="p-2.5 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                              {b.quantity_available}
-                            </td>
+                  <div className="rounded-xl border border-border bg-card overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="w-full border-collapse">
+                        <thead>
+                          <tr className="bg-primary text-primary-foreground">
+                            <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Batch Number</th>
+                            <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Expiry Date</th>
+                            <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Shelf Status</th>
+                            <th className="px-4 py-3.5 text-right text-xs font-bold tracking-wide select-none whitespace-nowrap">Available Qty</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                        </thead>
+                        <tbody className="divide-y divide-border text-xs">
+                          {batchPagination.paginatedItems.map(b => (
+                            <tr key={b.id} className="hover:bg-primary/[0.03] transition-colors">
+                              <td className="px-4 py-3.5 font-mono font-bold text-foreground">
+                                {b.batch_number}
+                              </td>
+                              <td className="px-4 py-3.5 text-muted-foreground">
+                                {new Date(b.expiry_date).toLocaleDateString()}
+                                {b.daysUntilExpiry !== undefined && (
+                                  <span className="text-[10px] text-muted-foreground ml-1.5">({b.daysUntilExpiry} days left)</span>
+                                )}
+                              </td>
+                              <td className="px-4 py-3.5">
+                                <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                  b.shelfStatus === 'CRITICAL_NEAR_EXPIRY' ? 'bg-orange-100 text-orange-800' :
+                                  b.shelfStatus === 'NEAR_EXPIRY' ? 'bg-yellow-100 text-yellow-800' :
+                                  b.shelfStatus === 'EXPIRED' ? 'bg-red-100 text-red-800' :
+                                  'bg-emerald-100 text-emerald-800'
+                                }`}>
+                                  {b.shelfStatus || 'VALID'}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3.5 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                                {b.quantity_available}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <TablePagination
+                      page={batchPagination.page}
+                      limit={batchPagination.limit}
+                      totalItems={batchPagination.totalItems}
+                      onPageChange={batchPagination.setPage}
+                      onLimitChange={batchPagination.setLimit}
+                      itemLabel="batches"
+                      pageSizeOptions={[5, 10, 25]}
+                      roundedFooter={false}
+                    />
                   </div>
                 )}
               </div>
@@ -1221,7 +1256,7 @@ const PrescriptionsPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={dispenseSubmitting || quantityToDispense <= 0}
-                  className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-2 shadow-md shadow-emerald-600/20 disabled:opacity-50 transition"
+                  className="px-5 py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs font-bold flex items-center gap-2 shadow-sm disabled:opacity-50 transition cursor-pointer"
                 >
                   {dispenseSubmitting ? (
                     <>
@@ -1289,61 +1324,61 @@ const PrescriptionsPage: React.FC = () => {
                   <span>Loading dispensing audit logs...</span>
                 </div>
               ) : (
-                <div className="border border-gray-200 dark:border-gray-700 rounded-xl overflow-hidden">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-gray-50 dark:bg-gray-750 border-b border-gray-200 dark:border-gray-700 font-bold text-gray-600 dark:text-gray-300">
-                      <tr>
-                        <th className="p-3">Date & Time</th>
-                        <th className="p-3">Rx #</th>
-                        <th className="p-3">Patient</th>
-                        <th className="p-3">Medication</th>
-                        <th className="p-3">Batch #</th>
-                        <th className="p-3 text-center">Prescribed</th>
-                        <th className="p-3 text-center">Dispensed</th>
-                        <th className="p-3">Pharmacist</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
-                      {globalHistory
-                        .filter(h => {
-                          const s = historySearch.toLowerCase();
-                          return (
-                            !historySearch ||
-                            h.patient_name?.toLowerCase().includes(s) ||
-                            h.medication_name?.toLowerCase().includes(s) ||
-                            h.batch_number?.toLowerCase().includes(s) ||
-                            h.pharmacist_name?.toLowerCase().includes(s)
-                          );
-                        })
-                        .map((h, i) => (
-                          <tr key={i} className="hover:bg-gray-50 dark:hover:bg-gray-750">
-                            <td className="p-3 whitespace-nowrap text-gray-500">
+                <div className="rounded-xl border border-border bg-card overflow-hidden">
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse">
+                      <thead>
+                        <tr className="bg-primary text-primary-foreground">
+                          <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Date & Time</th>
+                          <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Rx #</th>
+                          <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Patient</th>
+                          <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Medication</th>
+                          <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Batch #</th>
+                          <th className="px-4 py-3.5 text-center text-xs font-bold tracking-wide select-none whitespace-nowrap">Prescribed</th>
+                          <th className="px-4 py-3.5 text-center text-xs font-bold tracking-wide select-none whitespace-nowrap">Dispensed</th>
+                          <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Pharmacist</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border text-xs">
+                        {historyPagination.paginatedItems.map((h, i) => (
+                          <tr key={i} className="hover:bg-primary/[0.03] transition-colors">
+                            <td className="px-4 py-3.5 whitespace-nowrap text-muted-foreground">
                               {new Date(h.dispensed_at).toLocaleString()}
                             </td>
-                            <td className="p-3 font-mono font-bold text-purple-600">
+                            <td className="px-4 py-3.5 font-mono font-bold text-purple-600">
                               #{h.prescription_id}
                             </td>
-                            <td className="p-3 font-semibold text-gray-900 dark:text-white">
+                            <td className="px-4 py-3.5 font-semibold text-foreground">
                               {h.patient_name}
-                              <div className="text-[10px] text-gray-400 font-mono">{h.patient_mrn}</div>
+                              <div className="text-[10px] text-muted-foreground font-mono">{h.patient_mrn}</div>
                             </td>
-                            <td className="p-3 font-bold text-gray-800 dark:text-gray-200">
+                            <td className="px-4 py-3.5 font-bold text-foreground">
                               {h.medication_name}
                             </td>
-                            <td className="p-3 font-mono text-purple-700 dark:text-purple-300 font-semibold">
+                            <td className="px-4 py-3.5 font-mono text-purple-700 dark:text-purple-300 font-semibold">
                               {h.batch_number}
                             </td>
-                            <td className="p-3 text-center font-mono">{h.quantity_prescribed}</td>
-                            <td className="p-3 text-center font-mono font-bold text-emerald-600">
+                            <td className="px-4 py-3.5 text-center font-mono text-foreground">{h.quantity_prescribed}</td>
+                            <td className="px-4 py-3.5 text-center font-mono font-bold text-emerald-600">
                               {h.quantity_dispensed}
                             </td>
-                            <td className="p-3 text-gray-600 dark:text-gray-400">
+                            <td className="px-4 py-3.5 text-muted-foreground">
                               {h.pharmacist_name || 'Pharmacist'}
                             </td>
                           </tr>
                         ))}
-                    </tbody>
-                  </table>
+                      </tbody>
+                    </table>
+                  </div>
+                  <TablePagination
+                    page={historyPagination.page}
+                    limit={historyPagination.limit}
+                    totalItems={historyPagination.totalItems}
+                    onPageChange={historyPagination.setPage}
+                    onLimitChange={historyPagination.setLimit}
+                    itemLabel="records"
+                    roundedFooter={false}
+                  />
                 </div>
               )}
             </div>
@@ -1394,9 +1429,6 @@ const PrescriptionsPage: React.FC = () => {
 
               <div className="text-xs font-medium text-gray-700 dark:text-gray-300 bg-purple-50 dark:bg-purple-950/40 p-2.5 rounded-xl">
                 <div>Directions: {labelModal.instructions || 'Take as prescribed by doctor.'}</div>
-                <div className="text-[11px] text-purple-700 dark:text-purple-300 font-bold mt-1">
-                  «በሐኪሙ ትእዛዝ መሠረት በጥንቃቄ ይውሰዱ»
-                </div>
               </div>
 
               <div className="text-[10px] text-gray-400 flex items-center justify-between pt-2 border-t border-gray-200">
@@ -1414,7 +1446,7 @@ const PrescriptionsPage: React.FC = () => {
               </button>
               <button
                 onClick={() => window.print()}
-                className="px-5 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-md shadow-purple-600/20"
+                className="px-5 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm cursor-pointer"
               >
                 <Printer className="w-3.5 h-3.5" />
                 <span>Print Sticker</span>
@@ -1545,7 +1577,7 @@ const PrescriptionsPage: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-purple-600 text-white rounded-xl text-xs font-bold hover:bg-purple-700 transition"
+                  className="px-5 py-2 bg-primary text-primary-foreground rounded-xl text-xs font-bold hover:bg-primary/90 transition cursor-pointer"
                 >
                   {editing ? 'Update Prescription' : 'Check Safety & Prescribe'}
                 </button>

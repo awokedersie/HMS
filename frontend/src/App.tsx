@@ -82,13 +82,15 @@ const BoardReportsPage = lazy(() => import('./pages/board/BoardReportsPage'));
 const QueueCommandCenter = lazy(() => import('./pages/QueueCommandCenter'));
 const PatientQRScannerPage = lazy(() => import('./pages/PatientQRScannerPage'));
 const PatientQRAuditDashboard = lazy(() => import('./pages/PatientQRAuditDashboard'));
+const MyProfilePage = lazy(() => import('./pages/MyProfilePage'));
+const ChangePasswordPage = lazy(() => import('./pages/ChangePasswordPage'));
 
 // ── Role permission map ──────────────────────────────────────────────────────
 const ALL_PAGES = [
   'dashboard', 'doctor-dashboard', 'patients', 'doctors', 'appointments',
   'vitals', 'prescriptions', 'lab-tests', 'admissions', 'invoices', 'payments',
   'reception', 'medicines', 'inventory', 'beds', 'reports', 'admin',
-  'user-management', 'departments-admin', 'cashier', 'cashier-dashboard', 'insurance', 'blood-bank', 'audit', 'radiology',
+  'departments-admin', 'cashier', 'cashier-dashboard', 'insurance', 'blood-bank', 'audit', 'radiology',
   'finance-reports', 'patient-portal', 'reception-workflow', 'triage', 'nurse',
   'consultation', 'lab-dashboard', 'pharmacy', 'cashier-workflow',
   'services-admin', 'shifts', 'queue-management', 'qr-scanner', 'qr-audit',
@@ -98,17 +100,6 @@ const ALL_PAGES = [
 
 const ROLE_PERMISSIONS: Record<string, string[]> = {
   super_admin: ALL_PAGES,
-  admin: [
-    'dashboard', 'doctor-dashboard', 'patients', 'doctors', 'appointments',
-    'vitals', 'prescriptions', 'lab-tests', 'admissions', 'invoices', 'payments',
-    'reception', 'medicines', 'inventory', 'beds', 'reports',
-    'user-management', 'departments-admin', 'cashier', 'cashier-dashboard', 'insurance', 'blood-bank', 'radiology',
-    'finance-reports', 'patient-portal', 'reception-workflow', 'triage', 'nurse',
-    'consultation', 'lab-dashboard', 'pharmacy', 'cashier-workflow',
-    'services-admin', 'shifts', 'queue-management', 'qr-scanner', 'qr-audit',
-    'birth-certificates', 'death-certificates', 'scholarships', 'specializations',
-    'training', 'board-members', 'board-meetings', 'board-reports'
-  ],
   hospital_manager: [
     'dashboard',
     'queue-management',
@@ -301,12 +292,6 @@ function App() {
                 <Route path="admin/roles" element={
                   <ProtectedRoute page="admin"><RoleDescriptionsPage /></ProtectedRoute>
                 } />
-                <Route path="user-management" element={
-                  <ProtectedRoute page="admin"><AdminPage initialTab="users" /></ProtectedRoute>
-                } />
-                <Route path="user-management/roles" element={
-                  <ProtectedRoute page="admin"><RoleDescriptionsPage /></ProtectedRoute>
-                } />
                 <Route path="departments-admin" element={
                   <ProtectedRoute page="departments-admin"><DepartmentsAdminPage /></ProtectedRoute>
                 } />
@@ -380,6 +365,12 @@ function App() {
                 } />
                 <Route path="board/reports" element={
                   <ProtectedRoute page="board-reports"><BoardReportsPage /></ProtectedRoute>
+                } />
+                <Route path="my-profile" element={
+                  <ProtectedRoute><MyProfilePage /></ProtectedRoute>
+                } />
+                <Route path="change-password" element={
+                  <ProtectedRoute><ChangePasswordPage /></ProtectedRoute>
                 } />
               </Route>
             </Routes>

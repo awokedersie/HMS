@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
+import { TablePagination, useClientPagination } from '../../components/common/TablePagination';
 import {
   BookOpen, Plus, Clock,
   X, Users, Calendar, MapPin
@@ -68,6 +69,14 @@ const TrainingDevelopmentPage: React.FC = () => {
   });
 
   const isPrivileged = ['admin', 'super_admin', 'hospital_manager'].includes(user?.role || '');
+  const {
+    page: participantsPage,
+    setPage: setParticipantsPage,
+    limit: participantsLimit,
+    setLimit: setParticipantsLimit,
+    totalItems: participantsTotalItems,
+    paginatedItems: paginatedParticipants,
+  } = useClientPagination(participants);
 
   useEffect(() => {
     fetchTrainings();
@@ -119,6 +128,7 @@ const TrainingDevelopmentPage: React.FC = () => {
 
   const viewParticipants = async (training: TrainingProgram) => {
     setSelectedTraining(training);
+    setParticipantsPage(1);
     setShowParticipantsModal(true);
     setLoadingParticipants(true);
     try {
@@ -166,7 +176,7 @@ const TrainingDevelopmentPage: React.FC = () => {
         {isPrivileged && (
           <button
             onClick={() => setShowCreateModal(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium shadow-sm transition-colors text-sm"
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg font-medium shadow-sm transition-colors text-sm"
           >
             <Plus className="w-4 h-4" />
             Schedule Training Program
@@ -177,7 +187,7 @@ const TrainingDevelopmentPage: React.FC = () => {
       {/* Feedback Toast */}
       {feedbackMsg && (
         <div className={`p-4 rounded-lg flex items-center justify-between text-sm ${
-          feedbackMsg.type === 'success' ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' : 'bg-red-50 text-red-800 dark:bg-red-950/50 dark:text-red-300 border border-red-200 dark:border-red-800'
+          feedbackMsg.type === 'success' ? 'bg-green-50 text-green-800 dark:bg-green-950/50 dark:text-green-200 border border-green-300 dark:border-green-700' : 'bg-red-50 text-red-800 dark:bg-red-950/50 dark:text-red-300 border border-red-200 dark:border-red-800'
         }`}>
           <span>{feedbackMsg.text}</span>
           <button onClick={() => setFeedbackMsg(null)} className="p-1 hover:opacity-75">
@@ -260,7 +270,7 @@ const TrainingDevelopmentPage: React.FC = () => {
 
               <button
                 onClick={() => handleRegisterSelf(t.id)}
-                className="px-3 py-1 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition-colors"
+                className="px-3 py-1 text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg transition-colors"
               >
                 Enroll Staff
               </button>
@@ -395,7 +405,7 @@ const TrainingDevelopmentPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium text-sm transition-colors"
+                  className="px-5 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg font-medium text-sm transition-colors"
                 >
                   {submitting ? 'Scheduling...' : 'Publish Training'}
                 </button>
@@ -425,55 +435,66 @@ const TrainingDevelopmentPage: React.FC = () => {
               ) : participants.length === 0 ? (
                 <div className="p-8 text-center text-gray-500 text-xs">No participants registered yet.</div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-gray-50 dark:bg-gray-900/50 text-gray-700 dark:text-gray-300 font-semibold border-b border-gray-200 dark:border-gray-700">
-                      <tr>
-                        <th className="py-2.5 px-3">Participant Name</th>
-                        <th className="py-2.5 px-3">Department</th>
-                        <th className="py-2.5 px-3">Attendance</th>
-                        <th className="py-2.5 px-3">Score & Cert</th>
-                        {isPrivileged && <th className="py-2.5 px-3 text-right">Actions</th>}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-100 dark:divide-gray-700/60">
-                      {participants.map((p) => (
-                        <tr key={p.id}>
-                          <td className="py-2.5 px-3">
-                            <span className="font-semibold text-gray-900 dark:text-white">{p.participant_name}</span>
-                            <span className="block text-[11px] text-gray-400">{p.staff_role}</span>
-                          </td>
-                          <td className="py-2.5 px-3 text-gray-600 dark:text-gray-300">{p.department_name || 'Hospital Staff'}</td>
-                          <td className="py-2.5 px-3 capitalize">
-                            <span className={`px-2 py-0.5 rounded-full font-medium ${
-                              p.attendance_status === 'completed' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                            }`}>
-                              {p.attendance_status}
-                            </span>
-                          </td>
-                          <td className="py-2.5 px-3">
-                            {p.certificate_number ? (
-                              <span className="font-mono text-[11px] text-emerald-600 font-semibold">{p.certificate_number}</span>
-                            ) : (
-                              <span className="text-gray-400">Score: {p.evaluation_score || '-'}</span>
-                            )}
-                          </td>
-                          {isPrivileged && (
-                            <td className="py-2.5 px-3 text-right">
-                              {p.attendance_status !== 'completed' && (
-                                <button
-                                  onClick={() => handleUpdateParticipant(p.id, 'completed', '92')}
-                                  className="px-2 py-0.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded font-medium transition-colors"
-                                >
-                                  Certify
-                                </button>
+                <div className="rounded-xl border border-border bg-card overflow-hidden">
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse">
+                      <thead>
+                        <tr className="bg-primary text-primary-foreground">
+                          <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Participant Name</th>
+                          <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Department</th>
+                          <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Attendance</th>
+                          <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Score & Cert</th>
+                          {isPrivileged && <th className="px-4 py-3.5 text-right text-xs font-bold tracking-wide select-none whitespace-nowrap">Actions</th>}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border text-xs">
+                        {paginatedParticipants.map((p) => (
+                          <tr key={p.id} className="hover:bg-primary/[0.03] transition-colors">
+                            <td className="px-4 py-3.5">
+                              <span className="font-semibold text-gray-900 dark:text-white">{p.participant_name}</span>
+                              <span className="block text-[11px] text-gray-400">{p.staff_role}</span>
+                            </td>
+                            <td className="px-4 py-3.5 text-gray-600 dark:text-gray-300">{p.department_name || 'Hospital Staff'}</td>
+                            <td className="px-4 py-3.5 capitalize">
+                              <span className={`px-2 py-0.5 rounded-full font-medium ${
+                                p.attendance_status === 'completed' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                              }`}>
+                                {p.attendance_status}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3.5">
+                              {p.certificate_number ? (
+                                <span className="font-mono text-[11px] text-emerald-600 font-semibold">{p.certificate_number}</span>
+                              ) : (
+                                <span className="text-gray-400">Score: {p.evaluation_score || '-'}</span>
                               )}
                             </td>
-                          )}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                            {isPrivileged && (
+                              <td className="px-4 py-3.5 text-right">
+                                {p.attendance_status !== 'completed' && (
+                                  <button
+                                    onClick={() => handleUpdateParticipant(p.id, 'completed', '92')}
+                                    className="px-2 py-0.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded font-medium transition-colors"
+                                  >
+                                    Certify
+                                  </button>
+                                )}
+                              </td>
+                            )}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <TablePagination
+                    page={participantsPage}
+                    limit={participantsLimit}
+                    totalItems={participantsTotalItems}
+                    onPageChange={setParticipantsPage}
+                    onLimitChange={setParticipantsLimit}
+                    itemLabel="participants"
+                    roundedFooter={false}
+                  />
                 </div>
               )}
             </div>

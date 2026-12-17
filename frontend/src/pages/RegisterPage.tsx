@@ -3,6 +3,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Stethoscope, Eye, EyeOff, CheckCircle, AlertCircle } from 'lucide-react';
 import api from '../services/api';
 import { useToast } from '../contexts/ToastContext';
+import {
+  EthiopianPhoneInput,
+  toFullEthPhone,
+  validatePhoneWithCountry,
+} from '../components/forms';
 
 const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
@@ -33,6 +38,8 @@ const RegisterPage: React.FC = () => {
 
   const validateStep2 = () => {
     if (!form.phone) return 'Phone number is required.';
+    const phoneErr = validatePhoneWithCountry(form.phone);
+    if (phoneErr) return phoneErr;
     if (!form.dateOfBirth) return 'Date of birth is required.';
     if (!form.gender) return 'Gender is required.';
     return '';
@@ -68,7 +75,7 @@ const RegisterPage: React.FC = () => {
         lastName: form.lastName.trim(),
         email: cleanEmail,
         password: form.password,
-        phone: form.phone.trim(),
+        phone: toFullEthPhone(form.phone),
         dateOfBirth: form.dateOfBirth,
         gender: form.gender,
         address: form.address || undefined,
@@ -133,9 +140,9 @@ const RegisterPage: React.FC = () => {
 
           <div className="p-6">
             {successMsg && (
-              <div role="status" className="flex items-start gap-2 p-3 bg-emerald-50 border border-emerald-200 rounded-xl mb-4">
-                <CheckCircle className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />
-                <p className="text-sm font-medium text-emerald-700">{successMsg}</p>
+              <div role="status" className="flex items-start gap-2 p-3 bg-green-50 dark:bg-green-950/50 border border-green-300 dark:border-green-700 rounded-xl mb-4">
+                <CheckCircle className="w-4 h-4 text-green-600 dark:text-green-400 flex-shrink-0 mt-0.5" />
+                <p className="text-sm font-medium text-green-800 dark:text-green-200">{successMsg}</p>
               </div>
             )}
             {error && (
@@ -211,8 +218,12 @@ const RegisterPage: React.FC = () => {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className={labelClass}>Phone Number *</label>
-                    <input name="phone" type="tel" required value={form.phone} onChange={handleChange}
-                      className={inputClass} placeholder="+251 91 234 5678" />
+                    <EthiopianPhoneInput
+                      name="phone"
+                      required
+                      value={form.phone}
+                      onChange={fullPhone => setForm(prev => ({ ...prev, phone: fullPhone }))}
+                    />
                   </div>
                   <div>
                     <label className={labelClass}>Date of Birth *</label>

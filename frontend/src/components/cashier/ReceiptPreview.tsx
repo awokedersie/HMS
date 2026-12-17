@@ -73,10 +73,8 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
   const [showDriverHelp, setShowDriverHelp] = useState(false);
 
   // Hospital official identifiers
-  const hospNameEn = hospital?.hospital_name_en || 'Alem Ketema Enat Hospital';
-  const hospNameAm = hospital?.hospital_name_am || 'አለም ከተማ እናት ጠቅላላ ሆስፒታል';
+  const hospNameEn = hospital?.hospital_name_en || 'Alem Ketema Enat General Hospital';
   const hospAddressEn = hospital?.address_en || 'Alem Ketema, North Shewa Zone, Amhara Region, Ethiopia';
-  const hospAddressAm = hospital?.address_am || 'ዓለም ከተማ፣ ሰሜን ሸዋ ዞን፣ አማራ ክልል፣ ኢትዮጵያ';
   const hospTel = hospital?.telephone || '+251 58 226 0123 / +251 91 123 4567';
   const hospTin = hospital?.tin_number || '0012938475';
   const telebirrTill = hospital?.telebirr_merchant_till || '654321';
@@ -148,7 +146,7 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
               onClick={() => setPaperWidth('80mm')}
               className={`px-3 py-1 rounded-lg text-xs font-extrabold transition-all ${
                 paperWidth === '80mm'
-                  ? 'bg-emerald-600 text-white shadow'
+                  ? 'bg-primary text-primary-foreground shadow'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
@@ -159,7 +157,7 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
               onClick={() => setPaperWidth('58mm')}
               className={`px-3 py-1 rounded-lg text-xs font-extrabold transition-all ${
                 paperWidth === '58mm'
-                  ? 'bg-emerald-600 text-white shadow'
+                  ? 'bg-primary text-primary-foreground shadow'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
@@ -170,7 +168,7 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
               onClick={() => setPaperWidth('standard')}
               className={`px-3 py-1 rounded-lg text-xs font-extrabold transition-all ${
                 paperWidth === 'standard'
-                  ? 'bg-emerald-600 text-white shadow'
+                  ? 'bg-primary text-primary-foreground shadow'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
@@ -211,7 +209,7 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
           <button
             type="button"
             onClick={handlePrintTrigger}
-            className="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-md transition-all"
+            className="px-4 py-1.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-extrabold flex items-center gap-1.5 shadow-md transition-all"
           >
             <Printer className="w-4 h-4" /> Print Thermal Slip
           </button>
@@ -256,52 +254,50 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
         >
           {/* Header */}
           <div className="receipt-header">
-            <div className="hospital-title-am font-amharic">{hospNameAm}</div>
             <div className="hospital-title-en">{hospNameEn}</div>
             <div className="hospital-contact">
-              <span className="block font-amharic">{hospAddressAm}</span>
               <span className="block">{hospAddressEn}</span>
               <span className="block font-semibold">TIN: {hospTin} | Tel: {hospTel}</span>
             </div>
             <div className="receipt-type-badge">
-              Official Payment Receipt — ይፋዊ የክፍያ ደረሰኝ
+              Official Payment Receipt
             </div>
           </div>
 
           {/* Reprint Notice Banner */}
           {isReprint && (
             <div className="receipt-reprint-banner">
-              *** REPRINT / ድጋሚ የታተመ (COPY #{reprintCount}) ***
+              *** REPRINT (COPY #{reprintCount}) ***
             </div>
           )}
 
           {/* Receipt Meta Data */}
           <div className="receipt-divider" />
           <div className="receipt-meta-row">
-            <span className="label">RECEIPT NO / ደረሰኝ:</span>
+            <span className="label">RECEIPT NO:</span>
             <span className="val font-mono">{receipt.receipt_number || 'PENDING'}</span>
           </div>
           <div className="receipt-meta-row">
-            <span className="label">INVOICE REF / መጠየቂያ:</span>
+            <span className="label">INVOICE REF:</span>
             <span className="val font-mono">{receipt.invoice_number || 'N/A'}</span>
           </div>
           <div className="receipt-meta-row">
-            <span className="label">DATE & TIME / ቀን:</span>
+            <span className="label">DATE & TIME:</span>
             <span className="val">{formattedDate}</span>
           </div>
           <div className="receipt-meta-row">
-            <span className="label">CASHIER / ገንዘብ ተቀባይ:</span>
+            <span className="label">CASHIER:</span>
             <span className="val">{receipt.cashier_name || 'Hospital Cashier'}</span>
           </div>
           <div className="receipt-meta-row">
-            <span className="label">REGISTER / ሬጅስተር:</span>
+            <span className="label">REGISTER:</span>
             <span className="val">{receipt.register_id || 'REG-01'}</span>
           </div>
 
           {/* Patient Details */}
           <div className="receipt-divider" />
           <div className="receipt-meta-row">
-            <span className="label">PATIENT / ታካሚ:</span>
+            <span className="label">PATIENT:</span>
             <span className="val font-bold">{receipt.patient_name || 'Walk-in Patient'}</span>
           </div>
           <div className="receipt-meta-row">
@@ -310,7 +306,7 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
           </div>
           {receipt.patient_phone && (
             <div className="receipt-meta-row">
-              <span className="label">PHONE / ስልክ:</span>
+              <span className="label">PHONE:</span>
               <span className="val">{receipt.patient_phone}</span>
             </div>
           )}
@@ -320,7 +316,7 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
           <table className="receipt-items-table">
             <thead>
               <tr>
-                <th>ITEM / አገልግሎት</th>
+                <th>ITEM</th>
                 <th className="text-center">QTY</th>
                 <th className="text-right">PRICE</th>
                 <th className="text-right">TOTAL</th>
@@ -360,7 +356,7 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
             </div>
             {discount > 0 && (
               <div className="total-row">
-                <span className="label">DISCOUNT / ቅናሽ:</span>
+                <span className="label">DISCOUNT:</span>
                 <span className="val font-mono">-{fmt(discount)} ETB</span>
               </div>
             )}
@@ -371,15 +367,15 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
               </div>
             )}
             <div className="grand-total-row">
-              <span>TOTAL DUE / ጠቅላላ:</span>
+              <span>TOTAL DUE:</span>
               <span className="font-mono">{fmt(totalDue)} ETB</span>
             </div>
             <div className="total-row" style={{ fontWeight: 800 }}>
-              <span className="label">PAID / የተከፈለ:</span>
-              <span className="val font-mono text-emerald-800">{fmt(safeAmount)} ETB (ብር)</span>
+              <span className="label">PAID:</span>
+              <span className="val font-mono text-emerald-800">{fmt(safeAmount)} ETB</span>
             </div>
             <div className="total-row">
-              <span className="label">BALANCE / ቀሪ ሂሳብ:</span>
+              <span className="label">BALANCE:</span>
               <span className="val font-mono">{fmt(balance)} ETB</span>
             </div>
           </div>
@@ -387,7 +383,7 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
           {/* Payment Method & Transaction Reference */}
           <div className="receipt-divider" />
           <div className="receipt-meta-row">
-            <span className="label">PAYMENT METHOD / ዘዴ:</span>
+            <span className="label">PAYMENT METHOD:</span>
             <span className="val uppercase font-bold">
               {(receipt.payment_method || 'cash').replace('_', ' ')}
             </span>
@@ -395,7 +391,7 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
 
           {receipt.provider_reference && (
             <div className="receipt-meta-row">
-              <span className="label">TXN REF / ማጣቀሻ:</span>
+              <span className="label">TXN REF:</span>
               <span className="val font-mono font-bold">{receipt.provider_reference}</span>
             </div>
           )}
@@ -415,18 +411,18 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
           )}
 
           <div className="receipt-meta-row">
-            <span className="label">STATUS / ሁኔታ:</span>
+            <span className="label">STATUS:</span>
             <span className="val font-bold">
               {receipt.verification_status === 'VERIFIED'
-                ? 'PAID & VERIFIED (ተረጋግጧል) ✓'
-                : 'PENDING RECONCILIATION (በማጣራት ላይ)'}
+                ? 'PAID & VERIFIED ✓'
+                : 'PENDING RECONCILIATION'}
             </span>
           </div>
 
           {/* Signatures */}
           <div className="receipt-signatures">
             <div className="sign-line">
-              <span>Cashier Signature / ፊርማ:</span>
+              <span>Cashier Signature:</span>
               <span>_________________</span>
             </div>
             <div className="sign-line">
@@ -437,9 +433,9 @@ export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({
 
           {/* Footer Notes */}
           <div className="receipt-divider" />
-          <div className="receipt-footer-notes font-amharic">
-            <p className="font-bold">እናመሰግናለን! / THANK YOU FOR CHOOSING US</p>
-            <p>አለም ከተማ እናት ጠቅላላ ሆስፒታል</p>
+          <div className="receipt-footer-notes">
+            <p className="font-bold">THANK YOU FOR CHOOSING US</p>
+            <p>Alem Ketema Enat General Hospital</p>
             <p style={{ fontSize: '0.85em', color: '#555555' }}>
               Computer-generated official hospital receipt. No alterations permitted.
             </p>
@@ -458,28 +454,26 @@ function generateReceiptDownloadHtml(
   hospital?: HospitalConfig,
   paperWidth: '80mm' | '58mm' | 'standard' = '80mm'
 ): string {
-  const hospNameEn = hospital?.hospital_name_en || 'Alem Ketema Enat Hospital';
-  const hospNameAm = hospital?.hospital_name_am || 'አለም ከተማ እናት ጠቅላላ ሆስፒታል';
+  const hospNameEn = hospital?.hospital_name_en || 'Alem Ketema Enat General Hospital';
   const hospAddressEn = hospital?.address_en || 'Alem Ketema, North Shewa, Amhara Region, Ethiopia';
-  const hospAddressAm = hospital?.address_am || 'ዓለም ከተማ፣ ሰሜን ሸዋ፣ አማራ ክልል';
   const hospTel = hospital?.telephone || '+251 58 226 0123';
   const hospTin = hospital?.tin_number || '0012938475';
 
   const widthCss = paperWidth === '58mm' ? '56mm' : paperWidth === '80mm' ? '76mm' : '450px';
 
   return `<!DOCTYPE html>
-<html lang="am">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <title>Receipt ${receipt.receipt_number || 'Thermal'}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;700;800&family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&display=swap" rel="stylesheet">
   <style>
     @page { margin: 0; size: auto; }
     body {
       margin: 0;
       padding: 6px;
-      font-family: 'Noto Sans Ethiopic', 'Courier Prime', Courier, monospace;
+      font-family: 'Courier Prime', Courier, monospace;
       color: #000;
       background: #fff;
       width: ${widthCss};
@@ -500,17 +494,15 @@ function generateReceiptDownloadHtml(
 </head>
 <body>
   <div class="text-center border-b">
-    <div class="bold" style="font-size: 1.2em;">${hospNameAm}</div>
-    <div class="bold">${hospNameEn}</div>
-    <div>${hospAddressAm}</div>
+    <div class="bold" style="font-size: 1.2em;">${hospNameEn}</div>
     <div>${hospAddressEn}</div>
     <div>TIN: ${hospTin} | Tel: ${hospTel}</div>
-    <div class="bold border-t" style="margin-top: 3px;">OFFICIAL RECEIPT — ይፋዊ ደረሰኝ</div>
+    <div class="bold border-t" style="margin-top: 3px;">OFFICIAL PAYMENT RECEIPT</div>
   </div>
 
   ${receipt.is_reprint || (receipt.reprint_count && receipt.reprint_count > 0) ? `
   <div class="text-center bold" style="border: 1px solid #000; padding: 2px; margin: 3px 0;">
-    *** REPRINT / ድጋሚ የታተመ (COPY #${receipt.reprint_count || 1}) ***
+    *** REPRINT (COPY #${receipt.reprint_count || 1}) ***
   </div>` : ''}
 
   <div class="row"><span>RECEIPT NO:</span><span class="bold">${receipt.receipt_number || 'N/A'}</span></div>
@@ -543,7 +535,7 @@ function generateReceiptDownloadHtml(
   </div>
 
   <div class="text-center border-t" style="margin-top: 8px;">
-    <div class="bold">እናመሰግናለን! / THANK YOU</div>
+    <div class="bold">THANK YOU FOR CHOOSING US</div>
     <div>Alem Ketema Enat General Hospital</div>
   </div>
 </body>

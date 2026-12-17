@@ -213,7 +213,7 @@ export const ShiftManagementModal: React.FC<ShiftManagementModalProps> = ({
               <button
                 type="submit"
                 disabled={submitting}
-                className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold flex items-center gap-1.5 shadow"
+                className="px-6 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-extrabold flex items-center gap-1.5 shadow"
               >
                 {submitting ? 'Opening Shift...' : 'Open Shift & Activate Register'}
               </button>

@@ -6,12 +6,13 @@ import api from '../services/api';
 import {
   Users, UserPlus, Search, Trash2, X, Shield, ShieldCheck, Eye, EyeOff, Copy, Check,
   CheckCircle, XCircle, RefreshCw, Building2, Key, Edit,
-  Activity, Server, Database, Lock, ChevronLeft, ChevronRight,
+  Activity, Server, Database, Lock, Unlock,
   Bell, Send, Smartphone
 } from 'lucide-react';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth, unlockDemoAccount } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { ErrorBanner } from '../components/common/PremiumUI';
+import TablePagination, { useClientPagination } from '../components/common/TablePagination';
 
 const extractApiError = (err: any, fallback: string) =>
   err?.response?.data?.message ||
@@ -23,9 +24,23 @@ interface User {
   email: string;
   role: string;
   is_active: boolean;
+  failed_login_attempts?: number;
+  locked_until?: string | null;
   last_login: string;
   created_at: string;
   full_name: string;
+  first_name?: string;
+  last_name?: string;
+  phone?: string;
+  gender?: string;
+  address?: string;
+  emergency_contact?: string;
+  department_id?: number | null;
+  department_name?: string | null;
+  specialization?: string;
+  qualification?: string;
+  license_number?: string;
+  consultation_fee?: number | string;
 }
 
 interface Department {
@@ -60,20 +75,22 @@ interface AuditLog {
   timestamp: string;
 }
 
-const ROLES = ['super_admin', 'receptionist', 'doctor', 'nurse', 'lab_technician', 'pharmacist', 'cashier', 'hospital_manager', 'patient'];
-const formatRoleLabel = (r: string) => (r === 'hospital_manager' ? 'Medical Director' : r.replace(/_/g, ' '));
+const STAFF_ROLES = ['super_admin', 'hospital_manager', 'doctor', 'nurse', 'receptionist', 'lab_technician', 'pharmacist', 'cashier'];
+const formatRoleLabel = (r: string) => {
+  if (r === 'hospital_manager') return 'Medical Director';
+  if (r === 'super_admin') return 'Super Admin';
+  return r.replace(/_/g, ' ');
+};
 
 const ROLE_COLORS: Record<string, string> = {
-  super_admin: 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300 border-purple-200',
-  admin: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300 border-blue-200',
+  super_admin: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300 border-blue-200',
   doctor: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300 border-green-200',
   nurse: 'bg-teal-100 text-teal-800 dark:bg-teal-900/30 dark:text-teal-300 border-teal-200',
   receptionist: 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300 border-orange-200',
   pharmacist: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-300 border-indigo-200',
   cashier: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300 border-yellow-200',
   lab_technician: 'bg-cyan-100 text-cyan-800 dark:bg-cyan-900/30 dark:text-cyan-300 border-cyan-200',
-  hospital_manager: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300 border-red-200',
-  patient: 'bg-muted text-muted-foreground dark:bg-muted dark:text-muted-foreground border-border',
+  hospital_manager: 'bg-rose-100 text-rose-800 dark:bg-rose-900/30 dark:text-rose-300 border-rose-200',
 };
 
 interface AdminPageProps {
@@ -93,7 +110,7 @@ const resolveInitialUserSubTab = (t?: string): 'directory' | 'add_user' | 'roles
 };
 
 const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
-  const { user: currentUser } = useAuth();
+  const { user: currentUser, setUser } = useAuth();
   const { showToast } = useToast();
   const [searchParams] = useSearchParams();
   const queryTab = searchParams.get('tab') as any;
@@ -123,6 +140,7 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [auditTotal, setAuditTotal] = useState(0);
   const [auditPage, setAuditPage] = useState(1);
+  const [auditLimit, setAuditLimit] = useState(15);
   
   // UI States
   const [loading, setLoading] = useState(true);
@@ -139,7 +157,18 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
     email: '',
     password: '',
     role: 'nurse',
-    is_active: true
+    is_active: true,
+    firstName: '',
+    lastName: '',
+    phone: '',
+    gender: 'male',
+    address: '',
+    emergencyContact: '',
+    departmentId: '',
+    specialization: '',
+    qualification: '',
+    licenseNumber: '',
+    consultationFee: ''
   });
 
   const [showResetModal, setShowResetModal] = useState(false);
@@ -286,7 +315,7 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
 
   useEffect(() => {
     fetchAll();
-  }, [tab, roleFilter, auditPage, notifStatusFilter]);
+  }, [tab, roleFilter, auditPage, auditLimit, notifStatusFilter]);
 
   useEffect(() => {
     if (queryRole) {
@@ -363,8 +392,8 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
         fetchNotificationQueue();
       }
       if (tab === 'audit') {
-        const offset = (auditPage - 1) * 15;
-        const auditRes = await api.get(`/admin/audit-logs?limit=15&offset=${offset}`);
+        const offset = (auditPage - 1) * auditLimit;
+        const auditRes = await api.get(`/admin/audit-logs?limit=${auditLimit}&offset=${offset}`);
         if (auditRes.data.success) {
           setAuditLogs(auditRes.data.data.logs || []);
           setAuditTotal(auditRes.data.data.total || 0);
@@ -394,6 +423,17 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
     }
   };
 
+  const handleUnlockUser = async (u: User) => {
+    try {
+      await api.post(`/admin/users/${u.id}/unlock`);
+      unlockDemoAccount(u.email);
+      showSuccess(`Account ${u.email} unlocked successfully.`);
+      fetchAll();
+    } catch (e: any) {
+      showToast('error', extractApiError(e, 'Failed to unlock user account'));
+    }
+  };
+
   const handleDeleteUser = async (u: User) => {
     if (!window.confirm(`Are you sure you want to permanently delete user "${u.email}"? This action cannot be undone.`)) return;
     try {
@@ -414,22 +454,55 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
       showToast('error', msg);
       return;
     }
+    if (editingUser && (!userForm.firstName.trim() || !userForm.lastName.trim())) {
+      const msg = 'First name and last name are required.';
+      setFormError(msg);
+      showToast('error', msg);
+      return;
+    }
     try {
       if (editingUser) {
+        const cleanFirst = userForm.firstName.trim();
+        const cleanLast = userForm.lastName.trim();
         await api.put(`/admin/users/${editingUser.id}`, {
           role: userForm.role,
           is_active: userForm.is_active,
+          firstName: cleanFirst,
+          lastName: cleanLast,
+          phone: userForm.phone.trim() || null,
+          gender: userForm.gender || 'other',
+          address: userForm.address.trim() || null,
+          emergencyContact: userForm.emergencyContact.trim() || null,
+          ...(userForm.role === 'doctor' && {
+            departmentId: userForm.departmentId ? parseInt(userForm.departmentId, 10) : null,
+            specialization: userForm.specialization.trim() || null,
+            qualification: userForm.qualification.trim() || null,
+            licenseNumber: userForm.licenseNumber.trim() || null,
+            consultationFee: userForm.consultationFee ? parseFloat(userForm.consultationFee) : null,
+          }),
           ...(userForm.password && { password: userForm.password })
         });
-        showSuccess(`User ${userForm.email} updated successfully.`);
+
+        // Immediately refresh logged-in Super Admin profile name across UI
+        if (currentUser && editingUser.id === currentUser.id) {
+          const updatedCurrent = {
+            ...currentUser,
+            firstName: cleanFirst,
+            lastName: cleanLast,
+          };
+          setUser(updatedCurrent);
+          localStorage.setItem('user', JSON.stringify(updatedCurrent));
+        }
+
+        showSuccess(`Staff profile for ${cleanFirst} ${cleanLast} updated successfully.`);
       } else {
         await api.post('/admin/users', userForm);
-        showSuccess(`User ${userForm.email} created successfully.`);
+        showSuccess(`Staff account ${userForm.email} created successfully.`);
       }
       setShowUserModal(false);
       fetchAll();
     } catch (err: any) {
-      const msg = extractApiError(err, 'Failed to save user account.');
+      const msg = extractApiError(err, 'Failed to save staff account.');
       setFormError(msg);
       showToast('error', msg);
     }
@@ -450,75 +523,70 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
 
 
 
-  // Filtered Users
-  const filteredUsers = users.filter(u => {
-    const matchesSearch = u.email.toLowerCase().includes(search.toLowerCase()) ||
-      u.full_name?.toLowerCase().includes(search.toLowerCase());
+  // Staff-only directory (excludes patients — patient management is handled by Reception)
+  const staffUsers = users.filter(u => u.role !== 'patient');
+  const filteredStaff = staffUsers.filter(u => {
+    const q = search.trim().toLowerCase();
+    const matchesSearch = !q ||
+      u.email.toLowerCase().includes(q) ||
+      u.full_name?.toLowerCase().includes(q) ||
+      u.first_name?.toLowerCase().includes(q) ||
+      u.last_name?.toLowerCase().includes(q) ||
+      u.phone?.toLowerCase().includes(q) ||
+      u.role.toLowerCase().includes(q);
     const matchesStatus = statusFilter === '' ? true : statusFilter === 'active' ? u.is_active : !u.is_active;
     return matchesSearch && matchesStatus;
   });
+
+  const staffPagination = useClientPagination(filteredStaff, 10);
+  const notifPagination = useClientPagination(notificationQueue, 10);
 
   const inputClass = "input text-sm";
 
   return (
     <RoleGuard allowedRoles={['super_admin']}>
     <div className="space-y-6">
-      {/* ── Priority 1: Header Command Banner & Quick Actions ── */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-gradient-to-r from-navy-900 via-navy-850 to-[#071329] border border-cyan-500/25 p-4 sm:p-6 rounded-2xl sm:rounded-3xl text-white shadow-xl">
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-cyan-500/20 rounded-xl flex items-center justify-center border border-cyan-400/30">
-              <Shield className="w-6 h-6 text-cyan-400" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-extrabold tracking-tight flex items-center gap-2">
-                Super Admin Control Center
-                <span className="text-xs font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-400/30 px-2 py-0.5 rounded-full">
-                  System Live
-                </span>
-              </h1>
-              <p className="text-xs text-slate-300">
-                Primary management console for user roles, staff provisioning, departments, and system security controls.
-              </p>
-            </div>
+      {/* ── Compact Essential Header ── */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-card border border-border p-4 sm:p-5 rounded-2xl shadow-sm">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center border border-primary/20 shrink-0">
+            <Shield className="w-5 h-5 text-primary" />
+          </div>
+          <div>
+            <h1 className="text-xl font-extrabold tracking-tight text-foreground">
+              Super Admin • Staff Management
+            </h1>
+            <p className="text-xs text-muted-foreground">
+              Add, update, search, and activate/deactivate hospital staff accounts.
+            </p>
           </div>
         </div>
 
-        {/* Priority Quick Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             onClick={() => {
               setTab('users');
               setUserSubTab('add_user');
               setFormError('');
             }}
-            className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-semibold text-xs rounded-xl shadow-xs transition-all cursor-pointer"
+            className="flex items-center gap-1.5 px-4 py-2 bg-primary hover:bg-blue-700 text-primary-foreground font-semibold text-xs rounded-xl shadow-xs transition-all cursor-pointer"
           >
-            <UserPlus className="w-4 h-4" /> Register New User
-          </button>
-          <button
-            onClick={() => {
-              setTab('users');
-              setUserSubTab('roles');
-            }}
-            className="flex items-center gap-2 px-4 py-2.5 bg-navy-800 hover:bg-navy-750 text-slate-200 border border-navy-700 font-semibold text-xs rounded-xl shadow-xs transition-all cursor-pointer"
-          >
-            <ShieldCheck className="w-4 h-4 text-cyan-400" /> System Roles
+            <UserPlus className="w-4 h-4" /> Add Staff
           </button>
           <button
             onClick={fetchAll}
             disabled={loading}
-            className="flex items-center gap-1.5 px-3.5 py-2.5 bg-navy-800 hover:bg-navy-750 border border-navy-700 text-slate-200 text-xs font-medium rounded-xl transition-all disabled:opacity-50 cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-2 bg-card hover:bg-secondary border border-border text-foreground text-xs font-medium rounded-xl transition-all disabled:opacity-50 cursor-pointer"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh
           </button>
         </div>
       </div>
 
       {/* Success / Error Notification Banners */}
       {successMsg && (
-        <div role="status" className="flex items-center gap-2.5 p-4 bg-emerald-950/60 border border-emerald-500/40 text-emerald-200 rounded-2xl text-sm shadow-sm animate-fade-in">
-          <CheckCircle className="w-5 h-5 text-emerald-400 flex-shrink-0" />
+        <div role="status" className="flex items-center gap-2.5 p-3.5 bg-green-50 dark:bg-green-950/50 border border-green-300 dark:border-green-700 text-green-800 dark:text-green-200 rounded-2xl text-xs shadow-sm animate-fade-in">
+          <CheckCircle className="w-4 h-4 text-green-600 dark:text-green-400 flex-shrink-0" />
           <span className="font-semibold">{successMsg}</span>
         </div>
       )}
@@ -526,20 +594,18 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
         <ErrorBanner message={formError} onDismiss={() => setFormError('')} />
       )}
 
-      {/* ── Priority Metrics KPI Cards ── */}
+      {/* ── Essential 4 Staff KPI Cards ── */}
       {stats && (
-        <div className="grid grid-cols-1 min-[360px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           {[
-            { label: 'Total Accounts', value: stats.totalUsers, icon: Users, color: 'text-blue-600 bg-blue-50 dark:bg-blue-900/20' },
-            { label: 'Active Users', value: stats.activeUsers, icon: CheckCircle, color: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20' },
-            { label: 'Patients', value: stats.totalPatients, icon: Users, color: 'text-purple-600 bg-purple-50 dark:bg-purple-900/20' },
-            { label: 'Doctors', value: stats.totalDoctors, icon: Activity, color: 'text-teal-600 bg-teal-50 dark:bg-teal-900/20' },
-            { label: 'Departments', value: stats.totalDepartments, icon: Building2, color: 'text-orange-600 bg-orange-50 dark:bg-orange-900/20' },
-            { label: 'Active Roles', value: stats.byRole.length, icon: Shield, color: 'text-indigo-600 bg-indigo-50 dark:bg-indigo-900/20' },
+            { label: 'Total Staff', value: staffUsers.length || Math.max(0, stats.totalUsers - stats.totalPatients), icon: Users, color: 'text-primary bg-primary/10' },
+            { label: 'Active Staff', value: staffUsers.filter(s => s.is_active).length, icon: CheckCircle, color: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-900/20' },
+            { label: 'Doctors', value: stats.totalDoctors, icon: Activity, color: 'text-blue-600 bg-blue-50 dark:bg-blue-900/20' },
+            { label: 'Departments', value: stats.totalDepartments, icon: Building2, color: 'text-amber-600 bg-amber-50 dark:bg-amber-900/20' },
           ].map(s => (
-            <div key={s.label} className="card p-4 shadow-sm hover:shadow-md transition-all">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{s.label}</span>
+            <div key={s.label} className="card p-4 shadow-sm">
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-xs font-semibold text-muted-foreground">{s.label}</span>
                 <div className={`p-2 rounded-xl ${s.color}`}>
                   <s.icon className="w-4 h-4" />
                 </div>
@@ -550,33 +616,19 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
         </div>
       )}
 
-      {/* Role Distribution Pills */}
-      {stats?.byRole && (
-        <div className="card p-5 shadow-sm">
-          <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-3">System Role Breakdown</h3>
-          <div className="flex flex-wrap gap-2">
-            {stats.byRole.map(r => (
-              <span key={r.role} className={`px-3 py-1.5 rounded-xl text-xs font-semibold border ${ROLE_COLORS[r.role] || 'bg-muted text-muted-foreground'}`}>
-                {formatRoleLabel(r.role)} <strong className="ml-1 opacity-80">({r.count})</strong>
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* ── Merged Priority Tab Navigation Bar ── */}
+      {/* ── Clean Top-Level Tabs ── */}
       <div className="flex gap-2 border-b border-border overflow-x-auto">
         {[
-          { id: 'users', label: '1. Users, Roles & Provisioning', icon: Users },
-          { id: 'audit', label: '2. Security Audit & System Health', icon: Lock },
-          { id: 'notifications', label: '3. Patient Notifications Outbox', icon: Bell },
+          { id: 'users', label: 'Staff Management', icon: Users },
+          { id: 'audit', label: 'Security Audit', icon: Lock },
+          { id: 'notifications', label: 'Notifications', icon: Bell },
         ].map(t => (
           <button
             key={t.id}
             onClick={() => setTab(t.id as any)}
-            className={`flex items-center gap-2 px-5 py-3 text-xs font-bold rounded-t-2xl transition-all whitespace-nowrap cursor-pointer ${
+            className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold rounded-t-xl transition-all whitespace-nowrap cursor-pointer ${
               tab === t.id
-                ? 'bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-md'
+                ? 'bg-primary text-primary-foreground shadow-sm'
                 : 'text-muted-foreground hover:bg-muted'
             }`}
           >
@@ -585,14 +637,14 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
         ))}
       </div>
 
-      {/* ── TAB 1: MERGED USERS, PROVISIONING & ROLES ── */}
+      {/* ── TAB 1: STAFF MANAGEMENT ── */}
       {tab === 'users' && (
         <div className="space-y-4">
-          {/* Sub-Navigation Pills for Merged User Management Section */}
+          {/* Sub-Navigation Pills for Staff Management */}
           <div className="flex flex-wrap items-center gap-2 p-1.5 bg-card border border-border rounded-2xl w-full sm:w-fit">
             {[
-              { id: 'directory', label: 'User Directory', icon: Users },
-              { id: 'add_user', label: 'Register New User', icon: UserPlus },
+              { id: 'directory', label: 'Staff Directory', icon: Users },
+              { id: 'add_user', label: 'Add Staff Member', icon: UserPlus },
               { id: 'roles', label: 'Roles & Permissions', icon: ShieldCheck },
             ].map(sub => (
               <button
@@ -604,7 +656,7 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
                 }}
                 className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
                   userSubTab === sub.id
-                    ? 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 shadow-2xs'
+                    ? 'bg-primary/10 text-primary border border-primary/25 shadow-2xs'
                     : 'text-muted-foreground hover:text-foreground hover:bg-muted/60'
                 }`}
               >
@@ -622,26 +674,26 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
                 <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <input
                   type="text"
-                  placeholder="Search user by email or name..."
+                  placeholder="Search staff by name, email, phone, or role..."
                   value={search}
                   onChange={e => setSearch(e.target.value)}
-                  className="input text-sm"
+                  className="input text-sm pl-10"
                 />
               </div>
               <select
                 value={roleFilter}
                 onChange={e => setRoleFilter(e.target.value)}
-                className="input text-sm"
+                className="input text-sm sm:w-48"
               >
-                <option value="">All Roles</option>
-                {ROLES.map(r => (
+                <option value="">All Staff Roles</option>
+                {STAFF_ROLES.map(r => (
                   <option key={r} value={r}>{formatRoleLabel(r)}</option>
                 ))}
               </select>
               <select
                 value={statusFilter}
                 onChange={e => setStatusFilter(e.target.value)}
-                className="input text-sm"
+                className="input text-sm sm:w-44"
               >
                 <option value="">All Statuses</option>
                 <option value="active">Active Only</option>
@@ -650,84 +702,126 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
             </div>
           </div>
 
-          <div className="card shadow-sm overflow-hidden">
+          <div className="bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead className="bg-muted/50 border-b border-border">
-                  <tr>
-                    <th className="px-5 py-3.5 text-xs font-bold text-muted-foreground uppercase">User / Profile</th>
-                    <th className="px-5 py-3.5 text-xs font-bold text-muted-foreground uppercase">Role</th>
-                    <th className="px-5 py-3.5 text-xs font-bold text-muted-foreground uppercase">Status</th>
-                    <th className="px-5 py-3.5 text-xs font-bold text-muted-foreground uppercase">Last Activity</th>
-                    <th className="px-5 py-3.5 text-xs font-bold text-muted-foreground uppercase">Registered</th>
-                    <th className="px-5 py-3.5 text-xs font-bold text-muted-foreground uppercase text-right">Actions</th>
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="bg-primary text-primary-foreground">
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Staff Profile</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Phone</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Role</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Status</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Last Activity</th>
+                    <th className="px-4 py-3.5 text-right text-xs font-bold tracking-wide select-none whitespace-nowrap">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-gray-700/50">
+                <tbody className="divide-y divide-border text-xs">
                   {loading ? (
                     <tr>
-                      <td colSpan={6} className="px-5 py-12 text-center text-gray-400">Loading user accounts...</td>
+                      <td colSpan={6} className="px-4 py-12 text-center text-muted-foreground">Loading staff accounts...</td>
                     </tr>
-                  ) : filteredUsers.length === 0 ? (
+                  ) : filteredStaff.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="px-5 py-12 text-center text-gray-400">No matching users found</td>
+                      <td colSpan={6} className="px-4 py-12 text-center text-muted-foreground">No matching staff members found</td>
                     </tr>
                   ) : (
-                    filteredUsers.map(u => (
-                      <tr key={u.id} className={`hover:bg-gray-50/80 dark:hover:bg-gray-750 transition-colors ${!u.is_active ? 'opacity-60 bg-gray-50/30' : ''}`}>
-                        <td className="px-5 py-3.5">
-                          <div className="font-bold text-sm text-gray-900 dark:text-white">{u.full_name || 'System Account'}</div>
+                    staffPagination.paginatedItems.map(u => (
+                      <tr key={u.id} className={`hover:bg-primary/[0.03] transition-colors ${!u.is_active ? 'opacity-60' : ''}`}>
+                        <td className="px-4 py-3.5">
+                          <div className="font-bold text-sm text-gray-900 dark:text-white">
+                            {u.full_name || 'Staff Member'}
+                            {currentUser?.id === u.id && (
+                              <span className="ml-2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary">You</span>
+                            )}
+                          </div>
                           <div className="text-xs text-gray-500 dark:text-gray-400">{u.email}</div>
                         </td>
-                        <td className="px-5 py-3.5">
+                        <td className="px-4 py-3.5 text-xs font-medium text-gray-600 dark:text-gray-300">
+                          {u.phone || '—'}
+                        </td>
+                        <td className="px-4 py-3.5">
                           <span className={`px-2.5 py-1 rounded-full text-xs font-bold border capitalize ${ROLE_COLORS[u.role] || 'bg-gray-100 text-gray-700'}`}>
                             {formatRoleLabel(u.role)}
                           </span>
+                          {u.department_name && (
+                            <div className="text-[11px] text-muted-foreground mt-1">{u.department_name}</div>
+                          )}
                         </td>
-                        <td className="px-5 py-3.5">
-                          <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${u.is_active ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300' : 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300'}`}>
-                            {u.is_active ? 'Active' : 'Inactive'}
-                          </span>
+                        <td className="px-4 py-3.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${u.is_active ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300' : 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300'}`}>
+                              {u.is_active ? 'Active' : 'Inactive'}
+                            </span>
+                            {u.locked_until && new Date(u.locked_until) > new Date() && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
+                                <Lock className="w-3 h-3" /> Locked
+                              </span>
+                            )}
+                          </div>
                         </td>
-                        <td className="px-5 py-3.5 text-xs text-gray-500 dark:text-gray-400">
+                        <td className="px-4 py-3.5 text-xs text-gray-500 dark:text-gray-400">
                           {u.last_login ? new Date(u.last_login).toLocaleString() : 'Never'}
                         </td>
-                        <td className="px-5 py-3.5 text-xs text-gray-500 dark:text-gray-400">
-                          {new Date(u.created_at).toLocaleDateString()}
-                        </td>
-                        <td className="px-5 py-3.5 text-right">
+                        <td className="px-4 py-3.5 text-right">
                           <div className="flex items-center justify-end gap-2">
-                            <button
-                              onClick={() => handleToggleActive(u)}
-                              title={u.is_active ? 'Deactivate Account' : 'Activate Account'}
-                              className={`p-1.5 rounded-lg transition-colors ${u.is_active ? 'text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20' : 'text-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-900/20'}`}
-                            >
-                              {u.is_active ? <XCircle className="w-4 h-4" /> : <CheckCircle className="w-4 h-4" />}
-                            </button>
+                            {u.locked_until && new Date(u.locked_until) > new Date() && (
+                              <button
+                                onClick={() => handleUnlockUser(u)}
+                                title="Unlock Locked Account"
+                                className="p-1.5 rounded-lg text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/20 transition-colors cursor-pointer"
+                              >
+                                <Unlock className="w-4 h-4" />
+                              </button>
+                            )}
+                            {u.id !== currentUser?.id && (
+                              <button
+                                onClick={() => handleToggleActive(u)}
+                                title={u.is_active ? 'Deactivate Staff' : 'Activate Staff'}
+                                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${u.is_active ? 'text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20' : 'text-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-900/20'}`}
+                              >
+                                {u.is_active ? <XCircle className="w-4 h-4" /> : <CheckCircle className="w-4 h-4" />}
+                              </button>
+                            )}
                             <button
                               onClick={() => {
                                 setEditingUser(u);
-                                setUserForm({ email: u.email, password: '', role: u.role, is_active: u.is_active });
+                                setUserForm({
+                                  email: u.email,
+                                  password: '',
+                                  role: u.role,
+                                  is_active: u.is_active,
+                                  firstName: u.first_name || (u.full_name ? u.full_name.split(' ')[0] : ''),
+                                  lastName: u.last_name || (u.full_name && u.full_name.includes(' ') ? u.full_name.split(' ').slice(1).join(' ') : ''),
+                                  phone: u.phone || '',
+                                  gender: u.gender || 'male',
+                                  address: u.address || '',
+                                  emergencyContact: u.emergency_contact || '',
+                                  departmentId: u.department_id ? String(u.department_id) : '',
+                                  specialization: u.specialization || '',
+                                  qualification: u.qualification || '',
+                                  licenseNumber: u.license_number || '',
+                                  consultationFee: u.consultation_fee ? String(u.consultation_fee) : ''
+                                });
                                 setFormError('');
                                 setShowUserModal(true);
                               }}
-                              title="Edit User Role / Status"
-                              className="p-1.5 rounded-lg text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors"
+                              title="Edit Staff Profile & Role"
+                              className="p-1.5 rounded-lg text-primary hover:bg-primary/10 transition-colors cursor-pointer"
                             >
                               <Edit className="w-4 h-4" />
                             </button>
                             <button
                               onClick={() => { setSelectedUser(u); setNewPassword(''); setShowResetModal(true); }}
                               title="Reset Password"
-                              className="p-1.5 rounded-lg text-purple-600 hover:bg-purple-50 dark:hover:bg-purple-900/20 transition-colors"
+                              className="p-1.5 rounded-lg text-primary hover:bg-primary/10 transition-colors cursor-pointer"
                             >
                               <Key className="w-4 h-4" />
                             </button>
                             {currentUser?.role === 'super_admin' && u.id !== currentUser.id && (
                               <button
                                 onClick={() => handleDeleteUser(u)}
-                                title="Delete Account"
-                                className="p-1.5 rounded-lg text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+                                title="Delete Staff Account"
+                                className="p-1.5 rounded-lg text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors cursor-pointer"
                               >
                                 <Trash2 className="w-4 h-4" />
                               </button>
@@ -740,6 +834,16 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
                 </tbody>
               </table>
             </div>
+            {!loading && (
+              <TablePagination
+                page={staffPagination.page}
+                limit={staffPagination.limit}
+                totalItems={staffPagination.totalItems}
+                onPageChange={staffPagination.setPage}
+                onLimitChange={staffPagination.setLimit}
+                itemLabel="staff members"
+              />
+            )}
           </div>
             </>
           )}
@@ -767,7 +871,7 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
                 <button
                   type="button"
                   onClick={generateStrongPassword}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-50 dark:bg-purple-900/20 text-purple-700 dark:text-purple-300 text-xs font-bold border border-purple-200 dark:border-purple-800 hover:bg-purple-100 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary/10 text-primary text-xs font-bold border border-primary/25 hover:bg-primary/20 transition-colors cursor-pointer"
                 >
                   <Key className="w-3.5 h-3.5" />
                   <span>Generate Password</span>
@@ -775,9 +879,9 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
                 <button
                   type="button"
                   onClick={() => generateLicenseNumber(fullUserForm.role)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-50 dark:bg-teal-900/20 text-teal-700 dark:text-teal-300 text-xs font-bold border border-teal-200 dark:border-teal-800 hover:bg-teal-100 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-secondary text-foreground text-xs font-bold border border-border hover:bg-secondary/80 transition-colors cursor-pointer"
                 >
-                  <Shield className="w-3.5 h-3.5" />
+                  <Shield className="w-3.5 h-3.5 text-primary" />
                   <span>Auto License</span>
                 </button>
               </div>
@@ -836,8 +940,8 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
                   <div>
                     <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">Gender *</label>
                     <select required value={fullUserForm.gender} onChange={e => setFullUserForm({ ...fullUserForm, gender: e.target.value })} className={inputClass}>
-                      <option value="male">Male (ወንድ)</option>
-                      <option value="female">Female (ሴት)</option>
+                      <option value="male">Male</option>
+                      <option value="female">Female</option>
                     </select>
                   </div>
                 </div>
@@ -879,7 +983,7 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
                   <div>
                     <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">System Role *</label>
                     <select required value={fullUserForm.role} onChange={e => setFullUserForm({ ...fullUserForm, role: e.target.value })} className={inputClass}>
-                      {ROLES.filter(r => r !== 'patient').map(r => (
+                      {STAFF_ROLES.map(r => (
                         <option key={r} value={r}>{formatRoleLabel(r)} ({r})</option>
                       ))}
                     </select>
@@ -896,16 +1000,17 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
                 </div>
               </div>
 
-              {/* Section 4: Professional & Clinical Scope */}
+              {/* Section 4: Clinical Credentials (only shown for clinical roles) */}
+              {['doctor', 'nurse', 'lab_technician', 'pharmacist'].includes(fullUserForm.role) && (
               <div className="space-y-3 pt-4 border-t border-gray-100 dark:border-gray-700/60">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 flex items-center gap-2">
                   <span className="w-5 h-5 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-600 text-xs flex items-center justify-center font-bold">4</span>
-                  Professional Credentials & Licensing
+                  Clinical Credentials & Licensing
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">Qualification *</label>
-                    <input required value={fullUserForm.qualification} onChange={e => setFullUserForm({ ...fullUserForm, qualification: e.target.value })} className={inputClass} placeholder="e.g. MD, MSc, BSc Nursing" />
+                    <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">Qualification</label>
+                    <input value={fullUserForm.qualification} onChange={e => setFullUserForm({ ...fullUserForm, qualification: e.target.value })} className={inputClass} placeholder="e.g. MD, MSc, BSc" />
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">License Number</label>
@@ -917,19 +1022,20 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
                   </div>
                 </div>
 
+                {fullUserForm.role === 'doctor' && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">Medical Specialization / Track</label>
-                    <input value={fullUserForm.specialization} onChange={e => setFullUserForm({ ...fullUserForm, specialization: e.target.value })} className={inputClass} placeholder="e.g. Pediatrics, Surgery, General Medicine" />
+                    <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">Medical Specialization</label>
+                    <input value={fullUserForm.specialization} onChange={e => setFullUserForm({ ...fullUserForm, specialization: e.target.value })} className={inputClass} placeholder="e.g. Pediatrics, Surgery" />
                   </div>
-                  {fullUserForm.role === 'doctor' && (
-                    <div>
-                      <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">Consultation Fee (ETB)</label>
-                      <input type="number" step="10" min="0" value={fullUserForm.consultationFee} onChange={e => setFullUserForm({ ...fullUserForm, consultationFee: e.target.value })} className={inputClass} placeholder="250" />
-                    </div>
-                  )}
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">Consultation Fee (ETB)</label>
+                    <input type="number" step="10" min="0" value={fullUserForm.consultationFee} onChange={e => setFullUserForm({ ...fullUserForm, consultationFee: e.target.value })} className={inputClass} placeholder="250" />
+                  </div>
                 </div>
+                )}
               </div>
+              )}
 
               {/* Section 5: Credentials & Account Status */}
               <div className="space-y-3 pt-4 border-t border-gray-100 dark:border-gray-700/60">
@@ -984,8 +1090,8 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
                 <ErrorBanner title="Submission Failed" message={formError} onDismiss={() => setFormError('')} />
               )}
               {successMsg && (
-                <div role="status" className="flex items-center gap-2.5 p-3.5 bg-emerald-950/60 border border-emerald-500/40 text-emerald-200 rounded-xl text-xs font-semibold">
-                  <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+                <div role="status" className="flex items-center gap-2.5 p-3.5 bg-green-50 dark:bg-green-950/50 border border-green-300 dark:border-green-700 text-green-800 dark:text-green-200 rounded-xl text-xs font-semibold">
+                  <CheckCircle className="w-4 h-4 text-green-600 dark:text-green-400 shrink-0" />
                   <span>{successMsg}</span>
                 </div>
               )}
@@ -1068,8 +1174,8 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
             </div>
           </div>
 
-          <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-xs overflow-hidden">
-            <div className="p-4 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between">
+          <div className="bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
+            <div className="p-4 border-b border-border flex items-center justify-between">
               <div>
                 <h3 className="font-bold text-sm text-gray-900 dark:text-white flex items-center gap-2">
                   <Lock className="w-4 h-4 text-purple-600" /> System Audit Trails
@@ -1080,34 +1186,34 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead className="bg-gray-50 dark:bg-gray-700/50 text-xs font-bold text-gray-500 uppercase">
-                  <tr>
-                    <th className="px-5 py-3">Timestamp</th>
-                    <th className="px-5 py-3">User</th>
-                    <th className="px-5 py-3">Action</th>
-                    <th className="px-5 py-3">Entity</th>
-                    <th className="px-5 py-3">IP Address</th>
-                    <th className="px-5 py-3 text-right">Details</th>
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="bg-primary text-primary-foreground">
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Timestamp</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">User</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Action</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Entity</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">IP Address</th>
+                    <th className="px-4 py-3.5 text-right text-xs font-bold tracking-wide select-none whitespace-nowrap">Details</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-gray-700 text-xs">
+                <tbody className="divide-y divide-border text-xs">
                   {loading ? (
-                    <tr><td colSpan={6} className="px-5 py-8 text-center text-gray-400">Loading audit logs...</td></tr>
+                    <tr><td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">Loading audit logs...</td></tr>
                   ) : auditLogs.length === 0 ? (
-                    <tr><td colSpan={6} className="px-5 py-8 text-center text-gray-400">No audit logs logged yet</td></tr>
+                    <tr><td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">No audit logs logged yet</td></tr>
                   ) : auditLogs.map(log => (
-                    <tr key={log.id} className="hover:bg-gray-50 dark:hover:bg-gray-750">
-                      <td className="px-5 py-3 text-gray-500 whitespace-nowrap">{new Date(log.timestamp).toLocaleString()}</td>
-                      <td className="px-5 py-3 font-semibold text-gray-800 dark:text-gray-200">{log.user_email || 'System'}</td>
-                      <td className="px-5 py-3">
+                    <tr key={log.id} className="hover:bg-primary/[0.03] transition-colors">
+                      <td className="px-4 py-3.5 text-gray-500 whitespace-nowrap">{new Date(log.timestamp).toLocaleString()}</td>
+                      <td className="px-4 py-3.5 font-semibold text-gray-800 dark:text-gray-200">{log.user_email || 'System'}</td>
+                      <td className="px-4 py-3.5">
                         <span className="px-2 py-0.5 rounded font-mono font-bold bg-purple-50 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300">
                           {log.action}
                         </span>
                       </td>
-                      <td className="px-5 py-3 text-gray-600 dark:text-gray-300">{log.entity_type} #{log.entity_id}</td>
-                      <td className="px-5 py-3 font-mono text-gray-400">{log.ip_address || '127.0.0.1'}</td>
-                      <td className="px-5 py-3 text-right">
+                      <td className="px-4 py-3.5 text-gray-600 dark:text-gray-300">{log.entity_type} #{log.entity_id}</td>
+                      <td className="px-4 py-3.5 font-mono text-gray-400">{log.ip_address || '127.0.0.1'}</td>
+                      <td className="px-4 py-3.5 text-right">
                         <button onClick={() => setSelectedAuditLog(log)} className="text-blue-600 hover:underline font-bold">
                           View
                         </button>
@@ -1119,23 +1225,15 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
             </div>
 
             {/* Pagination */}
-            <div className="p-4 border-t border-gray-100 dark:border-gray-700 flex items-center justify-between text-xs">
-              <button
-                disabled={auditPage <= 1}
-                onClick={() => setAuditPage(p => p - 1)}
-                className="flex items-center gap-1 px-3 py-1.5 border border-gray-200 rounded-lg disabled:opacity-40"
-              >
-                <ChevronLeft className="w-4 h-4" /> Previous
-              </button>
-              <span className="text-gray-500">Page {auditPage} of {Math.ceil(auditTotal / 15) || 1}</span>
-              <button
-                disabled={auditPage >= Math.ceil(auditTotal / 15)}
-                onClick={() => setAuditPage(p => p + 1)}
-                className="flex items-center gap-1 px-3 py-1.5 border border-gray-200 rounded-lg disabled:opacity-40"
-              >
-                Next <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
+            <TablePagination
+              page={auditPage}
+              limit={auditLimit}
+              totalItems={auditTotal}
+              onPageChange={setAuditPage}
+              onLimitChange={(l) => { setAuditLimit(l); setAuditPage(1); }}
+              pageSizeOptions={[10, 15, 25, 50]}
+              itemLabel="audit entries"
+            />
           </div>
         </div>
       )}
@@ -1209,8 +1307,8 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
           </div>
 
           {/* Outbox Table */}
-          <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-xs overflow-hidden">
-            <div className="p-4 border-b border-gray-100 dark:border-gray-700 flex flex-wrap gap-2 items-center justify-between">
+          <div className="bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
+            <div className="p-4 border-b border-border flex flex-wrap gap-2 items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Filter Status:</span>
                 <select
@@ -1229,29 +1327,29 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-gray-50 dark:bg-gray-750 text-gray-500 uppercase tracking-wider font-semibold border-b border-gray-100 dark:border-gray-700">
-                  <tr>
-                    <th className="px-4 py-3">ID</th>
-                    <th className="px-4 py-3">Channel</th>
-                    <th className="px-4 py-3">Recipient</th>
-                    <th className="px-4 py-3">Patient</th>
-                    <th className="px-4 py-3">Event Template</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3">Attempts</th>
-                    <th className="px-4 py-3">Message Preview (Privacy-Safe)</th>
-                    <th className="px-4 py-3">Timestamp</th>
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="bg-primary text-primary-foreground">
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">ID</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Channel</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Recipient</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Patient</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Event Template</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Status</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Attempts</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Message Preview (Privacy-Safe)</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Timestamp</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
+                <tbody className="divide-y divide-border text-xs">
                   {notifLoading ? (
-                    <tr><td colSpan={9} className="px-4 py-8 text-center text-gray-400">Loading notification queue...</td></tr>
+                    <tr><td colSpan={9} className="px-4 py-8 text-center text-muted-foreground">Loading notification queue...</td></tr>
                   ) : notificationQueue.length === 0 ? (
-                    <tr><td colSpan={9} className="px-4 py-8 text-center text-gray-400">No notification entries in queue</td></tr>
-                  ) : notificationQueue.map(item => (
-                    <tr key={item.id} className="hover:bg-gray-50 dark:hover:bg-gray-750">
-                      <td className="px-4 py-3 font-mono text-gray-400">#{item.id}</td>
-                      <td className="px-4 py-3">
+                    <tr><td colSpan={9} className="px-4 py-8 text-center text-muted-foreground">No notification entries in queue</td></tr>
+                  ) : notifPagination.paginatedItems.map(item => (
+                    <tr key={item.id} className="hover:bg-primary/[0.03] transition-colors">
+                      <td className="px-4 py-3.5 font-mono text-gray-400">#{item.id}</td>
+                      <td className="px-4 py-3.5">
                         <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded font-bold text-[10px] ${
                           item.channel === 'telegram'
                             ? 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
@@ -1261,20 +1359,20 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
                           {item.channel.toUpperCase()}
                         </span>
                       </td>
-                      <td className="px-4 py-3 font-mono font-medium text-gray-700 dark:text-gray-300">{item.recipient_phone || item.recipient_telegram_id || item.recipient}</td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3.5 font-mono font-medium text-gray-700 dark:text-gray-300">{item.recipient_phone || item.recipient_telegram_id || item.recipient}</td>
+                      <td className="px-4 py-3.5">
                         {item.patient_name ? (
                           <span className="font-semibold text-gray-900 dark:text-white">{item.patient_name}</span>
                         ) : (
                           <span className="text-gray-400">Patient #{item.patient_id}</span>
                         )}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3.5">
                         <span className="font-mono text-xs bg-slate-100 dark:bg-slate-700 px-1.5 py-0.5 rounded text-slate-800 dark:text-slate-200">
                           {item.template_key}
                         </span>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3.5">
                         <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${
                           item.status === 'delivered' ? 'bg-emerald-100 text-emerald-800' :
                           item.status === 'sent' ? 'bg-blue-100 text-blue-800' :
@@ -1284,11 +1382,11 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
                           {item.status}
                         </span>
                       </td>
-                      <td className="px-4 py-3 font-mono text-gray-500">{item.attempts}/{item.max_attempts || 3}</td>
-                      <td className="px-4 py-3 max-w-xs truncate text-gray-600 dark:text-gray-300 font-sans" title={item.message_content || JSON.stringify(item.metadata)}>
+                      <td className="px-4 py-3.5 font-mono text-gray-500">{item.attempts}/{item.max_attempts || 3}</td>
+                      <td className="px-4 py-3.5 max-w-xs truncate text-gray-600 dark:text-gray-300 font-sans" title={item.message_content || JSON.stringify(item.metadata)}>
                         {item.payload?.body || (item.template_key ? `Template: ${item.template_key}` : '-')}
                       </td>
-                      <td className="px-4 py-3 text-gray-400 whitespace-nowrap">
+                      <td className="px-4 py-3.5 text-gray-400 whitespace-nowrap">
                         {new Date(item.created_at).toLocaleString()}
                       </td>
                     </tr>
@@ -1296,55 +1394,177 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
                 </tbody>
               </table>
             </div>
+            {!notifLoading && (
+              <TablePagination
+                page={notifPagination.page}
+                limit={notifPagination.limit}
+                totalItems={notifPagination.totalItems}
+                onPageChange={notifPagination.setPage}
+                onLimitChange={notifPagination.setLimit}
+                itemLabel="notifications"
+              />
+            )}
           </div>
         </div>
       )}
 
       {/* ── MODALS ── */}
 
-      {/* Add / Edit User Modal */}
+      {/* Add / Edit Staff Profile & Account Modal */}
       {showUserModal && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-md p-6">
+          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-6">
             <div className="flex items-center justify-between mb-4 pb-3 border-b border-gray-100 dark:border-gray-700">
               <h3 className="font-bold text-base text-gray-900 dark:text-white">
-                {editingUser ? 'Edit User Credentials' : 'Add New User'}
+                {editingUser ? 'Update Staff Profile & Credentials' : 'Add New Staff Member'}
               </h3>
-              <button onClick={() => setShowUserModal(false)} className="text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
+              <button onClick={() => setShowUserModal(false)} className="text-gray-400 hover:text-gray-600 cursor-pointer"><X className="w-5 h-5" /></button>
             </div>
             {formError && <p className="text-xs text-red-500 mb-3 bg-red-50 p-2.5 rounded-xl border border-red-200">{formError}</p>}
             <form onSubmit={handleUserSubmit} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">Email Address *</label>
-                <input type="email" required value={userForm.email} onChange={e => setUserForm({ ...userForm, email: e.target.value })} className={inputClass} disabled={!!editingUser} />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">First Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={userForm.firstName}
+                    onChange={e => setUserForm({ ...userForm, firstName: e.target.value })}
+                    className={inputClass}
+                    placeholder="First name"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">Last Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={userForm.lastName}
+                    onChange={e => setUserForm({ ...userForm, lastName: e.target.value })}
+                    className={inputClass}
+                    placeholder="Last name"
+                  />
+                </div>
               </div>
-              {!editingUser && (
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">Email Address *</label>
+                  <input type="email" required value={userForm.email} onChange={e => setUserForm({ ...userForm, email: e.target.value })} className={inputClass} disabled={!!editingUser} />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">Phone Number</label>
+                  <input
+                    type="text"
+                    value={userForm.phone}
+                    onChange={e => setUserForm({ ...userForm, phone: e.target.value })}
+                    className={inputClass}
+                    placeholder="+251 9..."
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">Gender</label>
+                  <select value={userForm.gender} onChange={e => setUserForm({ ...userForm, gender: e.target.value })} className={inputClass}>
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                    <option value="other">Other</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">Role *</label>
+                  <select
+                    required
+                    value={userForm.role}
+                    onChange={e => setUserForm({ ...userForm, role: e.target.value })}
+                    className={inputClass}
+                    disabled={editingUser?.id === currentUser?.id}
+                  >
+                    {STAFF_ROLES.map(role => (
+                      <option key={role} value={role}>{formatRoleLabel(role)}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">Residential Address</label>
+                  <input
+                    type="text"
+                    value={userForm.address}
+                    onChange={e => setUserForm({ ...userForm, address: e.target.value })}
+                    className={inputClass}
+                    placeholder="City / Subcity / Woreda"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">Emergency Contact</label>
+                  <input
+                    type="text"
+                    value={userForm.emergencyContact}
+                    onChange={e => setUserForm({ ...userForm, emergencyContact: e.target.value })}
+                    className={inputClass}
+                    placeholder="Name & phone"
+                  />
+                </div>
+              </div>
+
+              {userForm.role === 'doctor' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-gray-100 dark:border-gray-700">
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">Department</label>
+                    <select value={userForm.departmentId} onChange={e => setUserForm({ ...userForm, departmentId: e.target.value })} className={inputClass}>
+                      <option value="">-- Select Department --</option>
+                      {departments.map(d => (
+                        <option key={d.id} value={d.id}>{d.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">Specialization</label>
+                    <input type="text" value={userForm.specialization} onChange={e => setUserForm({ ...userForm, specialization: e.target.value })} className={inputClass} placeholder="e.g. Pediatrics" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">Qualification</label>
+                    <input type="text" value={userForm.qualification} onChange={e => setUserForm({ ...userForm, qualification: e.target.value })} className={inputClass} placeholder="e.g. MD" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">Consultation Fee (ETB)</label>
+                    <input type="number" min="0" step="10" value={userForm.consultationFee} onChange={e => setUserForm({ ...userForm, consultationFee: e.target.value })} className={inputClass} placeholder="250" />
+                  </div>
+                </div>
+              )}
+
+              {!editingUser ? (
                 <div>
                   <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">Password *</label>
                   <input type="password" required value={userForm.password} onChange={e => setUserForm({ ...userForm, password: e.target.value })} className={inputClass} />
                 </div>
-              )}
-              {editingUser && (
+              ) : (
                 <div>
                   <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">New Password (leave blank to keep current)</label>
-                  <input type="password" value={userForm.password} onChange={e => setUserForm({ ...userForm, password: e.target.value })} className={inputClass} />
+                  <input type="password" value={userForm.password} onChange={e => setUserForm({ ...userForm, password: e.target.value })} className={inputClass} placeholder="Optional new password" />
                 </div>
               )}
-              <div>
-                <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">Role *</label>
-                <select required value={userForm.role} onChange={e => setUserForm({ ...userForm, role: e.target.value })} className={inputClass}>
-                  {ROLES.map(role => (
-                    <option key={role} value={role}>{formatRoleLabel(role)}</option>
-                  ))}
-                </select>
-              </div>
+
               <div className="flex items-center gap-2">
-                <input type="checkbox" id="userIsActive" checked={userForm.is_active} onChange={e => setUserForm({ ...userForm, is_active: e.target.checked })} className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" />
+                <input
+                  type="checkbox"
+                  id="userIsActive"
+                  checked={userForm.is_active}
+                  disabled={editingUser?.id === currentUser?.id}
+                  onChange={e => setUserForm({ ...userForm, is_active: e.target.checked })}
+                  className="w-4 h-4 text-primary border-gray-300 rounded focus:ring-primary"
+                />
                 <label htmlFor="userIsActive" className="text-xs font-semibold text-gray-700 dark:text-gray-300">Account Active</label>
               </div>
+
               <div className="flex gap-3 pt-2">
-                <button type="button" onClick={() => setShowUserModal(false)} className="flex-1 py-2.5 border border-gray-200 rounded-xl text-xs font-bold text-gray-600 hover:bg-gray-50">Cancel</button>
-                <button type="submit" className="flex-1 py-2.5 bg-blue-600 text-white rounded-xl text-xs font-bold hover:bg-blue-700 transition-all">{editingUser ? 'Update User' : 'Create User'}</button>
+                <button type="button" onClick={() => setShowUserModal(false)} className="flex-1 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl text-xs font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 cursor-pointer">Cancel</button>
+                <button type="submit" className="flex-1 py-2.5 bg-primary text-primary-foreground rounded-xl text-xs font-bold hover:bg-blue-700 transition-all cursor-pointer">{editingUser ? 'Save Staff Profile' : 'Create Staff'}</button>
               </div>
             </form>
           </div>

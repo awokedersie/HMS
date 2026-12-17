@@ -6,6 +6,8 @@ import {
 } from 'lucide-react';
 import AIChatbot from './AIChatbot';
 import { useLanguage } from '../contexts/LanguageContext';
+import api from '../services/api';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
 
 const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -113,34 +115,77 @@ const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => 
     return location.pathname === link.href;
   };
 
-  // Search box component — lightweight client-side search over public pages
+  // Search box component — instant live autocomplete across public pages, departments & doctors
   function SearchBox() {
     const navigate = useNavigate();
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState('');
-    const [results, setResults] = useState<{ label: string; href: string }[]>([]);
+    const debouncedQuery = useDebouncedValue(query, 150);
+    const [dynamicItems, setDynamicItems] = useState<{ label: string; category: string; href: string }[]>([]);
+    const [loadedDynamic, setLoadedDynamic] = useState(false);
+    const [results, setResults] = useState<{ label: string; category: string; href: string }[]>([]);
 
-    const searchable = [
-      ...navLinks,
-      { label: t('nav.news'), href: '/news' },
-      { label: t('nav.gallery'), href: '/gallery' },
-      { label: t('nav.contact'), href: '/contact' },
-      { label: t('nav.login'), href: '/login' },
+    const staticPages = [
+      ...navLinks.map(n => ({ label: n.label, category: 'Page', href: n.href })),
+      { label: t('nav.news'), category: 'Page', href: '/news' },
+      { label: t('nav.gallery'), category: 'Page', href: '/gallery' },
+      { label: t('nav.contact'), category: 'Page', href: '/contact' },
+      { label: t('nav.login'), category: 'Portal', href: '/login' },
     ];
 
     useEffect(() => {
       if (!open) {
         setQuery('');
         setResults([]);
+        return;
       }
-    }, [open]);
+      if (loadedDynamic) return;
+      let cancelled = false;
+      Promise.allSettled([
+        api.get('/public/departments'),
+        api.get('/public/doctors'),
+      ]).then(([deptRes, docRes]) => {
+        if (cancelled) return;
+        const items: { label: string; category: string; href: string }[] = [];
+        if (deptRes.status === 'fulfilled') {
+          const depts = deptRes.value.data?.data?.departments || deptRes.value.data?.data || [];
+          depts.forEach((d: any) => {
+            if (d?.name) {
+              items.push({ label: d.name, category: 'Department', href: '/departments' });
+            }
+          });
+        }
+        if (docRes.status === 'fulfilled') {
+          const docs = docRes.value.data?.data?.doctors || docRes.value.data?.data || [];
+          docs.forEach((doc: any) => {
+            const fullName = `${doc.first_name || ''} ${doc.last_name || ''}`.trim();
+            if (fullName) {
+              items.push({
+                label: `Dr. ${fullName}${doc.specialization ? ` · ${doc.specialization}` : ''}`,
+                category: 'Doctor',
+                href: '/our-doctors',
+              });
+            }
+          });
+        }
+        setDynamicItems(items);
+        setLoadedDynamic(true);
+      });
+      return () => { cancelled = true; };
+    }, [open, loadedDynamic]);
 
     useEffect(() => {
-      const q = query.trim().toLowerCase();
-      if (!q) return setResults([]);
-      const res = searchable.filter(s => s.label.toLowerCase().includes(q));
-      setResults(res.slice(0, 6));
-    }, [query]);
+      const q = debouncedQuery.trim().toLowerCase();
+      if (!q) {
+        setResults([]);
+        return;
+      }
+      const allItems = [...staticPages, ...dynamicItems];
+      const matches = allItems.filter(s =>
+        s.label.toLowerCase().includes(q) || s.category.toLowerCase().includes(q)
+      );
+      setResults(matches.slice(0, 8));
+    }, [debouncedQuery, dynamicItems]);
 
     const onSubmit = (e: React.FormEvent) => {
       e.preventDefault();
@@ -155,7 +200,12 @@ const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => 
     return (
       <div className="relative">
         {!open ? (
-          <button onClick={() => setOpen(true)} className="hidden md:inline-flex items-center gap-2 text-sm text-gray-300 hover:text-white">
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="hidden md:inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground cursor-pointer"
+            title="Search site"
+          >
             <Search className="w-4 h-4" />
           </button>
         ) : (
@@ -164,22 +214,39 @@ const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => 
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search site..."
-              className="w-64 md:w-80 pl-3 pr-10 py-2 rounded-md bg-white text-gray-900 text-sm shadow-sm"
+              placeholder="Search pages, doctors, departments..."
+              className="w-64 md:w-80 pl-3 pr-9 py-2 rounded-lg bg-card border border-border text-foreground text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-primary"
             />
-            <button type="button" onClick={() => { setOpen(false); setQuery(''); }} className="absolute right-0 top-0 mt-2 mr-2 text-gray-500 hover:text-gray-700">✕</button>
+            <button
+              type="button"
+              onClick={() => { setOpen(false); setQuery(''); }}
+              aria-label="Close search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
 
             {results.length > 0 && (
-              <div className="absolute left-0 mt-10 w-full bg-white shadow-lg rounded-md z-50 max-h-64 overflow-auto">
-                {results.map(r => (
-                  <Link key={r.href} to={r.href} onClick={() => setOpen(false)} className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">
-                    {r.label}
+              <div className="absolute left-0 top-full mt-2 w-full bg-card border border-border shadow-xl rounded-xl z-50 max-h-72 overflow-auto py-1">
+                {results.map((r, i) => (
+                  <Link
+                    key={`${r.href}-${r.label}-${i}`}
+                    to={r.href}
+                    onClick={() => setOpen(false)}
+                    className="flex items-center justify-between gap-2 px-3.5 py-2 text-xs text-foreground hover:bg-secondary transition-colors"
+                  >
+                    <span className="truncate font-medium">{r.label}</span>
+                    <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-primary/10 text-primary shrink-0">
+                      {r.category}
+                    </span>
                   </Link>
                 ))}
               </div>
             )}
-            {query && results.length === 0 && (
-              <div className="absolute left-0 mt-10 w-full bg-white shadow-lg rounded-md z-50 p-3 text-sm text-gray-600">No results — press Enter to search</div>
+            {query.trim() && results.length === 0 && (
+              <div className="absolute left-0 top-full mt-2 w-full bg-card border border-border shadow-xl rounded-xl z-50 p-3 text-xs text-muted-foreground">
+                No matching results for "{query.trim()}"
+              </div>
             )}
           </form>
         )}
@@ -188,9 +255,9 @@ const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => 
   }
 
   return (
-    <div className="min-h-screen flex flex-col font-sans">
+    <div className="min-h-screen flex flex-col font-sans bg-background text-foreground">
       {/* Top info bar */}
-      <div className="bg-primary text-white text-xs py-2 hidden md:block">
+      <div className="bg-primary text-primary-foreground text-xs py-2 hidden md:block">
         <div className="max-w-7xl mx-auto px-6 flex items-center justify-between">
           <div className="flex items-center gap-6">
             <span className="flex items-center gap-1.5"><Phone className="w-3 h-3" /> +251 11 123 4567</span>
@@ -198,20 +265,20 @@ const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => 
             <span className="flex items-center gap-1.5"><MapPin className="w-3 h-3" /> Alem Ketema, Merhabete Woreda, North Shewa, Amhara Region</span>
           </div>
           <div className="flex items-center gap-4">
-            <span className="text-blue-200">Mon – Sat: 8:00 AM – 8:00 PM &nbsp;|&nbsp; Emergency: 24/7</span>
+            <span className="opacity-90">Mon – Sat: 8:00 AM – 8:00 PM &nbsp;|&nbsp; Emergency: 24/7</span>
           </div>
         </div>
       </div>
 
       {/* Main navbar - fixed sticky header */}
-      <header className={`sticky top-0 z-50 transition-all duration-300 shadow-md ${scrolled ? 'shadow-xl bg-secondary/95 backdrop-blur-md' : 'bg-secondary'}`}>
-        <div className="text-white">
+      <header className={`sticky top-0 z-50 transition-all duration-300 border-b border-border ${scrolled ? 'shadow-lg bg-card/95 backdrop-blur-md' : 'bg-card shadow-xs'}`}>
+        <div className="text-foreground">
           <div className="max-w-7xl mx-auto px-6 py-3 flex items-center justify-between">
             <Link to="/home" className="flex items-center gap-3">
               <img src="/images/hospital.jpg.webp" alt="Alem Ketema Enat Hospital" className="w-10 h-10 rounded-full object-cover shadow" />
               <div className="hidden sm:block">
-                <p className="text-sm font-bold leading-tight">Alem Ketema Enat</p>
-                <p className="text-xs text-gray-300 font-medium leading-tight">Hospital (አለም ከተማ)</p>
+                <p className="text-sm font-bold leading-tight text-foreground">Alem Ketema Enat</p>
+                <p className="text-xs text-primary font-semibold leading-tight">General Hospital</p>
               </div>
             </Link>
 
@@ -223,21 +290,21 @@ const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => 
                   onClick={(e) => handleNavClick(e, link)}
                   className={`text-xs font-semibold uppercase tracking-wide px-1.5 py-2 transition cursor-pointer ${
                     isLinkActive(link)
-                      ? 'text-white font-extrabold border-b-2 border-emerald-400'
-                      : 'text-gray-300 hover:text-white'
+                      ? 'text-primary font-extrabold border-b-2 border-primary'
+                      : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
                   {link.label}
                 </a>
               ))}
-              <Link to="/login" className="inline-flex items-center justify-center rounded-full bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white shadow-md transition hover:bg-emerald-700 whitespace-nowrap">
+              <Link to="/login" className="inline-flex items-center justify-center rounded-full bg-primary px-4 py-2 text-xs font-extrabold text-primary-foreground shadow-sm transition hover:bg-primary/90 whitespace-nowrap">
                 {t('nav.login')}
               </Link>
             </div>
 
             <div className="flex items-center gap-3 relative lg:hidden">
               <SearchBox />
-              <button onClick={() => setMenuOpen(!menuOpen)} className="p-2 rounded-lg text-gray-200 hover:bg-gray-800">
+              <button onClick={() => setMenuOpen(!menuOpen)} className="p-2 rounded-lg text-foreground hover:bg-secondary">
                 {menuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
               </button>
             </div>
@@ -246,7 +313,7 @@ const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => 
 
         {/* Mobile menu */}
         {menuOpen && (
-          <div className="lg:hidden bg-secondary text-gray-200 px-6 py-4 space-y-3">
+          <div className="lg:hidden bg-card text-foreground border-t border-border px-6 py-4 space-y-3">
             <div className="space-y-1">
               {navLinks.map(link => (
                 <a
@@ -255,18 +322,18 @@ const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => 
                   onClick={(e) => handleNavClick(e, link)}
                   className={`block px-4 py-2.5 rounded-xl text-sm font-medium cursor-pointer transition ${
                     isLinkActive(link)
-                      ? 'bg-emerald-500/20 text-emerald-300 font-extrabold border-l-4 border-emerald-400 pl-3'
-                      : 'hover:bg-slate-800 text-gray-300 hover:text-white'
+                      ? 'bg-primary/10 text-primary font-extrabold border-l-4 border-primary pl-3'
+                      : 'hover:bg-secondary text-muted-foreground hover:text-foreground'
                   }`}
                 >
                   {link.label}
                 </a>
               ))}
-              <div className="pt-2 border-t border-gray-700">
+              <div className="pt-2 border-t border-border">
                 <Link
                   to="/login"
                   onClick={() => setMenuOpen(false)}
-                  className="block text-center py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm shadow-md transition"
+                  className="block text-center py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl font-bold text-sm shadow-md transition"
                 >
                   {t('nav.login')}
                 </Link>
@@ -296,7 +363,7 @@ const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => 
             </p>
             <div className="flex gap-3">
               {[Facebook, Twitter, Instagram, Linkedin].map((Icon, i) => (
-                <a key={i} href="#" className="w-8 h-8 bg-gray-800 hover:bg-blue-600 rounded-lg flex items-center justify-center transition-colors">
+                <a key={i} href="#" className="w-8 h-8 bg-gray-800 hover:bg-primary rounded-lg flex items-center justify-center transition-colors">
                   <Icon className="w-4 h-4" />
                 </a>
               ))}
@@ -312,14 +379,14 @@ const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => 
                   <a
                     href={`#${link.id}`}
                     onClick={(e) => handleNavClick(e, link)}
-                    className="text-sm text-gray-400 hover:text-emerald-400 transition-colors flex items-center gap-2 cursor-pointer"
+                    className="text-sm text-gray-400 hover:text-blue-400 transition-colors flex items-center gap-2 cursor-pointer"
                   >
                     <ChevronRight className="w-3 h-3" />{link.label}
                   </a>
                 </li>
               ))}
               <li>
-                <Link to="/login" className="text-sm text-gray-400 hover:text-emerald-400 transition-colors flex items-center gap-2">
+                <Link to="/login" className="text-sm text-gray-400 hover:text-blue-400 transition-colors flex items-center gap-2">
                   <ChevronRight className="w-3 h-3" />Staff Login
                 </Link>
               </li>

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../services/api';
 import { Search, AlertTriangle, Edit, X } from 'lucide-react';
+import { TablePagination, useClientPagination } from '../components/common/TablePagination';
 
 interface InventoryItem {
   id: number;
@@ -67,6 +68,15 @@ const InventoryPage: React.FC = () => {
     return matchSearch && matchLow;
   });
 
+  const {
+    page,
+    limit,
+    setPage,
+    setLimit,
+    totalItems,
+    paginatedItems: paginatedInventory,
+  } = useClientPagination(filtered || []);
+
   const today = new Date();
   const thirtyDays = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
@@ -98,61 +108,61 @@ const InventoryPage: React.FC = () => {
           className="w-full pl-10 pr-4 py-3 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500" />
       </div>
 
-      <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden">
+      <div className="bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead className="bg-gray-50 dark:bg-gray-700">
-              <tr>
+          <table className="w-full border-collapse">
+            <thead>
+              <tr className="bg-primary text-primary-foreground">
                 {['Medicine', 'Category', 'Quantity', 'Reorder Level', 'Status', 'Batch', 'Expiry', 'Location', 'Last Restocked', 'Actions'].map(h => (
-                  <th key={h} className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">{h}</th>
+                  <th key={h} className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">{h}</th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+            <tbody className="divide-y divide-border text-xs">
               {loading ? (
-                <tr><td colSpan={10} className="px-4 py-8 text-center text-gray-400">Loading...</td></tr>
+                <tr><td colSpan={10} className="px-4 py-8 text-center text-muted-foreground">Loading...</td></tr>
               ) : filtered.length === 0 ? (
-                <tr><td colSpan={10} className="px-4 py-8 text-center text-gray-400">No inventory items found</td></tr>
-              ) : filtered.map(item => {
+                <tr><td colSpan={10} className="px-4 py-8 text-center text-muted-foreground">No inventory items found</td></tr>
+              ) : paginatedInventory.map(item => {
                 const isLow = item.quantity <= item.reorder_level;
                 const expDate = item.expiry_date ? new Date(item.expiry_date) : null;
                 const isExpired = expDate && expDate < today;
                 const isExpiringSoon = expDate && expDate >= today && expDate <= thirtyDays;
 
                 return (
-                  <tr key={item.id} className={`hover:bg-gray-50 dark:hover:bg-gray-750 ${isLow ? 'bg-red-50/30 dark:bg-red-900/10' : ''}`}>
-                    <td className="px-4 py-3">
-                      <div className="text-sm font-medium text-gray-900 dark:text-white">{item.medicine_name}</div>
-                      {item.generic_name && <div className="text-xs text-gray-500 dark:text-gray-400">{item.generic_name}</div>}
+                  <tr key={item.id} className={`hover:bg-primary/[0.03] transition-colors ${isLow ? 'bg-red-50/30 dark:bg-red-900/10' : ''}`}>
+                    <td className="px-4 py-3.5">
+                      <div className="text-sm font-medium text-foreground">{item.medicine_name}</div>
+                      {item.generic_name && <div className="text-xs text-muted-foreground">{item.generic_name}</div>}
                     </td>
-                    <td className="px-4 py-3">
-                      {item.category && <span className="px-2 py-0.5 text-xs bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 rounded-full">{item.category}</span>}
+                    <td className="px-4 py-3.5">
+                      {item.category && <span className="px-2 py-0.5 text-xs bg-muted text-muted-foreground rounded-full">{item.category}</span>}
                     </td>
-                    <td className="px-4 py-3">
-                      <div className={`flex items-center gap-1 text-sm font-bold ${isLow ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-white'}`}>
+                    <td className="px-4 py-3.5">
+                      <div className={`flex items-center gap-1 text-sm font-bold ${isLow ? 'text-red-600 dark:text-red-400' : 'text-foreground'}`}>
                         {isLow && <AlertTriangle className="w-3.5 h-3.5" />}
                         {item.quantity} {item.unit}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-400">{item.reorder_level}</td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3.5 text-sm text-muted-foreground">{item.reorder_level}</td>
+                    <td className="px-4 py-3.5">
                       <span className={`px-2 py-0.5 text-xs font-medium rounded-full ${isLow ? 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300' : 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300'}`}>
                         {isLow ? 'Low Stock' : 'In Stock'}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-400">{item.batch_number || '—'}</td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3.5 text-sm text-muted-foreground">{item.batch_number || '—'}</td>
+                    <td className="px-4 py-3.5">
                       {expDate ? (
-                        <span className={`text-xs font-medium ${isExpired ? 'text-red-600 dark:text-red-400' : isExpiringSoon ? 'text-orange-600 dark:text-orange-400' : 'text-gray-500 dark:text-gray-400'}`}>
+                        <span className={`text-xs font-medium ${isExpired ? 'text-red-600 dark:text-red-400' : isExpiringSoon ? 'text-orange-600 dark:text-orange-400' : 'text-muted-foreground'}`}>
                           {isExpired && '⚠️ '}{expDate.toLocaleDateString()}
                         </span>
                       ) : '—'}
                     </td>
-                    <td className="px-4 py-3 text-sm text-gray-600 dark:text-gray-400">{item.location || '—'}</td>
-                    <td className="px-4 py-3 text-xs text-gray-500 dark:text-gray-400">
+                    <td className="px-4 py-3.5 text-sm text-muted-foreground">{item.location || '—'}</td>
+                    <td className="px-4 py-3.5 text-xs text-muted-foreground">
                       {item.last_restocked_date ? new Date(item.last_restocked_date).toLocaleDateString() : '—'}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3.5">
                       <button onClick={() => handleEdit(item)} className="text-blue-600 hover:text-blue-800 dark:text-blue-400"><Edit className="w-4 h-4" /></button>
                     </td>
                   </tr>
@@ -161,6 +171,14 @@ const InventoryPage: React.FC = () => {
             </tbody>
           </table>
         </div>
+        <TablePagination
+          page={page}
+          limit={limit}
+          totalItems={totalItems}
+          onPageChange={setPage}
+          onLimitChange={setLimit}
+          itemLabel="items"
+        />
       </div>
 
       {showEditModal && editingItem && (

@@ -1,6 +1,31 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 
+export type BrandThemeId = 'blue';
+
+export interface BrandThemeDefinition {
+  id: BrandThemeId;
+  name: string;
+  swatch: string;
+  hue: number;
+  saturation: number;
+  chartColors: [string, string, string, string, string, string];
+}
+
+const DEFAULT_HUE = 222;
+const DEFAULT_SATURATION = 60;
+
+export const HEALTHCARE_BLUE_THEME: BrandThemeDefinition = {
+  id: 'blue',
+  name: 'Healthcare Blue',
+  swatch: '#315CC4',
+  hue: DEFAULT_HUE,
+  saturation: DEFAULT_SATURATION,
+  chartColors: ['#315CC4', '#5A80DB', '#91ADEB', '#64748B', '#0EA5E9', '#10B981'],
+};
+
 interface ThemeContextType {
+  brand: BrandThemeId;
+  brandConfig: BrandThemeDefinition;
   hue: number;
   saturation: number;
   isDark: boolean;
@@ -10,13 +35,12 @@ interface ThemeContextType {
   resetTheme: () => void;
 }
 
-const DEFAULT_HUE = 221.2;
-const DEFAULT_SATURATION = 83.2;
-
 const DEFAULT_THEME_CONTEXT: ThemeContextType = {
+  brand: 'blue',
+  brandConfig: HEALTHCARE_BLUE_THEME,
   hue: DEFAULT_HUE,
   saturation: DEFAULT_SATURATION,
-  isDark: true,
+  isDark: false,
   setHue: () => {},
   setSaturation: () => {},
   setIsDark: () => {},
@@ -37,40 +61,43 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   });
 
   const [isDark, setIsDarkState] = useState<boolean>(() => {
-    // Enforce master Midnight Navy theme as the standard default for all sessions
-    const migrated = localStorage.getItem('hms-theme-midnight-v1');
+    const migrated = localStorage.getItem('hms-theme-brand-v4');
     if (!migrated) {
-      localStorage.setItem('hms-theme-midnight-v1', 'true');
-      localStorage.setItem('hms-theme-dark', 'true');
-      document.documentElement.classList.add('dark');
-      return true;
+      localStorage.setItem('hms-theme-brand-v4', 'true');
+      localStorage.setItem('hms-theme-dark', 'false');
+      localStorage.setItem('hms-theme-hue', String(DEFAULT_HUE));
+      localStorage.setItem('hms-theme-saturation', String(DEFAULT_SATURATION));
+      document.documentElement.classList.remove('dark');
+      return false;
     }
     const saved = localStorage.getItem('hms-theme-dark');
-    return saved !== null ? saved === 'true' : true;
+    return saved !== null ? saved === 'true' : false;
   });
 
-  // Apply theme configurations to document element
   useEffect(() => {
+    document.documentElement.setAttribute('data-brand', 'blue');
     document.documentElement.style.setProperty('--theme-hue', String(hue));
-    localStorage.setItem('hms-theme-hue', String(hue));
-  }, [hue]);
-
-  useEffect(() => {
     document.documentElement.style.setProperty('--theme-saturation', `${saturation}%`);
+    localStorage.setItem('hms-theme-brand', 'blue');
+    localStorage.setItem('hms-theme-hue', String(hue));
     localStorage.setItem('hms-theme-saturation', String(saturation));
-  }, [saturation]);
+  }, [hue, saturation]);
 
   useEffect(() => {
     if (isDark) {
       document.documentElement.classList.add('dark');
       document.documentElement.style.colorScheme = 'dark';
-      document.documentElement.style.backgroundColor = 'hsl(var(--background))';
     } else {
       document.documentElement.classList.remove('dark');
       document.documentElement.style.colorScheme = 'light';
-      document.documentElement.style.backgroundColor = 'hsl(var(--background))';
     }
+    document.documentElement.style.backgroundColor = 'hsl(var(--background))';
     localStorage.setItem('hms-theme-dark', String(isDark));
+
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', isDark ? '#0a1222' : HEALTHCARE_BLUE_THEME.swatch);
+    }
   }, [isDark]);
 
   const setHue = (h: number) => setHueState(h);
@@ -80,12 +107,38 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const resetTheme = () => {
     setHueState(DEFAULT_HUE);
     setSaturationState(DEFAULT_SATURATION);
-    setIsDarkState(true);
-    document.documentElement.classList.add('dark');
+    setIsDarkState(false);
+    document.documentElement.classList.remove('dark');
   };
 
+  const dynamicChartColors: [string, string, string, string, string, string] = [
+    `hsl(${hue}, ${saturation}%, 49%)`,
+    `hsl(${hue}, ${Math.max(25, saturation - 12)}%, 64%)`,
+    `hsl(${hue}, ${Math.max(20, saturation - 20)}%, 76%)`,
+    '#64748B',
+    '#0EA5E9',
+    '#10B981',
+  ];
+
   return (
-    <ThemeContext.Provider value={{ hue, saturation, isDark, setHue, setSaturation, setIsDark, resetTheme }}>
+    <ThemeContext.Provider
+      value={{
+        brand: 'blue',
+        brandConfig: {
+          ...HEALTHCARE_BLUE_THEME,
+          hue,
+          saturation,
+          chartColors: dynamicChartColors,
+        },
+        hue,
+        saturation,
+        isDark,
+        setHue,
+        setSaturation,
+        setIsDark,
+        resetTheme,
+      }}
+    >
       {children}
     </ThemeContext.Provider>
   );

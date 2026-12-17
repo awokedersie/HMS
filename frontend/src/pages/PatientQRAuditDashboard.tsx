@@ -4,6 +4,7 @@ import {
   Search, CheckCircle2, XCircle, Clock, Building
 } from 'lucide-react';
 import api from '../services/api';
+import TablePagination, { useClientPagination } from '../components/common/TablePagination';
 
 interface AuditStats {
   total_scans: number;
@@ -95,6 +96,8 @@ const PatientQRAuditDashboard: React.FC = () => {
     return true;
   });
 
+  const eventsPagination = useClientPagination(filteredEvents, 10);
+
   const successRate = stats && stats.total_scans > 0
     ? Math.round((stats.successful_scans / stats.total_scans) * 100)
     : 100;
@@ -122,7 +125,7 @@ const PatientQRAuditDashboard: React.FC = () => {
             onClick={() => setAutoRefresh(!autoRefresh)}
             className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border ${
               autoRefresh
-                ? 'bg-teal-500/20 text-teal-300 border-teal-500/40'
+                ? 'bg-primary/15 text-primary border-primary/30'
                 : 'bg-slate-800 text-slate-400 border-slate-700'
             }`}
           >
@@ -134,7 +137,7 @@ const PatientQRAuditDashboard: React.FC = () => {
             type="button"
             onClick={() => { setLoading(true); void fetchAuditData(); }}
             disabled={loading}
-            className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-black rounded-xl shadow-sm transition flex items-center gap-1.5 disabled:opacity-50"
+            className="px-4 py-2 bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-black rounded-xl shadow-sm transition flex items-center gap-1.5 disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
@@ -306,43 +309,44 @@ const PatientQRAuditDashboard: React.FC = () => {
         </div>
 
         {/* Table Body */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 font-black uppercase text-[10px] tracking-wider border-b border-slate-100 dark:border-slate-800">
-              <tr>
-                <th className="py-3 px-4">Timestamp</th>
-                <th className="py-3 px-4">Patient &amp; MRN</th>
-                <th className="py-3 px-4">Department</th>
-                <th className="py-3 px-4">Audited Action</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4">Issuing Staff / Device</th>
-                <th className="py-3 px-4">Diagnostic / Reason</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {filteredEvents.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="py-8 text-center text-slate-400 text-xs">
-                    No matching QR identity audit records found.
-                  </td>
+        <div className="rounded-xl border border-border bg-card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse">
+              <thead>
+                <tr className="bg-primary text-primary-foreground">
+                  <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Timestamp</th>
+                  <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Patient &amp; MRN</th>
+                  <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Department</th>
+                  <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Audited Action</th>
+                  <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Status</th>
+                  <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Issuing Staff / Device</th>
+                  <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Diagnostic / Reason</th>
                 </tr>
-              ) : (
-                filteredEvents.map(evt => (
-                  <tr key={evt.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-850/40 transition">
-                    <td className="py-3 px-4 font-mono text-[11px] text-slate-500 whitespace-nowrap">
+              </thead>
+              <tbody className="divide-y divide-border text-xs">
+                {filteredEvents.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground text-xs">
+                      No matching QR identity audit records found.
+                    </td>
+                  </tr>
+                ) : (
+                  eventsPagination.paginatedItems.map(evt => (
+                  <tr key={evt.id} className="hover:bg-primary/[0.03] transition-colors">
+                    <td className="px-4 py-3.5 font-mono text-[11px] text-slate-500 whitespace-nowrap">
                       {new Date(evt.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                     </td>
-                    <td className="py-3 px-4">
+                    <td className="px-4 py-3.5">
                       <div className="font-bold text-slate-900 dark:text-white">{evt.patient_name || 'Patient'}</div>
                       <div className="font-mono text-[10px] text-teal-600 dark:text-teal-400">{evt.mrn || 'N/A'}</div>
                     </td>
-                    <td className="py-3 px-4 font-semibold text-slate-700 dark:text-slate-300">
+                    <td className="px-4 py-3.5 font-semibold text-slate-700 dark:text-slate-300">
                       {evt.department || 'Clinical'}
                     </td>
-                    <td className="py-3 px-4 font-mono text-[11px] capitalize">
+                    <td className="px-4 py-3.5 font-mono text-[11px] capitalize">
                       {evt.action.replace(/_/g, ' ')}
                     </td>
-                    <td className="py-3 px-4">
+                    <td className="px-4 py-3.5">
                       {evt.status === 'success' ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
                           <CheckCircle2 className="w-3 h-3" /> Valid
@@ -353,18 +357,28 @@ const PatientQRAuditDashboard: React.FC = () => {
                         </span>
                       )}
                     </td>
-                    <td className="py-3 px-4 text-slate-600 dark:text-slate-400">
+                    <td className="px-4 py-3.5 text-slate-600 dark:text-slate-400">
                       <div>{evt.user_name || 'Authorized Staff'}</div>
                       {evt.device_id && <div className="text-[10px] font-mono text-slate-400">Dev: {evt.device_id}</div>}
                     </td>
-                    <td className="py-3 px-4 text-slate-500 dark:text-slate-400 max-w-xs truncate">
+                    <td className="px-4 py-3.5 text-slate-500 dark:text-slate-400 max-w-xs truncate">
                       {evt.rejection_reason || 'Cryptographic verification passed'}
                     </td>
                   </tr>
                 ))
               )}
-            </tbody>
-          </table>
+              </tbody>
+            </table>
+          </div>
+          <TablePagination
+            page={eventsPagination.page}
+            limit={eventsPagination.limit}
+            totalItems={eventsPagination.totalItems}
+            onPageChange={eventsPagination.setPage}
+            onLimitChange={eventsPagination.setLimit}
+            itemLabel="audit events"
+            roundedFooter={false}
+          />
         </div>
       </div>
     </div>

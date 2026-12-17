@@ -29,6 +29,29 @@ const billing = require('../services/billingService');
 const socketService = require('../services/socketService');
 const patientAssignment = require('../services/patientAssignmentService');
 
+function toNullableNumber(value) {
+  if (value === undefined || value === null || value === '') return null;
+  const num = Number(value);
+  return Number.isFinite(num) ? num : null;
+}
+
+function toNullableInt(value) {
+  if (value === undefined || value === null || value === '') return null;
+  const num = parseInt(String(value), 10);
+  return Number.isFinite(num) ? num : null;
+}
+
+function computeSafeBmi(weightVal, heightVal) {
+  const w = toNullableNumber(weightVal);
+  const h = toNullableNumber(heightVal);
+  if (w === null || h === null || w <= 0 || h <= 0) return null;
+  // Support accidental meters input (e.g. 1.72m -> 172cm) without overflowing NUMERIC(5,2)
+  const heightCm = h < 3 ? h * 100 : h;
+  const bmi = +(w / Math.pow(heightCm / 100, 2)).toFixed(2);
+  if (!Number.isFinite(bmi) || bmi <= 0 || bmi > 999.99) return null;
+  return bmi;
+}
+
 // ─── Status Validation & Graph Definition ───────────────────────────
 const CANONICAL_STATUSES = [
   'REGISTERED',
@@ -246,10 +269,19 @@ router.get('/triage-queue', authenticate,
         CASE COALESCE(LOWER(ta.priority),'normal')
           WHEN 'emergency' THEN 1 WHEN 'critical' THEN 1 WHEN 'urgent' THEN 2 ELSE 3
         END,
+        DATE(pe.created_at) DESC,
         pe.created_at ASC
     `, params);
 
-    res.json({ success: true, data: { encounters: result.rows } });
+    res.json({
+      success: true,
+      data: {
+        encounters: result.rows.map(r => ({
+          ...r,
+          status: String(r.status || '').trim().toLowerCase()
+        }))
+      }
+    });
   } catch (err) {
     console.error(err);
     res.status(500).json({ success: false, message: 'Server error' });
@@ -309,6 +341,9 @@ router.post('/:id/triage', authenticate, authorize('nurse', 'admin', 'super_admi
     if (!chief_complaint) return res.status(400).json({ success: false, message: 'chief_complaint is required' });
 
     const isEmergency = ['emergency', 'critical', 'resuscitation'].includes(String(priority).toLowerCase());
+    const normalizedPriority = isEmergency
+      ? 'emergency'
+      : (String(priority).toLowerCase() === 'urgent' ? 'urgent' : 'normal');
 
     // Strict Rule Enforcement:
     // Triage nurse cannot perform routine doctor assignment. That is strictly OPD Coordinator's responsibility.
@@ -320,11 +355,16 @@ router.post('/:id/triage', authenticate, authorize('nurse', 'admin', 'super_admi
       });
     }
 
-    // Calculate BMI if height and weight provided
-    let calculatedBmi = null;
-    if (weight && height && height > 0) {
-      calculatedBmi = +(parseFloat(weight) / Math.pow(parseFloat(height) / 100, 2)).toFixed(2);
-    }
+    const parsedTemp = toNullableNumber(temperature);
+    const parsedSys = toNullableInt(blood_pressure_systolic);
+    const parsedDia = toNullableInt(blood_pressure_diastolic);
+    const parsedHR = toNullableInt(heart_rate);
+    const parsedRR = toNullableInt(respiratory_rate);
+    const parsedSpO2 = toNullableNumber(oxygen_saturation);
+    const parsedWeight = toNullableNumber(weight);
+    const parsedHeight = toNullableNumber(height);
+    const parsedPain = toNullableInt(pain_score);
+    const calculatedBmi = computeSafeBmi(parsedWeight, parsedHeight);
 
     // Upsert triage assessment
     const existing = await client.query('SELECT id FROM triage_assessments WHERE encounter_id = $1', [req.params.id]);
@@ -336,10 +376,10 @@ router.post('/:id/triage', authenticate, authorize('nurse', 'admin', 'super_admi
           chief_complaint=$9, preliminary_observations=$10, priority=$11,
           pain_score=$12, bmi=$13, assessed_by=$14, assessed_at=NOW(), updated_at=NOW()
          WHERE encounter_id=$15`,
-        [temperature, blood_pressure_systolic, blood_pressure_diastolic,
-         heart_rate, respiratory_rate, oxygen_saturation, weight, height,
-         chief_complaint, preliminary_observations, priority,
-         pain_score || null, calculatedBmi, req.user.id, req.params.id]
+        [parsedTemp, parsedSys, parsedDia,
+         parsedHR, parsedRR, parsedSpO2, parsedWeight, parsedHeight,
+         chief_complaint, preliminary_observations || null, normalizedPriority,
+         parsedPain, calculatedBmi, req.user.id, req.params.id]
       );
     } else {
       await client.query(
@@ -349,10 +389,10 @@ router.post('/:id/triage', authenticate, authorize('nurse', 'admin', 'super_admi
            chief_complaint, preliminary_observations, priority, pain_score, bmi, assessed_by)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
         [req.params.id, enc.rows[0].patient_id,
-         temperature, blood_pressure_systolic, blood_pressure_diastolic,
-         heart_rate, respiratory_rate, oxygen_saturation, weight, height,
-         chief_complaint, preliminary_observations, priority,
-         pain_score || null, calculatedBmi, req.user.id]
+         parsedTemp, parsedSys, parsedDia,
+         parsedHR, parsedRR, parsedSpO2, parsedWeight, parsedHeight,
+         chief_complaint, preliminary_observations || null, normalizedPriority,
+         parsedPain, calculatedBmi, req.user.id]
       );
     }
 
@@ -475,7 +515,15 @@ router.get('/vitals-queue', authenticate,
         END,
         pe.updated_at ASC
     `);
-    res.json({ success: true, data: { encounters: result.rows } });
+    res.json({
+      success: true,
+      data: {
+        encounters: result.rows.map(r => ({
+          ...r,
+          status: String(r.status || '').trim().toLowerCase()
+        }))
+      }
+    });
   } catch (err) {
     console.error('Vitals queue error:', err);
     res.status(500).json({ success: false, message: 'Server error' });
@@ -536,39 +584,37 @@ router.post('/:id/vitals', authenticate,
       }
     }
 
-    // Calculate BMI
-    let calculatedBmi = null;
-    const numWeight = parseFloat(weight);
-    const numHeight = parseFloat(height);
-    if (!isNaN(numWeight) && !isNaN(numHeight) && numHeight > 0) {
-      calculatedBmi = +(numWeight / Math.pow(numHeight / 100, 2)).toFixed(2);
-    }
+    // Calculate BMI safely
+    const numWeight = toNullableNumber(weight);
+    const numHeight = toNullableNumber(height);
+    const calculatedBmi = computeSafeBmi(numWeight, numHeight);
 
     // Determine abnormal measurements
     const abnormalList = [];
-    const numSys = parseInt(blood_pressure_systolic, 10);
-    const numDia = parseInt(blood_pressure_diastolic, 10);
-    const numTemp = parseFloat(temperature);
-    const numHR = parseInt(heart_rate, 10);
-    const numRR = parseInt(respiratory_rate, 10);
-    const numSpO2 = parseFloat(oxygen_saturation);
+    const numSys = toNullableInt(blood_pressure_systolic);
+    const numDia = toNullableInt(blood_pressure_diastolic);
+    const numTemp = toNullableNumber(temperature);
+    const numHR = toNullableInt(heart_rate);
+    const numRR = toNullableInt(respiratory_rate);
+    const numSpO2 = toNullableNumber(oxygen_saturation);
+    const numGlucose = toNullableNumber(blood_glucose);
 
-    if (!isNaN(numSys) && (numSys >= 140 || numSys < 90)) {
+    if (numSys !== null && (numSys >= 140 || numSys < 90)) {
       abnormalList.push(`Systolic BP ${numSys} mmHg`);
     }
-    if (!isNaN(numDia) && (numDia >= 90 || numDia < 60)) {
+    if (numDia !== null && (numDia >= 90 || numDia < 60)) {
       abnormalList.push(`Diastolic BP ${numDia} mmHg`);
     }
-    if (!isNaN(numTemp) && (numTemp >= 38.0 || numTemp < 36.0)) {
+    if (numTemp !== null && (numTemp >= 38.0 || numTemp < 36.0)) {
       abnormalList.push(`Temp ${numTemp}°C`);
     }
-    if (!isNaN(numHR) && (numHR > 100 || numHR < 60)) {
+    if (numHR !== null && (numHR > 100 || numHR < 60)) {
       abnormalList.push(`Heart Rate ${numHR} bpm`);
     }
-    if (!isNaN(numRR) && (numRR > 20 || numRR < 12)) {
+    if (numRR !== null && (numRR > 20 || numRR < 12)) {
       abnormalList.push(`Resp Rate ${numRR}/min`);
     }
-    if (!isNaN(numSpO2) && numSpO2 < 95) {
+    if (numSpO2 !== null && numSpO2 < 95) {
       abnormalList.push(`SpO₂ ${numSpO2}%`);
     }
     if (parsedPainScore !== null && parsedPainScore >= 7) {
@@ -576,20 +622,17 @@ router.post('/:id/vitals', authenticate,
     }
     const abnormalFlags = abnormalList.length > 0 ? abnormalList.join(', ') : null;
 
-    // 1. Insert into vitals table
+    // 1. Insert into vitals table (resolve nurses.id from req.user.id via subquery)
     await client.query(
       `INSERT INTO vitals
         (patient_id, encounter_id, nurse_id, temperature, blood_pressure_systolic, blood_pressure_diastolic,
          heart_rate, respiratory_rate, oxygen_saturation, weight, height, blood_glucose,
          pain_score, bmi, abnormal_flags, notes)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+       VALUES ($1, $2, (SELECT id FROM nurses WHERE user_id = $3 LIMIT 1), $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
       [enc.rows[0].patient_id, req.params.id, req.user.id,
-       temperature ? parseFloat(temperature) : null,
-       numSys || null, numDia || null,
-       numHR || null, numRR || null,
-       numSpO2 || null,
-       numWeight || null, numHeight || null,
-       blood_glucose ? parseFloat(blood_glucose) : null,
+       numTemp, numSys, numDia,
+       numHR, numRR, numSpO2,
+       numWeight, numHeight, numGlucose,
        parsedPainScore, calculatedBmi, abnormalFlags, notes || null]
     );
 
@@ -609,11 +652,9 @@ router.post('/:id/vitals', authenticate,
         abnormal_flags = COALESCE($11, abnormal_flags),
         updated_at = NOW()
        WHERE encounter_id = $12`,
-      [temperature ? parseFloat(temperature) : null,
-       numSys || null, numDia || null,
-       numHR || null, numRR || null,
-       numSpO2 || null,
-       numWeight || null, numHeight || null,
+      [numTemp, numSys, numDia,
+       numHR, numRR, numSpO2,
+       numWeight, numHeight,
        parsedPainScore, calculatedBmi, abnormalFlags, req.params.id]
     );
 
@@ -678,7 +719,15 @@ router.get('/opd-coordinator-queue', authenticate,
         END,
         pe.updated_at ASC
     `);
-    res.json({ success: true, data: { encounters: result.rows } });
+    res.json({
+      success: true,
+      data: {
+        encounters: result.rows.map(r => ({
+          ...r,
+          status: String(r.status || '').trim().toLowerCase()
+        }))
+      }
+    });
   } catch (err) {
     console.error('OPD coordinator queue error:', err);
     res.status(500).json({ success: false, message: 'Server error' });
@@ -720,7 +769,15 @@ router.get('/assignment-queue', authenticate,
         END,
         pe.updated_at ASC
     `);
-    res.json({ success: true, data: { encounters: result.rows } });
+    res.json({
+      success: true,
+      data: {
+        encounters: result.rows.map(r => ({
+          ...r,
+          status: String(r.status || '').trim().toLowerCase()
+        }))
+      }
+    });
   } catch (err) {
     console.error(err);
     res.status(500).json({ success: false, message: 'Server error' });
@@ -916,7 +973,15 @@ router.get('/doctor-queue', authenticate,
       result = await pool.query(`${baseQuery} ${orderBy}`);
     }
 
-    res.json({ success: true, data: { encounters: result.rows } });
+    res.json({
+      success: true,
+      data: {
+        encounters: result.rows.map(r => ({
+          ...r,
+          status: String(r.status || '').trim().toLowerCase()
+        }))
+      }
+    });
   } catch (err) {
     console.error('Doctor queue error:', err);
     res.status(500).json({ success: false, message: 'Server error' });
@@ -1220,7 +1285,15 @@ router.get('/', authenticate, async (req, res) => {
       LIMIT $${idx++} OFFSET $${idx++}
     `, [...params, limit, offset]);
 
-    res.json({ success: true, data: { encounters: result.rows } });
+    res.json({
+      success: true,
+      data: {
+        encounters: result.rows.map(r => ({
+          ...r,
+          status: String(r.status || '').trim().toLowerCase()
+        }))
+      }
+    });
   } catch (err) {
     console.error(err);
     res.status(500).json({ success: false, message: 'Server error' });
@@ -1269,7 +1342,15 @@ router.get('/cashier/pending', authenticate, authorize('cashier', 'admin', 'supe
         CASE COALESCE(LOWER(ta.priority),'normal') WHEN 'emergency' THEN 1 WHEN 'urgent' THEN 2 ELSE 3 END,
         pe.updated_at ASC
     `);
-    res.json({ success: true, data: { encounters: result.rows } });
+    res.json({
+      success: true,
+      data: {
+        encounters: result.rows.map(r => ({
+          ...r,
+          status: String(r.status || '').trim().toLowerCase()
+        }))
+      }
+    });
   } catch (err) {
     console.error(err);
     res.status(500).json({ success: false, message: 'Server error' });

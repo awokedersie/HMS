@@ -56,7 +56,7 @@ export const CriticalAlertChimeModal: React.FC = () => {
 
   useEffect(() => {
     // Only clinical roles need the high-priority critical alerts
-    const clinicalRoles = ['doctor', 'nurse', 'admin', 'super_admin', 'hospital_manager'];
+    const clinicalRoles = ['doctor', 'nurse', 'super_admin', 'hospital_manager'];
     if (!user || !clinicalRoles.includes(user.role)) return;
 
     const socket = getHospitalSocket(user);

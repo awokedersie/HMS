@@ -274,16 +274,12 @@ router.put('/:id', authenticate, authorize('admin', 'cashier', 'super_admin', 'r
   }
 });
 
-// DELETE invoice
+// DELETE invoice — blocked to preserve financial accountability and audit history
 router.delete('/:id', authenticate, authorize('admin', 'super_admin'), async (req, res) => {
-  try {
-    const result = await pool.query('DELETE FROM invoices WHERE id = $1 RETURNING id', [req.params.id]);
-    if (result.rows.length === 0) return res.status(404).json({ success: false, message: 'Invoice not found' });
-    res.json({ success: true, message: 'Invoice deleted' });
-  } catch (error) {
-    console.error('Error deleting invoice:', error);
-    res.status(500).json({ success: false, message: 'Server error' });
-  }
+  return res.status(405).json({
+    success: false,
+    message: 'Invoices are permanent financial records and cannot be deleted. Cancel or void unpaid invoices instead.'
+  });
 });
 
 module.exports = router;

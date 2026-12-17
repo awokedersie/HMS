@@ -196,7 +196,7 @@ export const DigitalPaymentVerifier: React.FC<Props> = ({ shiftId }) => {
 
           <div className="flex justify-end">
             <button type="submit" disabled={checking || !reference.trim()}
-              className="flex items-center gap-2 px-5 py-2.5 bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold rounded-xl disabled:opacity-50 transition">
+              className="flex items-center gap-2 px-5 py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-semibold rounded-xl disabled:opacity-50 transition">
               {checking ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
               {checking ? 'Checking…' : 'Verify Reference'}
             </button>
@@ -205,18 +205,18 @@ export const DigitalPaymentVerifier: React.FC<Props> = ({ shiftId }) => {
 
         {/* Result */}
         {result && (
-          <div className="mt-4 bg-emerald-50 border border-emerald-200 rounded-xl p-4">
+          <div className="mt-4 bg-green-50 dark:bg-green-950/50 border border-green-300 dark:border-green-700 rounded-xl p-4">
             <div className="flex items-start gap-3">
-              <CheckCircle2 className="h-5 w-5 text-emerald-500 shrink-0 mt-0.5" />
+              <CheckCircle2 className="h-5 w-5 text-green-600 dark:text-green-400 shrink-0 mt-0.5" />
               <div className="flex-1 text-sm">
-                <div className="font-semibold text-emerald-800 mb-2">Reference Valid — Ready to Post</div>
-                <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-emerald-700">
-                  <div><span className="text-emerald-500">Provider:</span> {result.provider}</div>
-                  <div><span className="text-emerald-500">Reference:</span> <code className="font-mono">{result.reference}</code></div>
-                  {result.merchantTill && <div><span className="text-emerald-500">Merchant Till:</span> *127*6*{result.merchantTill}#</div>}
-                  {result.accountNumber && <div><span className="text-emerald-500">CBE Account:</span> {result.accountNumber}</div>}
+                <div className="font-semibold text-green-800 dark:text-green-200 mb-2">Reference Valid — Ready to Post</div>
+                <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-green-700 dark:text-green-300">
+                  <div><span className="text-green-600 dark:text-green-400">Provider:</span> {result.provider}</div>
+                  <div><span className="text-green-600 dark:text-green-400">Reference:</span> <code className="font-mono">{result.reference}</code></div>
+                  {result.merchantTill && <div><span className="text-green-600 dark:text-green-400">Merchant Till:</span> *127*6*{result.merchantTill}#</div>}
+                  {result.accountNumber && <div><span className="text-green-600 dark:text-green-400">CBE Account:</span> {result.accountNumber}</div>}
                 </div>
-                <div className="mt-2 text-xs text-emerald-600 flex items-center gap-1">
+                <div className="mt-2 text-xs text-green-700 dark:text-green-300 flex items-center gap-1">
                   <Info className="h-3.5 w-3.5" />
                   {result.message}
                 </div>

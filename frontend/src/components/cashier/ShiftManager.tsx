@@ -6,7 +6,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import api from '../../services/api';
 import { StatusToast } from '../common/PremiumUI';
 import {
-  Clock, DollarSign, TrendingUp, LogIn, LogOut,
+  Clock, Wallet, TrendingUp, LogIn, LogOut,
   AlertTriangle, RefreshCw, Banknote,
   Smartphone, CreditCard, Building2, ShieldCheck, Info
 } from 'lucide-react';
@@ -186,7 +186,7 @@ export const ShiftManager: React.FC<Props> = ({ onShiftChanged }) => {
               { label: 'CBE Birr', value: summary.cbeBirrCollections, icon: <Building2 className="h-4 w-4" />, color: 'text-blue-600', bg: 'bg-blue-50 border-blue-200' },
               { label: 'Card', value: summary.cardCollections, icon: <CreditCard className="h-4 w-4" />, color: 'text-sky-600', bg: 'bg-sky-50 border-sky-200' },
               { label: 'Insurance', value: summary.insuranceCollections, icon: <ShieldCheck className="h-4 w-4" />, color: 'text-indigo-600', bg: 'bg-indigo-50 border-indigo-200' },
-              { label: 'Other', value: summary.otherCollections, icon: <DollarSign className="h-4 w-4" />, color: 'text-slate-600', bg: 'bg-slate-50 border-slate-200' },
+              { label: 'Other', value: summary.otherCollections, icon: <Wallet className="h-4 w-4" />, color: 'text-slate-600', bg: 'bg-slate-50 border-slate-200' },
             ].map(m => (
               <div key={m.label} className={`${m.bg} border rounded-2xl p-4 text-center`}>
                 <div className={`${m.color} flex justify-center mb-1`}>{m.icon}</div>
@@ -374,7 +374,7 @@ export const ShiftManager: React.FC<Props> = ({ onShiftChanged }) => {
               </div>
               <div className="flex justify-end pt-2">
                 <button type="submit" disabled={submitting}
-                  className="flex items-center gap-2 px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl disabled:opacity-50 transition shadow">
+                  className="flex items-center gap-2 px-6 py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-semibold rounded-xl disabled:opacity-50 transition shadow">
                   <LogIn className="h-4 w-4" />
                   {submitting ? 'Opening Shift…' : 'Open Shift'}
                 </button>

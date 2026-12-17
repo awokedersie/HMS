@@ -6,6 +6,7 @@ import {
 import PaymentMethodSelector from './PaymentMethodSelector';
 import { fmt, toNum } from '../../utils/format';
 import api from '../../services/api';
+import { TablePagination, useClientPagination } from '../../components/common/TablePagination';
 
 interface Invoice {
   id: number;
@@ -62,6 +63,8 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ invoice, isOpen, onClose, o
   const [copayBreakdown, setCopayBreakdown] = useState<any | null>(null);
   const [applyingCopay, setApplyingCopay] = useState(false);
   const [copayApplied, setCopayApplied] = useState(false);
+
+  const copayItemsPag = useClientPagination(copayBreakdown?.itemsBreakdown || [], 5);
 
   const remaining = invoice.total_amount - invoice.amount_paid;
   const paymentAmount = parseFloat(amount);
@@ -390,31 +393,43 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ invoice, isOpen, onClose, o
 
                   {/* Formulary Line Items */}
                   {copayBreakdown.itemsBreakdown && (
-                    <div className="max-h-36 overflow-y-auto rounded-xl border border-slate-800 text-xs bg-slate-950/50">
-                      <table className="w-full">
-                        <thead className="bg-slate-900 text-slate-400 text-[10px] font-bold">
-                          <tr>
-                            <th className="px-3 py-1.5 text-left">Service / Item</th>
-                            <th className="px-3 py-1.5 text-right">Cost</th>
-                            <th className="px-3 py-1.5 text-right">Coverage</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-800 text-[11px]">
-                          {copayBreakdown.itemsBreakdown.map((item: any, idx: number) => (
-                            <tr key={idx} className="hover:bg-slate-800/40">
-                              <td className="px-3 py-1.5 text-slate-200">{item.description}</td>
-                              <td className="px-3 py-1.5 text-right font-mono">{fmt(item.cost)} ETB</td>
-                              <td className="px-3 py-1.5 text-right">
-                                <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${
-                                  item.isEligible ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'
-                                }`}>
-                                  {item.isEligible ? `${copayBreakdown.coveragePercentage}% Covered` : 'Excluded'}
-                                </span>
-                              </td>
+                    <div className="rounded-xl border border-border bg-card overflow-hidden">
+                      <div className="max-h-40 overflow-y-auto overflow-x-auto">
+                        <table className="w-full border-collapse">
+                          <thead>
+                            <tr className="bg-primary text-primary-foreground">
+                              <th className="px-3 py-2 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Service / Item</th>
+                              <th className="px-3 py-2 text-right text-xs font-bold tracking-wide select-none whitespace-nowrap">Cost</th>
+                              <th className="px-3 py-2 text-right text-xs font-bold tracking-wide select-none whitespace-nowrap">Coverage</th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                          </thead>
+                          <tbody className="divide-y divide-border text-xs text-foreground">
+                            {copayItemsPag.paginatedItems.map((item: any, idx: number) => (
+                              <tr key={idx} className="hover:bg-primary/[0.03] transition-colors">
+                                <td className="px-3 py-2 text-foreground">{item.description}</td>
+                                <td className="px-3 py-2 text-right font-mono text-foreground">{fmt(item.cost)} ETB</td>
+                                <td className="px-3 py-2 text-right">
+                                  <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${
+                                    item.isEligible ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-red-500/15 text-red-700 dark:text-red-300'
+                                  }`}>
+                                    {item.isEligible ? `${copayBreakdown.coveragePercentage}% Covered` : 'Excluded'}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <TablePagination
+                        page={copayItemsPag.page}
+                        limit={copayItemsPag.limit}
+                        totalItems={copayItemsPag.totalItems}
+                        onPageChange={copayItemsPag.setPage}
+                        onLimitChange={copayItemsPag.setLimit}
+                        itemLabel="items"
+                        pageSizeOptions={[5, 10, 25]}
+                        roundedFooter={false}
+                      />
                     </div>
                   )}
 
@@ -438,7 +453,7 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ invoice, isOpen, onClose, o
                       className={`px-4 py-2 rounded-xl text-xs font-black shadow-md transition-all flex items-center gap-1.5 whitespace-nowrap ${
                         copayApplied
                           ? 'bg-emerald-500 text-slate-950 cursor-default'
-                          : 'bg-gradient-to-r from-cyan-400 to-blue-500 hover:from-cyan-500 hover:to-blue-600 text-slate-950'
+                          : 'bg-primary hover:bg-primary/90 text-primary-foreground'
                       }`}
                     >
                       {applyingCopay ? (
@@ -559,11 +574,7 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ invoice, isOpen, onClose, o
                     type="button"
                     onClick={handleVerifyReference}
                     disabled={verifying}
-                    className={`w-full py-2.5 px-4 font-black text-xs rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 ${
-                      paymentMethod === 'telebirr'
-                        ? 'bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-600 text-white'
-                        : 'bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 text-slate-950'
-                    }`}
+                    className="w-full py-2.5 px-4 font-black text-xs rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 bg-primary hover:bg-primary/90 text-primary-foreground disabled:opacity-50"
                   >
                     {verifying ? (
                       <>
@@ -660,11 +671,11 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ invoice, isOpen, onClose, o
 
               {/* Verification details pill */}
               {verificationResult && (
-                <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 rounded-xl p-3 text-xs text-emerald-900 dark:text-emerald-200 flex items-start gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0 mt-0.5" />
+                <div className="bg-green-50 dark:bg-green-950/50 border border-green-300 dark:border-green-700 rounded-xl p-3 text-xs text-green-900 dark:text-green-200 flex items-start gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-green-600 dark:text-green-400 flex-shrink-0 mt-0.5" />
                   <div>
                     <p className="font-extrabold">{verificationResult.provider}</p>
-                    <p className="text-[11px] text-emerald-700 dark:text-emerald-300 mt-0.5">{verificationResult.message}</p>
+                    <p className="text-[11px] text-green-700 dark:text-green-300 mt-0.5">{verificationResult.message}</p>
                   </div>
                 </div>
               )}
@@ -707,7 +718,7 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ invoice, isOpen, onClose, o
             <button
               type="submit"
               disabled={loading || paymentAmount <= 0 || paymentAmount > remaining}
-              className="px-8 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-extrabold text-sm rounded-2xl shadow-xl transition-all disabled:opacity-50 flex items-center gap-2"
+              className="px-8 py-3 bg-primary hover:bg-primary/90 text-primary-foreground font-extrabold text-sm rounded-2xl shadow-xl transition-all disabled:opacity-50 flex items-center gap-2"
             >
               {loading ? (
                 <>

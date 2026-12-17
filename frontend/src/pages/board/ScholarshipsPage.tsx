@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
+import { TablePagination, useClientPagination } from '../../components/common/TablePagination';
 import {
   GraduationCap, Plus, CheckCircle2, Clock,
   X, Award, Briefcase, Ban, Star
@@ -112,6 +113,14 @@ const ScholarshipsPage: React.FC = () => {
   const [decisionReason, setDecisionReason] = useState('');
 
   const isPrivileged = ['admin', 'super_admin', 'hospital_manager'].includes(user?.role || '');
+  const {
+    page,
+    setPage,
+    limit,
+    setLimit,
+    totalItems,
+    paginatedItems: paginatedApplications,
+  } = useClientPagination(applications);
 
   useEffect(() => {
     fetchData();
@@ -260,7 +269,7 @@ const ScholarshipsPage: React.FC = () => {
         {isPrivileged && (
           <button
             onClick={() => setShowCreateProgramModal(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium shadow-sm transition-colors text-sm"
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg font-medium shadow-sm transition-colors text-sm"
           >
             <Plus className="w-4 h-4" />
             Create Scholarship Program
@@ -271,7 +280,7 @@ const ScholarshipsPage: React.FC = () => {
       {/* Feedback Toast */}
       {feedbackMsg && (
         <div className={`p-4 rounded-lg flex items-center justify-between text-sm ${
-          feedbackMsg.type === 'success' ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' : 'bg-red-50 text-red-800 dark:bg-red-950/50 dark:text-red-300 border border-red-200 dark:border-red-800'
+          feedbackMsg.type === 'success' ? 'bg-green-50 text-green-800 dark:bg-green-950/50 dark:text-green-200 border border-green-300 dark:border-green-700' : 'bg-red-50 text-red-800 dark:bg-red-950/50 dark:text-red-300 border border-red-200 dark:border-red-800'
         }`}>
           <span>{feedbackMsg.text}</span>
           <button onClick={() => setFeedbackMsg(null)} className="p-1 hover:opacity-75">
@@ -378,7 +387,7 @@ const ScholarshipsPage: React.FC = () => {
                       setSelectedProgramForApply(p);
                       setShowApplyModal(true);
                     }}
-                    className="px-3.5 py-1.5 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition-colors"
+                    className="px-3.5 py-1.5 text-xs font-semibold bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg transition-colors"
                   >
                     Apply Now
                   </button>
@@ -389,50 +398,51 @@ const ScholarshipsPage: React.FC = () => {
         </div>
       ) : (
         /* VIEW: APPLICATIONS TABLE */
-        <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm overflow-hidden">
+        <div className="bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
           {applications.length === 0 ? (
             <div className="p-12 text-center text-gray-500">
               <GraduationCap className="w-12 h-12 mx-auto mb-2 opacity-40 text-indigo-600" />
               <p className="font-medium">No scholarship applications submitted yet</p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-gray-50 dark:bg-gray-900/50 text-gray-700 dark:text-gray-300 font-semibold border-b border-gray-200 dark:border-gray-700">
-                  <tr>
-                    <th className="py-3 px-4">Application #</th>
-                    <th className="py-3 px-4">Applicant & Dept</th>
-                    <th className="py-3 px-4">Program Applied</th>
-                    <th className="py-3 px-4">Credentials & GPA</th>
-                    <th className="py-3 px-4">Evaluation Score</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-gray-700/60">
-                  {applications.map((app) => (
-                    <tr key={app.id} className="hover:bg-gray-50/70 dark:hover:bg-gray-750/50">
-                      <td className="py-3 px-4 font-mono text-xs font-semibold text-gray-900 dark:text-gray-100">
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse">
+                  <thead>
+                    <tr className="bg-primary text-primary-foreground">
+                      <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Application #</th>
+                      <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Applicant & Dept</th>
+                      <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Program Applied</th>
+                      <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Credentials & GPA</th>
+                      <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Evaluation Score</th>
+                      <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Status</th>
+                      <th className="px-4 py-3.5 text-right text-xs font-bold tracking-wide select-none whitespace-nowrap">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border text-xs">
+                    {paginatedApplications.map((app) => (
+                    <tr key={app.id} className="hover:bg-primary/[0.03] transition-colors">
+                      <td className="px-4 py-3.5 font-mono text-xs font-semibold text-gray-900 dark:text-gray-100">
                         {app.application_number}
                         <span className="block text-[11px] text-gray-400 font-sans">{new Date(app.created_at).toLocaleDateString()}</span>
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="px-4 py-3.5">
                         <div className="font-medium text-gray-900 dark:text-white">{app.applicant_name}</div>
                         <div className="text-xs text-gray-500 dark:text-gray-400">
                           {app.department_name || 'Staff'} · {app.contact_phone}
                         </div>
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="px-4 py-3.5">
                         <div className="font-medium text-gray-900 dark:text-gray-200">{app.program_title}</div>
                         <div className="text-xs text-emerald-600 font-medium">
                           {Number(app.financial_support_amount).toLocaleString()} ETB
                         </div>
                       </td>
-                      <td className="py-3 px-4 text-xs">
+                      <td className="px-4 py-3.5 text-xs">
                         <div className="text-gray-900 dark:text-gray-200 font-medium">{app.education_level}</div>
                         <div className="text-gray-500">GPA: {app.academic_gpa || 'N/A'} · Exp: {app.years_of_experience} yrs</div>
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="px-4 py-3.5">
                         {app.evaluation_score !== undefined && app.evaluation_score !== null ? (
                           <div className="font-semibold text-indigo-600 dark:text-indigo-400">
                             {app.evaluation_score} / 100
@@ -442,10 +452,10 @@ const ScholarshipsPage: React.FC = () => {
                           <span className="text-xs text-gray-400">Not Evaluated</span>
                         )}
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="px-4 py-3.5">
                         {getAppStatusBadge(app.status)}
                       </td>
-                      <td className="py-3 px-4 text-right">
+                      <td className="px-4 py-3.5 text-right">
                         <div className="inline-flex items-center gap-1.5">
                           {isPrivileged && app.status !== 'approved' && app.status !== 'rejected' && (
                             <button
@@ -469,7 +479,7 @@ const ScholarshipsPage: React.FC = () => {
                                 setShowDecisionModal(true);
                               }}
                               title="Record Board Award Decision"
-                              className="px-2.5 py-1 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded transition-colors"
+                              className="px-2.5 py-1 text-xs bg-primary hover:bg-primary/90 text-primary-foreground font-medium rounded transition-colors"
                             >
                               Board Decision
                             </button>
@@ -478,9 +488,18 @@ const ScholarshipsPage: React.FC = () => {
                       </td>
                     </tr>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                  </tbody>
+                </table>
+              </div>
+              <TablePagination
+                page={page}
+                limit={limit}
+                totalItems={totalItems}
+                onPageChange={setPage}
+                onLimitChange={setLimit}
+                itemLabel="applications"
+              />
+            </>
           )}
         </div>
       )}
@@ -611,7 +630,7 @@ const ScholarshipsPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium text-sm transition-colors"
+                  className="px-5 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg font-medium text-sm transition-colors"
                 >
                   {submitting ? 'Creating...' : 'Publish Program'}
                 </button>
@@ -739,7 +758,7 @@ const ScholarshipsPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium text-sm transition-colors"
+                  className="px-5 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg font-medium text-sm transition-colors"
                 >
                   {submitting ? 'Submitting...' : 'Submit Application'}
                 </button>
@@ -804,7 +823,7 @@ const ScholarshipsPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-medium text-sm"
+                  className="px-5 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg font-medium text-sm"
                 >
                   {submitting ? 'Saving...' : 'Save Evaluation'}
                 </button>

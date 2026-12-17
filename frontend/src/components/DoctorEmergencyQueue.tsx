@@ -46,9 +46,10 @@ export interface EmergencyAlertItem {
 interface Props {
   onSelectEncounter?: (encounterId: number) => void;
   activeEncounterId?: number;
+  hideWhenNormal?: boolean;
 }
 
-export const DoctorEmergencyQueue: React.FC<Props> = ({ onSelectEncounter, activeEncounterId }) => {
+export const DoctorEmergencyQueue: React.FC<Props> = ({ onSelectEncounter, activeEncounterId, hideWhenNormal = false }) => {
   const { user } = useAuth();
   const [alerts, setAlerts] = useState<EmergencyAlertItem[]>([]);
   const [isMuted, setIsMuted] = useState(isEmergencyMuted());
@@ -204,6 +205,7 @@ export const DoctorEmergencyQueue: React.FC<Props> = ({ onSelectEncounter, activ
   const unacknowledgedCount = alerts.filter(a => a.status === 'active' || a.status === 'escalated').length;
 
   if (alerts.length === 0) {
+    if (hideWhenNormal) return null;
     return (
       <div className="bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/40 rounded-2xl px-5 py-3.5 flex items-center justify-between text-xs text-emerald-800 dark:text-emerald-300">
         <div className="flex items-center gap-2.5">
@@ -239,7 +241,7 @@ export const DoctorEmergencyQueue: React.FC<Props> = ({ onSelectEncounter, activ
           <div>
             <div className="flex items-center gap-2">
               <h2 className="text-lg font-black tracking-wide uppercase">
-                🚨 Emergency / Code Red Queue — ድንገተኛ
+                🚨 Emergency / Code Red Queue
               </h2>
               {unacknowledgedCount > 0 && (
                 <span className="bg-white text-red-700 text-xs font-black px-2.5 py-0.5 rounded-full shadow-sm">
@@ -390,7 +392,7 @@ export const DoctorEmergencyQueue: React.FC<Props> = ({ onSelectEncounter, activ
                   <button
                     onClick={() => handleBeginAssessment(alert)}
                     disabled={actionLoading === alert.id}
-                    className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black transition-colors shadow-sm disabled:opacity-50"
+                    className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3.5 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs font-black transition-colors shadow-sm disabled:opacity-50 cursor-pointer"
                   >
                     <Stethoscope className="w-4 h-4" /> Open & Treat
                   </button>
@@ -398,7 +400,7 @@ export const DoctorEmergencyQueue: React.FC<Props> = ({ onSelectEncounter, activ
                   <button
                     onClick={() => handleEscalate(alert.id)}
                     disabled={actionLoading === alert.id}
-                    className="flex-1 sm:flex-none flex items-center justify-center gap-1 px-2.5 py-2 bg-purple-100 text-purple-800 hover:bg-purple-200 rounded-xl text-xs font-bold transition-colors disabled:opacity-50"
+                    className="flex-1 sm:flex-none flex items-center justify-center gap-1 px-2.5 py-2 bg-amber-100 text-amber-800 hover:bg-amber-200 rounded-xl text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer"
                     title="Escalate to Chief of Emergency / Senior Physician"
                   >
                     <ArrowUpRight className="w-3.5 h-3.5" /> Escalate
@@ -469,7 +471,7 @@ export const DoctorEmergencyQueue: React.FC<Props> = ({ onSelectEncounter, activ
                 <button
                   type="submit"
                   disabled={actionLoading === resolvingAlert.id || !resolutionNotes.trim()}
-                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition-colors disabled:opacity-50"
+                  className="px-5 py-2 bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold rounded-xl transition-colors disabled:opacity-50 cursor-pointer"
                 >
                   Confirm Resolution
                 </button>

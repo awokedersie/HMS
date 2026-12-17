@@ -59,7 +59,7 @@ const PatientQRCode: React.FC<PatientQRCodeProps> = ({ patientId, initialQr }) =
     );
   }
 
-  const isAdministrator = user?.role === 'admin' || user?.role === 'super_admin';
+  const isAdministrator = user?.role === 'super_admin';
 
   return (
     <section className="space-y-3 rounded-2xl border border-slate-200 p-4 dark:border-slate-700">

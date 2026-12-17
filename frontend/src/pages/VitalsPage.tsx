@@ -25,6 +25,7 @@ import api from '../services/api';
 import WristbandScannerModal from '../components/WristbandScannerModal';
 import offlineVitalsService from '../services/offlineVitalsService';
 import { DashboardHeader, StatusToast } from '../components/common/PremiumUI';
+import { TablePagination, useClientPagination } from '../components/common/TablePagination';
 
 interface Vital {
   id: number;
@@ -374,6 +375,7 @@ const VitalsPage: React.FC = () => {
     v.patient_name?.toLowerCase().includes(search.toLowerCase()) ||
     v.nurse_name?.toLowerCase().includes(search.toLowerCase())
   );
+  const vitalsPag = useClientPagination(filteredHistory, 10);
 
   const calculateAge = (dob?: string) => {
     if (!dob) return 'N/A';
@@ -397,7 +399,6 @@ const VitalsPage: React.FC = () => {
       {/* Header */}
       <DashboardHeader
         title="Patient Vitals & Clinical Measurements"
-        amharicTitle="የታካሚ ቫይታልስ እና ክሊኒካል መለኪያ"
         subtitle="Measure and record physiological vitals, pain score, and BMI before physician consultation"
         badge="Clinical Nursing Station"
         icon={Activity}
@@ -406,7 +407,7 @@ const VitalsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowScannerModal(true)}
-              className="h-9 px-3.5 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/25 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+              className="h-9 px-3.5 bg-primary/10 hover:bg-primary/20 text-primary border border-primary/25 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
             >
               <QrCode className="w-3.5 h-3.5" />
               <span>Scan QR</span>
@@ -415,7 +416,7 @@ const VitalsPage: React.FC = () => {
             <button
               onClick={fetchVitalsQueue}
               disabled={queueLoading}
-              className="h-9 px-3 bg-navy-800 hover:bg-navy-700 border border-navy-700 text-slate-200 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+              className="h-9 px-3 bg-card hover:bg-secondary border border-border text-foreground rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${queueLoading ? 'animate-spin' : ''}`} />
               <span className="hidden xs:inline">Refresh</span>
@@ -424,7 +425,7 @@ const VitalsPage: React.FC = () => {
             {can('vitals:create') && (
               <button
                 onClick={openAddStandalone}
-                className="h-9 px-3.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-white rounded-xl text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+                className="h-9 px-3.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
               >
                 <Plus className="w-4 h-4" /> Manual Record
               </button>
@@ -561,64 +562,64 @@ const VitalsPage: React.FC = () => {
             </div>
           )}
 
-          <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
+          <div className="bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700">
-                  <tr>
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="bg-primary text-primary-foreground">
                     {[isPatient ? 'Recorded By' : 'Patient', 'Date/Time', 'Temp', 'BP', 'Pulse', 'SpO₂', 'RR', 'Weight / Ht', 'Pain', 'BMI', 'Actions'].map(h => (
-                      <th key={h} className="px-3 py-3 text-left text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                      <th key={h} className={`px-4 py-3.5 ${h === 'Actions' ? 'text-right' : 'text-left'} text-xs font-bold tracking-wide select-none whitespace-nowrap`}>
                         {h}
                       </th>
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                <tbody className="divide-y divide-border text-xs">
                   {historyLoading ? (
-                    <tr><td colSpan={11} className="px-4 py-10 text-center text-slate-400">Loading vitals...</td></tr>
+                    <tr><td colSpan={11} className="px-4 py-12 text-center text-muted-foreground">Loading vitals...</td></tr>
                   ) : filteredHistory.length === 0 ? (
-                    <tr><td colSpan={11} className="px-4 py-10 text-center text-slate-400">No vitals records found</td></tr>
-                  ) : filteredHistory.map(v => (
-                    <tr key={v.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-750 transition">
-                      <td className="px-3 py-3">
-                        <div className="text-xs font-bold text-slate-900 dark:text-white">
+                    <tr><td colSpan={11} className="px-4 py-12 text-center text-muted-foreground">No vitals records found</td></tr>
+                  ) : vitalsPag.paginatedItems.map(v => (
+                    <tr key={v.id} className="hover:bg-primary/[0.03] transition-colors">
+                      <td className="px-4 py-3.5 whitespace-nowrap">
+                        <div className="text-xs font-bold text-foreground">
                           {isPatient ? (v.nurse_name || 'Staff') : v.patient_name}
                         </div>
-                        {!isPatient && v.nurse_name && <div className="text-[10px] text-slate-400">by {v.nurse_name}</div>}
+                        {!isPatient && v.nurse_name && <div className="text-[10px] text-muted-foreground">by {v.nurse_name}</div>}
                       </td>
-                      <td className="px-3 py-3 text-xs text-slate-500">
+                      <td className="px-4 py-3.5 text-xs text-muted-foreground whitespace-nowrap">
                         {new Date(v.recorded_at).toLocaleDateString()} {new Date(v.recorded_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </td>
-                      <td className="px-3 py-3 text-xs font-semibold text-slate-800 dark:text-slate-200">
+                      <td className="px-4 py-3.5 text-xs font-semibold text-foreground whitespace-nowrap">
                         {v.temperature ? `${v.temperature}°C` : '—'}
                       </td>
-                      <td className="px-3 py-3 text-xs font-semibold text-slate-800 dark:text-slate-200">
+                      <td className="px-4 py-3.5 text-xs font-semibold text-foreground whitespace-nowrap">
                         {v.blood_pressure_systolic ? `${v.blood_pressure_systolic}/${v.blood_pressure_diastolic}` : '—'}
                       </td>
-                      <td className="px-3 py-3 text-xs font-semibold text-slate-800 dark:text-slate-200">
+                      <td className="px-4 py-3.5 text-xs font-semibold text-foreground whitespace-nowrap">
                         {v.heart_rate ? `${v.heart_rate} bpm` : '—'}
                       </td>
-                      <td className="px-3 py-3 text-xs font-semibold">
+                      <td className="px-4 py-3.5 text-xs font-semibold whitespace-nowrap">
                         {v.oxygen_saturation ? (
-                          <span className={`px-2 py-0.5 rounded-full ${v.oxygen_saturation < 95 ? 'bg-red-100 text-red-700' : 'text-slate-800 dark:text-slate-200'}`}>
+                          <span className={`px-2 py-0.5 rounded-full ${v.oxygen_saturation < 95 ? 'bg-red-100 text-red-700' : 'text-foreground'}`}>
                             {v.oxygen_saturation}%
                           </span>
                         ) : '—'}
                       </td>
-                      <td className="px-3 py-3 text-xs text-slate-600 dark:text-slate-400">
+                      <td className="px-4 py-3.5 text-xs text-muted-foreground whitespace-nowrap">
                         {v.respiratory_rate ? `${v.respiratory_rate}/min` : '—'}
                       </td>
-                      <td className="px-3 py-3 text-xs text-slate-600 dark:text-slate-400">
+                      <td className="px-4 py-3.5 text-xs text-muted-foreground whitespace-nowrap">
                         {v.weight ? `${v.weight}kg` : '—'} {v.height ? `/ ${v.height}cm` : ''}
                       </td>
-                      <td className="px-3 py-3 text-xs font-bold text-amber-600">
+                      <td className="px-4 py-3.5 text-xs font-bold text-amber-600 whitespace-nowrap">
                         {v.pain_score !== undefined && v.pain_score !== null ? `${v.pain_score}/10` : '—'}
                       </td>
-                      <td className="px-3 py-3 text-xs font-semibold text-emerald-600">
+                      <td className="px-4 py-3.5 text-xs font-semibold text-emerald-600 whitespace-nowrap">
                         {v.bmi ? `${v.bmi}` : '—'}
                       </td>
-                      <td className="px-3 py-3">
-                        <div className="flex items-center gap-2">
+                      <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-2">
                           {can('vitals:edit') && (
                             <button onClick={() => openEdit(v)} className="text-blue-500 hover:text-blue-700">
                               <Edit className="w-4 h-4" />
@@ -636,6 +637,14 @@ const VitalsPage: React.FC = () => {
                 </tbody>
               </table>
             </div>
+            <TablePagination
+              page={vitalsPag.page}
+              limit={vitalsPag.limit}
+              totalItems={vitalsPag.totalItems}
+              onPageChange={vitalsPag.setPage}
+              onLimitChange={vitalsPag.setLimit}
+              itemLabel="records"
+            />
           </div>
         </div>
       )}

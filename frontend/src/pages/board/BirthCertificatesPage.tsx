@@ -1,6 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import api from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
+import { TablePagination, useClientPagination } from '../../components/common/TablePagination';
 import {
   Baby, Plus, Search, CheckCircle2,
   Download, Eye, Filter, X, ShieldCheck, Clock,
@@ -93,13 +95,47 @@ const BirthCertificatesPage: React.FC = () => {
   // Patient search for mother
   const [patientSearch, setPatientSearch] = useState('');
   const [patientResults, setPatientResults] = useState<any[]>([]);
+  const debouncedSearchTerm = useDebouncedValue(searchTerm, 250);
+  const debouncedPatientSearch = useDebouncedValue(patientSearch, 250);
+  const skipMotherLookupRef = useRef(false);
 
   const isPrivileged = ['admin', 'super_admin', 'hospital_manager'].includes(user?.role || '');
   const isClinician = ['doctor', 'nurse', 'admin', 'super_admin', 'hospital_manager'].includes(user?.role || '');
+  const {
+    page,
+    setPage,
+    limit,
+    setLimit,
+    totalItems,
+    paginatedItems: paginatedRecords,
+  } = useClientPagination(records);
 
   useEffect(() => {
     fetchRecords();
-  }, [statusFilter, searchTerm]);
+  }, [statusFilter, debouncedSearchTerm]);
+
+  useEffect(() => {
+    if (skipMotherLookupRef.current) {
+      skipMotherLookupRef.current = false;
+      return;
+    }
+    const q = debouncedPatientSearch.trim();
+    if (q.length < 2) {
+      setPatientResults([]);
+      return;
+    }
+    let cancelled = false;
+    api.get('/patients', { params: { search: q, limit: 6 } })
+      .then(res => {
+        if (cancelled) return;
+        const pts = res.data?.data?.patients || res.data?.data || [];
+        setPatientResults(pts.filter((p: any) => p.gender === 'female' || !p.gender));
+      })
+      .catch(e => {
+        if (!cancelled) console.error('Patient search error:', e);
+      });
+    return () => { cancelled = true; };
+  }, [debouncedPatientSearch]);
 
   const fetchRecords = async () => {
     setLoading(true);
@@ -121,23 +157,15 @@ const BirthCertificatesPage: React.FC = () => {
     }
   };
 
-  const searchPatients = async (query: string) => {
+  const searchPatients = (query: string) => {
     setPatientSearch(query);
-    if (!query || query.length < 2) {
+    if (!query || query.trim().length < 2) {
       setPatientResults([]);
-      return;
-    }
-    try {
-      const res = await api.get('/patients', { params: { search: query, limit: 6 } });
-      const pts = res.data?.data?.patients || res.data?.data || [];
-      // Filter female patients for mother registration if gender specified
-      setPatientResults(pts.filter((p: any) => p.gender === 'female' || !p.gender));
-    } catch (e) {
-      console.error('Patient search error:', e);
     }
   };
 
   const selectMother = (patient: any) => {
+    skipMotherLookupRef.current = true;
     setCreateForm(prev => ({
       ...prev,
       mother_id: String(patient.id),
@@ -303,7 +331,7 @@ const BirthCertificatesPage: React.FC = () => {
         {isClinician && (
           <button
             onClick={() => setShowCreateModal(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium shadow-sm transition-colors text-sm"
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg font-medium shadow-sm transition-colors text-sm"
           >
             <Plus className="w-4 h-4" />
             Register Newborn
@@ -314,7 +342,7 @@ const BirthCertificatesPage: React.FC = () => {
       {/* Feedback Toast */}
       {feedbackMsg && (
         <div className={`p-4 rounded-lg flex items-center justify-between text-sm ${
-          feedbackMsg.type === 'success' ? 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' : 'bg-red-50 text-red-800 dark:bg-red-950/50 dark:text-red-300 border border-red-200 dark:border-red-800'
+          feedbackMsg.type === 'success' ? 'bg-green-50 text-green-800 dark:bg-green-950/50 dark:text-green-200 border border-green-300 dark:border-green-700' : 'bg-red-50 text-red-800 dark:bg-red-950/50 dark:text-red-300 border border-red-200 dark:border-red-800'
         }`}>
           <span>{feedbackMsg.text}</span>
           <button onClick={() => setFeedbackMsg(null)} className="p-1 hover:opacity-75">
@@ -355,7 +383,7 @@ const BirthCertificatesPage: React.FC = () => {
       </div>
 
       {/* Records Table */}
-      <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm overflow-hidden">
+      <div className="bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
         {loading ? (
           <div className="p-12 text-center text-gray-500 dark:text-gray-400">
             <Clock className="w-8 h-8 animate-spin mx-auto mb-2 text-emerald-600" />
@@ -368,23 +396,24 @@ const BirthCertificatesPage: React.FC = () => {
             <p className="text-xs mt-1">Try adjusting your search criteria or register a new birth event.</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-gray-50 dark:bg-gray-900/50 text-gray-700 dark:text-gray-300 font-semibold border-b border-gray-200 dark:border-gray-700">
-                <tr>
-                  <th className="py-3.5 px-4">Registration #</th>
-                  <th className="py-3.5 px-4">Baby Particulars</th>
-                  <th className="py-3.5 px-4">Mother Name</th>
-                  <th className="py-3.5 px-4">Delivery & Weight</th>
-                  <th className="py-3.5 px-4">Attending Clinician</th>
-                  <th className="py-3.5 px-4">Status</th>
-                  <th className="py-3.5 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-gray-700/60">
-                {records.map((r) => (
-                  <tr key={r.id} className="hover:bg-gray-50/70 dark:hover:bg-gray-750/50 transition-colors">
-                    <td className="py-3.5 px-4 font-mono text-xs font-semibold text-gray-900 dark:text-gray-100">
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="bg-primary text-primary-foreground">
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Registration #</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Baby Particulars</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Mother Name</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Delivery & Weight</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Attending Clinician</th>
+                    <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Status</th>
+                    <th className="px-4 py-3.5 text-right text-xs font-bold tracking-wide select-none whitespace-nowrap">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border text-xs">
+                  {paginatedRecords.map((r) => (
+                  <tr key={r.id} className="hover:bg-primary/[0.03] transition-colors">
+                    <td className="px-4 py-3.5 font-mono text-xs font-semibold text-gray-900 dark:text-gray-100">
                       {r.registration_number}
                       {r.certificate_number && (
                         <span className="block text-[11px] text-emerald-600 dark:text-emerald-400 font-sans mt-0.5">
@@ -392,28 +421,28 @@ const BirthCertificatesPage: React.FC = () => {
                         </span>
                       )}
                     </td>
-                    <td className="py-3.5 px-4">
+                    <td className="px-4 py-3.5">
                       <div className="font-medium text-gray-900 dark:text-white">{r.baby_name}</div>
                       <div className="text-xs text-gray-500 dark:text-gray-400 capitalize">
                         {r.gender} · {new Date(r.date_of_birth).toLocaleDateString()} {r.time_of_birth?.slice(0, 5)}
                       </div>
                     </td>
-                    <td className="py-3.5 px-4">
+                    <td className="px-4 py-3.5">
                       <div className="text-gray-900 dark:text-gray-100 font-medium">{r.mother_name}</div>
                       <div className="text-xs text-gray-500 dark:text-gray-400">MRN: ETH-MRN-{r.mother_id}</div>
                     </td>
-                    <td className="py-3.5 px-4">
+                    <td className="px-4 py-3.5">
                       <div className="text-gray-900 dark:text-gray-200">{r.delivery_type}</div>
                       <div className="text-xs text-gray-500 dark:text-gray-400">{r.birth_weight} kg · GA {r.gestational_age_weeks || 39}w</div>
                     </td>
-                    <td className="py-3.5 px-4">
+                    <td className="px-4 py-3.5">
                       <div className="text-gray-900 dark:text-gray-200">{r.attending_clinician_name || 'Dr. On-Duty'}</div>
                       <div className="text-xs text-gray-500 dark:text-gray-400">{r.clinician_role || 'Doctor'}</div>
                     </td>
-                    <td className="py-3.5 px-4">
+                    <td className="px-4 py-3.5">
                       {getStatusBadge(r.certificate_status)}
                     </td>
-                    <td className="py-3.5 px-4 text-right">
+                    <td className="px-4 py-3.5 text-right">
                       <div className="inline-flex items-center gap-1.5">
                         <button
                           onClick={() => { setSelectedRecord(r); setShowDetailModal(true); }}
@@ -447,7 +476,7 @@ const BirthCertificatesPage: React.FC = () => {
                           <button
                             onClick={() => handleIssue(r.id)}
                             title="Formally Issue Certificate & QR Code"
-                            className="px-2 py-1 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-medium rounded transition-colors"
+                            className="px-2 py-1 text-xs bg-primary hover:bg-primary/90 text-primary-foreground font-medium rounded transition-colors"
                           >
                             Issue
                           </button>
@@ -459,6 +488,15 @@ const BirthCertificatesPage: React.FC = () => {
               </tbody>
             </table>
           </div>
+          <TablePagination
+            page={page}
+            limit={limit}
+            totalItems={totalItems}
+            onPageChange={setPage}
+            onLimitChange={setLimit}
+            itemLabel="birth records"
+          />
+          </>
         )}
       </div>
 
@@ -610,7 +648,7 @@ const BirthCertificatesPage: React.FC = () => {
                 {isPrivileged && selectedRecord.certificate_status === 'pending_verification' && (
                   <button
                     onClick={() => handleApprove(selectedRecord.id)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg transition-colors"
                   >
                     <CheckCircle2 className="w-4 h-4" />
                     Board Approve
@@ -620,7 +658,7 @@ const BirthCertificatesPage: React.FC = () => {
                 {isPrivileged && (selectedRecord.certificate_status === 'approved' || selectedRecord.certificate_status === 'corrected') && !selectedRecord.certificate_number && (
                   <button
                     onClick={() => handleIssue(selectedRecord.id)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg transition-colors"
                   >
                     <CheckCircle2 className="w-4 h-4" />
                     Issue Certificate
@@ -630,7 +668,7 @@ const BirthCertificatesPage: React.FC = () => {
                 {(selectedRecord.certificate_status === 'issued' || selectedRecord.certificate_status === 'approved' || selectedRecord.certificate_status === 'corrected') && (
                   <button
                     onClick={() => downloadPdf(selectedRecord.id, selectedRecord.certificate_number || selectedRecord.registration_number)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg transition-colors"
                   >
                     <Download className="w-4 h-4" />
                     Download PDF Certificate
@@ -871,7 +909,7 @@ const BirthCertificatesPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium text-sm transition-colors disabled:opacity-50"
+                  className="px-5 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg font-medium text-sm transition-colors disabled:opacity-50"
                 >
                   {submitting ? 'Registering...' : 'Register Newborn Event'}
                 </button>
@@ -957,7 +995,7 @@ const BirthCertificatesPage: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-medium text-sm"
+                  className="px-5 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg font-medium text-sm"
                 >
                   Commit Amendment
                 </button>

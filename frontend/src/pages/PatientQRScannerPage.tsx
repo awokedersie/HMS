@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
 import {
-  ShieldCheck, History, User,
-  ArrowRight, Smartphone, Laptop, Clock,
-  FileText, Activity, Stethoscope, Pill, Receipt, FlaskConical
+  QrCode, Info, ShieldCheck, CheckCircle2, History,
+  Clock, Eye, ArrowRight, UserPlus
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import PatientQRScanner, { VerifiedPatient } from '../components/PatientQRScanner';
@@ -20,197 +19,203 @@ const PatientQRScannerPage: React.FC = () => {
   const [scanHistory, setScanHistory] = useState<ScanHistoryItem[]>([]);
 
   const handlePatientVerified = (result: { patient: VerifiedPatient; verified_at?: string }) => {
-    setScanHistory(prev => {
-      // Prevent duplicates in recent history
-      const filtered = prev.filter(item => item.patient.id !== result.patient.id);
+    setScanHistory((prev) => {
+      const filtered = prev.filter((item) => item.patient.id !== result.patient.id);
       return [{ patient: result.patient, scannedAt: new Date() }, ...filtered].slice(0, 10);
     });
   };
 
-  const getRoleQuickLinks = () => {
-    switch (user?.role) {
-      case 'receptionist':
-        return [
-          { label: 'Reception Workflow', path: '/reception-workflow', icon: FileText },
-          { label: 'Patient Directory', path: '/patients', icon: User },
-        ];
-      case 'doctor':
-        return [
-          { label: 'Consultation Room', path: '/consultation', icon: Stethoscope },
-          { label: 'Doctor Dashboard', path: '/doctor', icon: Activity },
-        ];
-      case 'nurse':
-        return [
-          { label: 'Triage Dashboard', path: '/triage', icon: Activity },
-          { label: 'Vitals Management', path: '/vitals', icon: Stethoscope },
-        ];
-      case 'lab_technician':
-        return [
-          { label: 'Laboratory Dashboard', path: '/lab-dashboard', icon: FlaskConical },
-          { label: 'Lab Tests Catalog', path: '/lab-tests', icon: FileText },
-        ];
-      case 'pharmacist':
-        return [
-          { label: 'Pharmacy Dashboard', path: '/pharmacy', icon: Pill },
-          { label: 'Prescriptions Queue', path: '/prescriptions', icon: FileText },
-        ];
-      case 'cashier':
-        return [
-          { label: 'Cashier Dashboard', path: '/cashier', icon: Receipt },
-          { label: 'Invoices & Billing', path: '/invoices', icon: FileText },
-        ];
-      default:
-        return [
-          { label: 'Patient Management', path: '/patients', icon: User },
-          { label: 'General Dashboard', path: '/dashboard', icon: Activity },
-        ];
-    }
-  };
+  const roleActionLabel =
+    user?.role === 'receptionist'
+      ? 'Check-in'
+      : user?.role === 'nurse'
+        ? 'Send to Triage'
+        : 'Open';
 
-  return (
-    <div className="space-y-8 max-w-7xl mx-auto pb-12">
-      {/* Top Banner */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-teal-900 via-indigo-950 to-slate-900 text-white p-6 sm:p-8 rounded-3xl shadow-xl border border-teal-800/40">
-        <div className="space-y-2">
-          <div className="flex items-center gap-2 text-teal-400 text-xs font-black uppercase tracking-wider">
-            <ShieldCheck className="w-4 h-4" />
-            Alem Ketema Enat Hospital Patient Identification
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
-            Dual-Device QR Scanner
-          </h1>
-          <p className="text-slate-300 text-xs sm:text-sm max-w-2xl leading-relaxed">
-            High-speed optical QR code verification using built-in webcams, desktop USB cameras, Android rear/front cameras, and iPhone Safari/Chrome mobile browsers.
-          </p>
-        </div>
+  const rightSidePanel = (
+    <div className="space-y-4">
+      {/* 1. How It Works Card */}
+      <div className="relative overflow-hidden bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm p-5">
+        <div className="flex items-start justify-between gap-4">
+          <div className="space-y-3.5 flex-1">
+            <div className="flex items-center gap-2.5">
+              <div className="w-7 h-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center shrink-0">
+                <Info className="w-4 h-4" />
+              </div>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">How It Works?</h3>
+            </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="bg-white/10 backdrop-blur-md px-4 py-2 rounded-2xl border border-white/10 text-xs font-semibold flex items-center gap-2">
-            <Laptop className="w-4 h-4 text-teal-300" />
-            <span>Desktop & Laptop</span>
+            <ol className="space-y-2.5 text-xs text-slate-600 dark:text-slate-300">
+              <li className="flex items-center gap-2.5">
+                <span className="w-5 h-5 rounded-full bg-blue-100 dark:bg-blue-950/60 text-primary font-bold text-[11px] flex items-center justify-center shrink-0">
+                  1
+                </span>
+                <span>Scan the patient QR code using your camera.</span>
+              </li>
+              <li className="flex items-center gap-2.5">
+                <span className="w-5 h-5 rounded-full bg-blue-100 dark:bg-blue-950/60 text-primary font-bold text-[11px] flex items-center justify-center shrink-0">
+                  2
+                </span>
+                <span>Patient information will be displayed instantly.</span>
+              </li>
+              <li className="flex items-center gap-2.5">
+                <span className="w-5 h-5 rounded-full bg-blue-100 dark:bg-blue-950/60 text-primary font-bold text-[11px] flex items-center justify-center shrink-0">
+                  3
+                </span>
+                <span>You can then check-in, send to triage, or view details.</span>
+              </li>
+            </ol>
           </div>
-          <div className="bg-white/10 backdrop-blur-md px-4 py-2 rounded-2xl border border-white/10 text-xs font-semibold flex items-center gap-2">
-            <Smartphone className="w-4 h-4 text-indigo-300" />
-            <span>Android & iOS</span>
+
+          {/* Subtle Decorative QR Card Accent */}
+          <div className="hidden sm:flex relative w-20 h-20 rounded-2xl bg-blue-50/90 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900/60 items-center justify-center shrink-0 mt-2">
+            <QrCode className="w-11 h-11 text-primary/70" />
+            <span className="absolute -bottom-1.5 -right-1.5 w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-xs">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+            </span>
           </div>
         </div>
       </div>
 
-      {/* Main Scanner Section */}
+      {/* 2. Fast & Secure Banner Card */}
+      <div className="rounded-2xl border border-emerald-200/80 dark:border-emerald-900/50 bg-gradient-to-r from-emerald-50/95 via-teal-50/60 to-emerald-50/30 dark:from-emerald-950/30 dark:via-slate-900 dark:to-slate-900 p-4 flex items-center justify-between gap-3 shadow-2xs">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs">
+            <CheckCircle2 className="w-5 h-5" />
+          </div>
+          <div>
+            <h4 className="text-sm font-bold text-slate-900 dark:text-white">Fast &amp; Secure</h4>
+            <p className="text-xs text-slate-600 dark:text-slate-300">
+              Quick access to patient information with cryptographic verification.
+            </p>
+          </div>
+        </div>
+
+        <div className="w-10 h-10 rounded-xl bg-emerald-100/90 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
+          <ShieldCheck className="w-5 h-5" />
+        </div>
+      </div>
+
+      {/* 3. Recent Scans Card */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+          <div className="flex items-center gap-2 font-bold text-sm text-slate-900 dark:text-white">
+            <History className="w-4 h-4 text-primary" />
+            <span>Recent Scans</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate('/patients')}
+            className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 cursor-pointer"
+          >
+            <span>View All</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        {scanHistory.length === 0 ? (
+          <div className="py-8 px-4 text-center text-xs text-slate-400 space-y-1">
+            <Clock className="w-7 h-7 text-slate-300 dark:text-slate-700 mx-auto mb-1.5" />
+            <p className="font-semibold text-slate-500 dark:text-slate-400">No scans recorded yet in this session</p>
+            <p>Scan a patient QR code on the left to view live history here.</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-500 dark:text-slate-400">
+                  <th className="px-4 py-2.5 text-left font-semibold">Time</th>
+                  <th className="px-4 py-2.5 text-left font-semibold">Patient</th>
+                  <th className="px-4 py-2.5 text-left font-semibold">Action</th>
+                  <th className="px-4 py-2.5 text-right font-semibold">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {scanHistory.slice(0, 5).map(({ patient, scannedAt }) => (
+                  <tr
+                    key={`${patient.id}-${scannedAt.getTime()}`}
+                    className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                  >
+                    <td className="px-4 py-2.5 text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                      {scannedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </td>
+                    <td className="px-4 py-2.5 font-semibold text-slate-900 dark:text-white truncate max-w-[140px]">
+                      {patient.first_name} {patient.last_name}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/patients/${patient.id}`)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-primary/50 hover:text-primary text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition cursor-pointer"
+                        >
+                          <Eye className="w-3 h-3 text-primary" />
+                          <span>View</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => navigate(getRolePatientWorkflowUrl(user?.role || '', patient.id))}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-blue-200 dark:border-blue-800 bg-blue-50/80 dark:bg-blue-950/40 hover:bg-blue-100 text-[11px] font-semibold text-primary transition cursor-pointer"
+                          title={`Open in ${getRoleWorkflowLabel(user?.role || '')}`}
+                        >
+                          <UserPlus className="w-3 h-3" />
+                          <span>{roleActionLabel}</span>
+                        </button>
+                      </div>
+                    </td>
+                    <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold">
+                        <CheckCircle2 className="w-3 h-3" />
+                        <span>Success</span>
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="space-y-5 max-w-7xl mx-auto pb-10">
+      {/* Top Hero Banner */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#1d4ed8] via-[#2563eb] to-[#3b82f6] text-white px-6 py-5 sm:px-7 sm:py-6 shadow-md">
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 rounded-2xl bg-white/15 backdrop-blur-sm border border-white/25 flex items-center justify-center shrink-0">
+              <QrCode className="w-7 h-7 text-white" />
+            </div>
+            <div>
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+                Patient QR Scanner
+              </h1>
+              <p className="text-xs sm:text-sm text-blue-100 mt-0.5 max-w-xl">
+                Scan the patient QR code to quickly view patient details, check-in, or send to triage.
+              </p>
+            </div>
+          </div>
+
+          <div className="hidden md:flex items-center gap-2 opacity-25 select-none pointer-events-none">
+            <div className="w-16 h-16 rounded-2xl border-2 border-white/60 flex items-center justify-center">
+              <QrCode className="w-10 h-10 text-white" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Split Scanner + Info/History Section */}
       <PatientQRScanner
         autoStart={true}
         onPatientVerified={handlePatientVerified}
         onContinue={(result) => navigate(getRolePatientWorkflowUrl(user?.role || '', result.patient.id))}
         continueLabel={`Open in ${getRoleWorkflowLabel(user?.role || '')}`}
-        showHeader={true}
+        showHeader={false}
+        hideInstructions={true}
+        sidePanel={rightSidePanel}
       />
-
-      {/* Bottom Grid: Recent Scans & Security Specifications */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Recent Session Scans (7 cols) */}
-        <div className="lg:col-span-7 bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
-            <div className="flex items-center gap-2 font-black text-sm text-slate-900 dark:text-white">
-              <History className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-              <span>Recent Patient Scans in this Session</span>
-            </div>
-            <span className="text-xs font-bold text-slate-400">
-              {scanHistory.length} identified
-            </span>
-          </div>
-
-          {scanHistory.length === 0 ? (
-            <div className="py-8 text-center text-xs text-slate-400 space-y-1">
-              <Clock className="w-8 h-8 text-slate-300 dark:text-slate-700 mx-auto mb-2" />
-              <p className="font-semibold">No patients scanned yet in this session.</p>
-              <p>Position a patient QR code in front of the camera above to scan.</p>
-            </div>
-          ) : (
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
-              {scanHistory.map(({ patient, scannedAt }) => (
-                <div key={`${patient.id}-${scannedAt.getTime()}`} className="py-3 flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 flex items-center justify-center font-bold text-xs shrink-0">
-                      {patient.first_name[0]}{patient.last_name[0]}
-                    </div>
-                    <div className="min-w-0">
-                      <h4 className="text-sm font-bold text-slate-900 dark:text-white truncate">
-                        {patient.first_name} {patient.last_name}
-                      </h4>
-                      <p className="text-[11px] text-slate-500 font-mono">
-                        {patient.mrn} • {scannedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => navigate(getRolePatientWorkflowUrl(user?.role || '', patient.id))}
-                      className="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-bold transition flex items-center gap-1 shrink-0 shadow-2xs"
-                      title={`Open directly in ${getRoleWorkflowLabel(user?.role || '')}`}
-                    >
-                      <span>{getRoleWorkflowLabel(user?.role || '')}</span>
-                      <ArrowRight className="w-3 h-3" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/patients/${patient.id}`)}
-                      className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg text-xs font-bold transition"
-                      title="View complete EMR profile"
-                    >
-                      <span>EMR</span>
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Security & Quick Actions (5 cols) */}
-        <div className="lg:col-span-5 space-y-6">
-          {/* Quick Department Links */}
-          <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
-            <h3 className="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Authorized Department Shortcuts
-            </h3>
-            <div className="grid grid-cols-2 gap-2">
-              {getRoleQuickLinks().map(link => {
-                const IconComponent = link.icon;
-                return (
-                  <button
-                    key={link.path}
-                    type="button"
-                    onClick={() => navigate(link.path)}
-                    className="p-3 bg-slate-50 dark:bg-slate-800 hover:bg-teal-50 dark:hover:bg-teal-950/40 border border-slate-200 dark:border-slate-700 hover:border-teal-300 dark:hover:border-teal-700 rounded-2xl text-left transition flex flex-col gap-2 group"
-                  >
-                    <IconComponent className="w-5 h-5 text-teal-600 dark:text-teal-400 group-hover:scale-110 transition-transform" />
-                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200 leading-snug">
-                      {link.label}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Security Guarantee Box */}
-          <div className="bg-gradient-to-br from-indigo-50/60 via-slate-50 to-teal-50/60 dark:from-slate-900 dark:via-slate-850 dark:to-slate-900 rounded-3xl p-6 border border-indigo-100 dark:border-slate-800 space-y-3 text-xs">
-            <div className="flex items-center gap-2 font-black text-indigo-900 dark:text-indigo-300 uppercase tracking-wider text-[11px]">
-              <ShieldCheck className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-              Security Architecture
-            </div>
-            <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
-              Hospital QR codes contain <strong>zero medical data</strong> or personally identifiable information on paper. They carry an opaque, single-use cryptographically random token that requires authenticated server verification and is audited on every scan.
-            </p>
-            <div className="pt-2 border-t border-indigo-100/60 dark:border-slate-800 flex items-center justify-between text-[11px] font-bold text-indigo-700 dark:text-indigo-400">
-              <span>MoH Audit Standard: Compliant</span>
-              <span>TLS / HTTPS Protected</span>
-            </div>
-          </div>
-        </div>
-      </div>
     </div>
   );
 };

@@ -216,15 +216,15 @@ const ContactPage: React.FC = () => {
                       <MapPin className="w-4 h-4 text-purple-600" /> Administrative Location
                     </p>
                     <p className="text-xs text-gray-600 font-medium mt-1 leading-relaxed">
-                      <strong>Alem Ketema Enat General Hospital</strong> (አለም ከተማ እናት ጠቅላላ ሆስፒታል)
+                      <strong>Alem Ketema Enat General Hospital</strong>
                     </p>
                   </div>
 
                   <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs space-y-1 text-slate-700">
-                    <p><span className="font-bold text-slate-900">Town:</span> Alem Ketema (አለም ከተማ)</p>
-                    <p><span className="font-bold text-slate-900">Woreda:</span> Merhabete Woreda (መርሃቤቴ ወረዳ)</p>
-                    <p><span className="font-bold text-slate-900">Zone:</span> North Shewa Zone (ስሜን ሽዋ ዞን)</p>
-                    <p><span className="font-bold text-slate-900">Region:</span> Amhara Region (አማራ ክልል), Ethiopia</p>
+                    <p><span className="font-bold text-slate-900">Town:</span> Alem Ketema</p>
+                    <p><span className="font-bold text-slate-900">Woreda:</span> Merhabete Woreda</p>
+                    <p><span className="font-bold text-slate-900">Zone:</span> North Shewa Zone</p>
+                    <p><span className="font-bold text-slate-900">Region:</span> Amhara Region, Ethiopia</p>
                   </div>
 
                   <a

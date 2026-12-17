@@ -12,7 +12,10 @@ const authenticate = (req, res, next) => {
       });
     }
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(
+      token,
+      process.env.JWT_SECRET || 'hms_jwt_secret_alem_ketema_enat_2024_change_in_production'
+    );
     req.user = decoded;
     next();
   } catch (error) {

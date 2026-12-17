@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../services/api';
+import { TablePagination, useClientPagination } from '../../components/common/TablePagination';
 import {
   BarChart3, Baby, FileText, GraduationCap, Stethoscope,
   BookOpen, ShieldCheck, Download, Award, Clock
@@ -58,6 +59,14 @@ interface BoardStats {
 const BoardReportsPage: React.FC = () => {
   const [stats, setStats] = useState<BoardStats | null>(null);
   const [loading, setLoading] = useState(true);
+  const {
+    page: auditPage,
+    setPage: setAuditPage,
+    limit: auditLimit,
+    setLimit: setAuditLimit,
+    totalItems: auditTotalItems,
+    paginatedItems: paginatedAuditLogs,
+  } = useClientPagination(stats?.recent_audit || []);
 
   useEffect(() => {
     fetchStats();
@@ -281,37 +290,48 @@ const BoardReportsPage: React.FC = () => {
                 <ShieldCheck className="w-4 h-4 text-indigo-600" />
                 Recent Board & Administrative Audit Trail
               </h3>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-gray-50 dark:bg-gray-900/50 text-gray-600 dark:text-gray-400 font-semibold">
-                    <tr>
-                      <th className="py-2 px-3">Timestamp</th>
-                      <th className="py-2 px-3">Module</th>
-                      <th className="py-2 px-3">Action</th>
-                      <th className="py-2 px-3">Performed By</th>
-                      <th className="py-2 px-3">Entity Details</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-100 dark:divide-gray-700/60">
-                    {stats.recent_audit.map((log: any) => (
-                      <tr key={log.id}>
-                        <td className="py-2 px-3 text-gray-400">{new Date(log.created_at).toLocaleString()}</td>
-                        <td className="py-2 px-3 font-medium uppercase text-indigo-600">{log.module.replace('_', ' ')}</td>
-                        <td className="py-2 px-3">
-                          <span className="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700 font-mono text-[10px]">
-                            {log.action}
-                          </span>
-                        </td>
-                        <td className="py-2 px-3 text-gray-800 dark:text-gray-200">
-                          {log.performer_name || 'Admin'} ({log.performer_role})
-                        </td>
-                        <td className="py-2 px-3 text-gray-500 font-mono text-[11px]">
-                          {log.entity_type} #{log.entity_id}
-                        </td>
+              <div className="rounded-xl border border-border bg-card overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse">
+                    <thead>
+                      <tr className="bg-primary text-primary-foreground">
+                        <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Timestamp</th>
+                        <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Module</th>
+                        <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Action</th>
+                        <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Performed By</th>
+                        <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Entity Details</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-border text-xs">
+                      {paginatedAuditLogs.map((log: any) => (
+                        <tr key={log.id} className="hover:bg-primary/[0.03] transition-colors">
+                          <td className="px-4 py-3.5 text-gray-400">{new Date(log.created_at).toLocaleString()}</td>
+                          <td className="px-4 py-3.5 font-medium uppercase text-indigo-600">{log.module.replace('_', ' ')}</td>
+                          <td className="px-4 py-3.5">
+                            <span className="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-700 font-mono text-[10px]">
+                              {log.action}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3.5 text-gray-800 dark:text-gray-200">
+                            {log.performer_name || 'Admin'} ({log.performer_role})
+                          </td>
+                          <td className="px-4 py-3.5 text-gray-500 font-mono text-[11px]">
+                            {log.entity_type} #{log.entity_id}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <TablePagination
+                  page={auditPage}
+                  limit={auditLimit}
+                  totalItems={auditTotalItems}
+                  onPageChange={setAuditPage}
+                  onLimitChange={setAuditLimit}
+                  itemLabel="audit logs"
+                  roundedFooter={false}
+                />
               </div>
             </div>
           )}

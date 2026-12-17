@@ -140,12 +140,12 @@ const GalleryPage: React.FC = () => {
     <PublicLayout>
       {/* Header Banner */}
       <section className="relative bg-slate-950 text-white py-16 lg:py-24 overflow-hidden border-b border-slate-800">
-        <div className="absolute top-0 right-10 w-96 h-96 bg-teal-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute top-0 right-10 w-96 h-96 bg-primary/15 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 left-10 w-96 h-96 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="max-w-7xl mx-auto px-6 lg:px-8 relative z-10 text-center">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-black uppercase tracking-widest bg-teal-500/20 text-teal-300 border border-teal-400/30 mb-4">
-            <Camera className="w-4 h-4 text-teal-300" />
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-black uppercase tracking-widest bg-blue-500/20 text-blue-300 border border-blue-400/30 mb-4">
+            <Camera className="w-4 h-4 text-blue-300" />
             Official Visual Tour & Facility Showcase
           </div>
           <h1 className="text-3xl md:text-5xl font-black tracking-tight text-white">
@@ -156,8 +156,8 @@ const GalleryPage: React.FC = () => {
           </p>
 
           <div className="mt-6 flex flex-wrap justify-center gap-4 text-xs font-bold text-slate-400">
-            <span className="flex items-center gap-1.5"><MapPin className="w-4 h-4 text-teal-400" /> Alem Ketema, North Shewa Zone</span>
-            <span className="flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4 text-teal-400" /> Public General Hospital</span>
+            <span className="flex items-center gap-1.5"><MapPin className="w-4 h-4 text-blue-400" /> Alem Ketema, North Shewa Zone</span>
+            <span className="flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4 text-blue-400" /> Public General Hospital</span>
             <span className="flex items-center gap-1.5"><Sparkles className="w-4 h-4 text-amber-400" /> Amhara Region Healthcare Hub</span>
           </div>
         </div>
@@ -175,8 +175,8 @@ const GalleryPage: React.FC = () => {
                 onClick={() => setSelectedCategory(cat)}
                 className={`px-4 py-2 rounded-2xl text-xs font-extrabold transition-all duration-200 flex items-center gap-1.5 ${
                   selectedCategory === cat
-                    ? 'bg-gradient-to-r from-teal-600 to-emerald-600 text-white shadow-md scale-[1.03]'
-                    : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-teal-400'
+                    ? 'bg-primary text-primary-foreground shadow-md shadow-primary/25 scale-[1.03]'
+                    : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-primary'
                 }`}
               >
                 {cat}
@@ -190,7 +190,7 @@ const GalleryPage: React.FC = () => {
               <div
                 key={item.id}
                 onClick={() => setActiveItem(item)}
-                className="group cursor-pointer bg-white dark:bg-slate-800 rounded-3xl overflow-hidden shadow-lg border border-slate-200 dark:border-slate-700 hover:shadow-2xl hover:border-teal-500/50 transition-all duration-300 flex flex-col justify-between"
+                className="group cursor-pointer bg-white dark:bg-slate-800 rounded-3xl overflow-hidden shadow-lg border border-slate-200 dark:border-slate-700 hover:shadow-2xl hover:border-primary/50 transition-all duration-300 flex flex-col justify-between"
               >
                 <div className="relative h-60 overflow-hidden bg-slate-950">
                   <img
@@ -201,26 +201,26 @@ const GalleryPage: React.FC = () => {
                   <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent opacity-80 group-hover:opacity-60 transition-opacity" />
                   
                   {item.badge && (
-                    <span className="absolute top-3 right-3 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-slate-900/90 text-teal-300 border border-teal-400/40 backdrop-blur-md shadow-md">
+                    <span className="absolute top-3 right-3 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-slate-900/90 text-blue-300 border border-blue-400/40 backdrop-blur-md shadow-md">
                       {item.badge}
                     </span>
                   )}
 
                   <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-white">
                     <span className="text-[11px] font-bold bg-black/40 backdrop-blur-md px-2 py-0.5 rounded-lg flex items-center gap-1">
-                      <MapPin className="w-3 h-3 text-teal-400" /> {item.location}
+                      <MapPin className="w-3 h-3 text-blue-400" /> {item.location}
                     </span>
-                    <div className="w-8 h-8 rounded-full bg-teal-500/80 text-white flex items-center justify-center group-hover:scale-110 transition-transform">
+                    <div className="w-8 h-8 rounded-full bg-primary/85 text-white flex items-center justify-center group-hover:scale-110 transition-transform">
                       <Eye className="w-4 h-4" />
                     </div>
                   </div>
                 </div>
 
                 <div className="p-5 space-y-2">
-                  <span className="text-[10px] font-extrabold uppercase tracking-widest text-teal-600 dark:text-teal-400">
+                  <span className="text-[10px] font-extrabold uppercase tracking-widest text-primary dark:text-blue-400">
                     {item.department}
                   </span>
-                  <h3 className="text-base font-extrabold text-slate-900 dark:text-white group-hover:text-teal-600 dark:group-hover:text-teal-400 transition-colors leading-snug">
+                  <h3 className="text-base font-extrabold text-slate-900 dark:text-white group-hover:text-primary dark:group-hover:text-blue-400 transition-colors leading-snug">
                     {item.title}
                   </h3>
                   <p className="text-xs text-slate-600 dark:text-slate-300 font-medium line-clamp-2 leading-relaxed">
@@ -250,7 +250,7 @@ const GalleryPage: React.FC = () => {
             <div className="md:w-2/5 p-6 flex flex-col justify-between bg-slate-900">
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-teal-500/20 text-teal-300 border border-teal-400/40">
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-500/20 text-blue-300 border border-blue-400/40">
                     {activeItem.category}
                   </span>
                   <button
@@ -263,7 +263,7 @@ const GalleryPage: React.FC = () => {
 
                 <div>
                   <h3 className="text-xl font-extrabold text-white leading-tight">{activeItem.title}</h3>
-                  <p className="text-xs text-teal-400 font-extrabold mt-1">{activeItem.department}</p>
+                  <p className="text-xs text-blue-400 font-extrabold mt-1">{activeItem.department}</p>
                 </div>
 
                 <p className="text-xs text-slate-300 leading-relaxed font-medium">
@@ -272,7 +272,7 @@ const GalleryPage: React.FC = () => {
 
                 <div className="space-y-2 border-t border-slate-800 pt-4 text-xs font-semibold text-slate-400">
                   <p className="flex items-center gap-2">
-                    <MapPin className="w-4 h-4 text-teal-400" /> {activeItem.location}
+                    <MapPin className="w-4 h-4 text-blue-400" /> {activeItem.location}
                   </p>
                   <p className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400" /> Official Alem Ketema Enat Hospital Record

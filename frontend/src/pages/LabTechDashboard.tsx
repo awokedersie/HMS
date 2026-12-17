@@ -11,7 +11,9 @@ import { useAuth } from '../contexts/AuthContext';
 import { FlaskConical, RefreshCw, CheckCircle2, Search, AlertCircle, Printer, QrCode } from 'lucide-react';
 import WristbandScannerModal from '../components/WristbandScannerModal';
 import PatientIdentityBanner from '../components/PatientIdentityBanner';
-import { DashboardHeader, WelcomeBanner, StatisticCard, WorkflowTabs, StatusToast } from '../components/common/PremiumUI';
+import RoleDashboardCharts from '../components/dashboard/RoleDashboardCharts';
+import { StatisticCard, WorkflowTabs, StatusToast } from '../components/common/PremiumUI';
+import { getUserDisplayName } from '../utils/format';
 
 interface LabTest {
   id: number;
@@ -141,59 +143,51 @@ const LabTechDashboard: React.FC = () => {
         />
       )}
 
-      {/* ── Premium Lab Dashboard Header ─────────────────────────── */}
-      <DashboardHeader
-        title="Clinical Laboratory & Diagnostic Hub"
-        amharicTitle="የላብራቶሪ የሥራ ማዕከል"
-        subtitle="Specimen intake, diagnostic test processing, abnormal value alerts, and results delivery"
-        badge="Clinical Pathology"
-        icon={FlaskConical}
-        actions={
-          <div className="flex items-center gap-2 flex-wrap">
-            <button
-              type="button"
-              onClick={() => setShowScannerModal(true)}
-              className="h-9 px-3.5 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/25 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
-            >
-              <QrCode className="h-4 w-4" />
-              <span>Scan Specimen / Wristband</span>
-            </button>
-            <button
-              onClick={fetchTests}
-              disabled={loading}
-              className="h-9 px-3 rounded-xl bg-navy-800 hover:bg-navy-700 border border-navy-700 text-slate-200 text-xs font-semibold disabled:opacity-50 flex items-center justify-center gap-1.5 transition cursor-pointer"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-              <span className="hidden sm:inline">Refresh</span>
-            </button>
+      {/* ── Clean Welcome & Header Row ─────────────────────────── */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+            <FlaskConical className="w-4 h-4" />
           </div>
-        }
-      />
+          <div>
+            <h1 className="text-lg sm:text-xl font-bold text-foreground tracking-tight leading-tight">
+              Welcome, {getUserDisplayName(user)}
+            </h1>
+            <p className="text-xs text-muted-foreground">Laboratory Overview</p>
+          </div>
+        </div>
 
-      <WelcomeBanner
-        userName={`${user?.firstName || 'Lab'} ${user?.lastName || 'Technician'}`}
-        roleName="Laboratory Technician"
-        departmentName="Pathology & Clinical Diagnostics"
-        metrics={[
-          { label: 'Pending', value: tests.filter(t => t.status === 'pending').length },
-          { label: 'In Progress', value: tests.filter(t => t.status === 'in_progress').length },
-          { label: 'Completed', value: tests.filter(t => t.status === 'completed').length },
-        ]}
-      />
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setShowScannerModal(true)}
+            className="h-9 px-3.5 rounded-xl bg-primary/10 hover:bg-primary/15 text-primary border border-primary/25 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+          >
+            <QrCode className="h-4 w-4" />
+            <span>Scan Wristband</span>
+          </button>
+          <button
+            onClick={fetchTests}
+            disabled={loading}
+            className="h-9 w-9 rounded-xl bg-card hover:bg-secondary border border-border text-muted-foreground hover:text-foreground disabled:opacity-50 flex items-center justify-center transition cursor-pointer"
+            title="Refresh Lab Orders"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin text-primary' : ''}`} />
+          </button>
+        </div>
+      </div>
 
       {/* ── Lab Telemetry Stat Cards ─────────────────────────────────── */}
-      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
+      <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-4 gap-4">
         <StatisticCard
           title="Pending Analysis"
-          amharicTitle="የሚጠበቁ"
           value={tests.filter(t => t.status === 'pending').length}
           icon={FlaskConical}
-          variant="amber"
-          subtitle="Orders awaiting processing"
+          variant="blue"
+          subtitle="Awaiting processing"
         />
         <StatisticCard
           title="In Progress"
-          amharicTitle="በመሰራት ላይ"
           value={tests.filter(t => t.status === 'in_progress').length}
           icon={RefreshCw}
           variant="blue"
@@ -201,13 +195,41 @@ const LabTechDashboard: React.FC = () => {
         />
         <StatisticCard
           title="Completed & Verified"
-          amharicTitle="የተጠናቀቁ"
           value={tests.filter(t => t.status === 'completed').length}
           icon={CheckCircle2}
-          variant="teal"
-          subtitle="Dispatched to physician chart"
+          variant="blue"
+          subtitle="Dispatched to doctor"
+        />
+        <StatisticCard
+          title="Abnormal Flags"
+          value={tests.filter(t => t.is_abnormal).length}
+          icon={AlertCircle}
+          variant="rose"
+          subtitle="Requires attention"
         />
       </div>
+
+      <RoleDashboardCharts
+        loading={loading}
+        donutTitle="Lab Order Status"
+        totalLabel="Total Orders"
+        totalValue={tests.length}
+        donutData={[
+          { name: 'Pending', value: tests.filter(t => t.status === 'pending').length },
+          { name: 'In Progress', value: tests.filter(t => t.status === 'in_progress').length },
+          { name: 'Completed', value: tests.filter(t => t.status === 'completed').length },
+        ]}
+        barTitle="Orders by Priority"
+        barSubtitle="Urgency breakdown of incoming diagnostic tests"
+        barTotalLabel="Total Tests"
+        barTotalValue={tests.length}
+        barData={[
+          { label: 'Emergency', count: tests.filter(t => (t.priority || '').toLowerCase() === 'emergency').length },
+          { label: 'Urgent', count: tests.filter(t => (t.priority || '').toLowerCase() === 'urgent').length },
+          { label: 'Routine', count: tests.filter(t => !['emergency', 'urgent'].includes((t.priority || '').toLowerCase())).length },
+        ]}
+        barSeriesName="Lab Orders"
+      />
 
       {/* Two-Identifier Patient Identity Banner */}
       {verifiedPatient && (
@@ -302,7 +324,7 @@ const LabTechDashboard: React.FC = () => {
                       e.stopPropagation();
                       window.open(`/api/documents/lab-result/${test.id}/pdf`, '_blank');
                     }}
-                    className="mt-1 flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 bg-cyan-50 dark:bg-cyan-900/30 text-cyan-700 dark:text-cyan-300 rounded-lg hover:bg-cyan-100 transition border border-cyan-200"
+                    className="mt-1 flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 bg-primary/10 text-primary rounded-lg hover:bg-primary/20 transition border border-primary/25 cursor-pointer"
                     title="Print Official Lab Certificate PDF"
                   >
                     <Printer className="w-3.5 h-3.5" /> Certificate PDF
@@ -383,7 +405,7 @@ const LabTechDashboard: React.FC = () => {
                   Cancel
                 </button>
                 <button type="submit" disabled={submitting}
-                  className="flex-1 flex items-center justify-center gap-2 py-2.5 bg-cyan-600 hover:bg-cyan-700 text-white text-sm font-semibold rounded-xl disabled:opacity-50 transition">
+                  className="flex-1 flex items-center justify-center gap-2 py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-semibold rounded-xl disabled:opacity-50 transition cursor-pointer">
                   <CheckCircle2 className="h-4 w-4" />
                   {submitting ? 'Submitting...' : 'Submit Result'}
                 </button>

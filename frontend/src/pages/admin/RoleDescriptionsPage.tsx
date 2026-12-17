@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../../services/api';
-import { useLanguage } from '../../contexts/LanguageContext';
 import {
   Shield, ShieldCheck, Users, Activity, Stethoscope, ClipboardCheck,
-  UserCheck, Receipt, FlaskConical, Pill, Building2, CheckCircle2,
+  UserCheck, Receipt, FlaskConical, Pill, CheckCircle2,
   Search, RefreshCw, ArrowRight
 } from 'lucide-react';
+import TablePagination, { useClientPagination } from '../../components/common/TablePagination';
 
 interface RoleStat {
   role: string;
@@ -17,7 +17,6 @@ interface RoleInfo {
   id: string;
   roleKey: string;
   titleEn: string;
-  titleAm: string;
   hospitalTitle: string;
   category: 'clinical' | 'diagnostic' | 'frontline' | 'governance';
   icon: React.ElementType;
@@ -29,7 +28,6 @@ interface RoleInfo {
     text: string;
   };
   summaryEn: string;
-  summaryAm: string;
   ethiopianScope: string;
   responsibilities: string[];
   keyPermissions: string[];
@@ -41,7 +39,6 @@ const HOSPITAL_ROLES: RoleInfo[] = [
     id: 'super_admin',
     roleKey: 'super_admin',
     titleEn: 'Super Administrator',
-    titleAm: 'ዋና አስተዳዳሪ',
     hospitalTitle: 'Chief System & Security Architect',
     category: 'governance',
     icon: Shield,
@@ -53,7 +50,6 @@ const HOSPITAL_ROLES: RoleInfo[] = [
       text: 'text-purple-700 dark:text-purple-300'
     },
     summaryEn: 'Complete administrative, architectural, and security governance across all hospital subsystems.',
-    summaryAm: 'በሆስፒታሉ የቴክኖሎጂ እና የመረጃ ስርዓቶች ላይ ሙሉ ቁጥጥር እና የደህንነት አመራር።',
     ethiopianScope: 'National e-Health standard governance, master security policies, database backup schedules, and immutable clinical audit logs.',
     responsibilities: [
       'Master system configuration and environment security management',
@@ -72,44 +68,9 @@ const HOSPITAL_ROLES: RoleInfo[] = [
     accessLevel: 'Full Control'
   },
   {
-    id: 'admin',
-    roleKey: 'admin',
-    titleEn: 'Hospital Administrator',
-    titleAm: 'አስተዳዳሪ',
-    hospitalTitle: 'Operations & Infrastructure Administrator',
-    category: 'governance',
-    icon: Building2,
-    colorScheme: {
-      badge: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300 border-blue-200',
-      border: 'border-blue-200 dark:border-blue-800/50',
-      bgGlow: 'from-blue-500/10 to-transparent',
-      accent: 'text-blue-600 dark:text-blue-400',
-      text: 'text-blue-700 dark:text-blue-300'
-    },
-    summaryEn: 'Day-to-day administrative operations, staff onboarding, department structure, and clinical tariffs.',
-    summaryAm: 'የዕለት ተዕለት የሆስፒታል አስተዳደራዊ ሥራዎች፣ የሰራተኞች ምዝገባ እና የክፍሎች መዋቅር።',
-    ethiopianScope: 'Hospital operational management in alignment with Ethiopian Ministry of Health (MOH) administrative guidelines.',
-    responsibilities: [
-      'Staff onboarding with temporary credential provisioning and forced first-login password change',
-      'Departmental hierarchy setup and head doctor assignment',
-      'Clinical service pricing and billing catalog administration',
-      'Hospital-wide duty roster review and staff shift scheduling',
-      'Patient notification outbox monitoring and communication management'
-    ],
-    keyPermissions: [
-      'User Management (Create, Edit, Status Toggle)',
-      'Department Configuration & Head Physician Assignment',
-      'Clinical Services & Fee Catalog Management',
-      'Shift Rostering & Staff Scheduling',
-      'Operational Analytics & Financial Summaries'
-    ],
-    accessLevel: 'High'
-  },
-  {
     id: 'hospital_manager',
     roleKey: 'hospital_manager',
     titleEn: 'Medical Director',
-    titleAm: 'ሜዲካል ዳይሬክተር',
     hospitalTitle: 'Chief Medical Officer & Clinical Governance Director',
     category: 'governance',
     icon: Activity,
@@ -121,7 +82,6 @@ const HOSPITAL_ROLES: RoleInfo[] = [
       text: 'text-rose-700 dark:text-rose-300'
     },
     summaryEn: 'Clinical leadership, bed occupancy supervision, department healthcare outcomes, and board governance.',
-    summaryAm: 'የህክምና አገልግሎት ጥራት አመራር፣ የአልጋ አጠቃቀም ክትትል እና የቦርድ ኮሚቴ ውሳኔዎች።',
     ethiopianScope: 'Chief Medical Officer statutory responsibility under Ethiopian Regional Health Bureau and MOH standards.',
     responsibilities: [
       'Executive monitoring of inpatient bed occupancy, ward turnover, and admission pipelines',
@@ -143,7 +103,6 @@ const HOSPITAL_ROLES: RoleInfo[] = [
     id: 'doctor',
     roleKey: 'doctor',
     titleEn: 'Doctor / Physician',
-    titleAm: 'ሀኪም',
     hospitalTitle: 'Consultant / Attending Physician (OPD & IPD)',
     category: 'clinical',
     icon: Stethoscope,
@@ -155,7 +114,6 @@ const HOSPITAL_ROLES: RoleInfo[] = [
       text: 'text-emerald-700 dark:text-emerald-300'
     },
     summaryEn: 'Clinical encounters, ICD-10 diagnosis, electronic prescriptions, and diagnostic orders.',
-    summaryAm: 'የህክምና ምርመራ፣ የበሽታ መመርመሪያ (ICD-10)፣ ዲጂታል መድሃኒት ማዘዣ እና የላብራቶሪ ትዕዛዞች።',
     ethiopianScope: 'Licensed medical practitioner registered with the Ethiopian Medical Association and Food and Drug Authority (EFDA).',
     responsibilities: [
       'Conduct OPD/IPD consultations with structured SOAP clinical notes and history',
@@ -178,7 +136,6 @@ const HOSPITAL_ROLES: RoleInfo[] = [
     id: 'nurse',
     roleKey: 'nurse',
     titleEn: 'Nurse',
-    titleAm: 'ነርስ',
     hospitalTitle: 'Clinical Triage & Inpatient Care Nurse',
     category: 'clinical',
     icon: ClipboardCheck,
@@ -190,7 +147,6 @@ const HOSPITAL_ROLES: RoleInfo[] = [
       text: 'text-teal-700 dark:text-teal-300'
     },
     summaryEn: '3-tier emergency triage, vital signs acquisition, inpatient ward management, and bedside care.',
-    summaryAm: 'የድንገተኛ ደረጃ መለያ (Triage)፣ የህይወት ምልክቶች (Vitals) መለካት እና የዎርድ ክትትል።',
     ethiopianScope: 'Frontline clinical triage and ward care following Ethiopian Standard Treatment Guidelines (STG).',
     responsibilities: [
       'Execute 3-tier clinical triage (Emergency / Urgent / Routine) upon patient arrival',
@@ -212,7 +168,6 @@ const HOSPITAL_ROLES: RoleInfo[] = [
     id: 'receptionist',
     roleKey: 'receptionist',
     titleEn: 'Receptionist',
-    titleAm: 'እንግዳ ተቀባይ',
     hospitalTitle: 'Patient Intake & Front Desk Officer',
     category: 'frontline',
     icon: UserCheck,
@@ -224,7 +179,6 @@ const HOSPITAL_ROLES: RoleInfo[] = [
       text: 'text-amber-700 dark:text-amber-300'
     },
     summaryEn: 'Patient registration, Medical Record Number (MRN) assignment, queue management, and appointments.',
-    summaryAm: 'አዲስ ታካሚ መመዝገብ፣ የህክምና መዝገብ ቁጥር (MRN) መስጠት፣ የሰልፍ እና የቀጠሮ መርሃ ግብር።',
     ethiopianScope: 'Front-desk patient reception, demographic documentation, and outpatient queue routing.',
     responsibilities: [
       'Register new patients with complete demographic, contact, and emergency details',
@@ -246,7 +200,6 @@ const HOSPITAL_ROLES: RoleInfo[] = [
     id: 'cashier',
     roleKey: 'cashier',
     titleEn: 'Cashier',
-    titleAm: 'ገንዘብ ተቀባይ',
     hospitalTitle: 'POS Billing Officer & Payment Reconciliation Specialist',
     category: 'frontline',
     icon: Receipt,
@@ -258,7 +211,6 @@ const HOSPITAL_ROLES: RoleInfo[] = [
       text: 'text-yellow-700 dark:text-yellow-300'
     },
     summaryEn: 'Patient billing, POS register, dynamic Telebirr / CBE Birr QR payments, and official receipt issuance.',
-    summaryAm: 'የክፍያ መጠየቂያ ማዘጋጀት፣ የቴሌብር እና ሲቢኢ ብር (Telebirr/CBE Birr) ክፍያ ማረጋገጥ እና ደረሰኝ መስጠት።',
     ethiopianScope: 'Complies with Ethiopian Ministry of Revenues electronic invoicing and National Bank of Ethiopia digital payments.',
     responsibilities: [
       'Generate patient invoices for consultations, medications, laboratory tests, and bed stays',
@@ -280,7 +232,6 @@ const HOSPITAL_ROLES: RoleInfo[] = [
     id: 'lab_technician',
     roleKey: 'lab_technician',
     titleEn: 'Laboratory Technician',
-    titleAm: 'ላብራቶሪ ቴክኒሻን',
     hospitalTitle: 'Diagnostic Laboratory Technologist',
     category: 'diagnostic',
     icon: FlaskConical,
@@ -292,7 +243,6 @@ const HOSPITAL_ROLES: RoleInfo[] = [
       text: 'text-cyan-700 dark:text-cyan-300'
     },
     summaryEn: 'Specimen intake, diagnostic test execution, result verification, and critical lab values notification.',
-    summaryAm: 'የናሙና መቀበል፣ የላብራቶሪ ምርመራ ማካሄድ እና የተረጋገጠ የውጤት ሪፖርት መስጠት።',
     ethiopianScope: 'Operates in accordance with Ethiopian Public Health Institute (EPHI) clinical laboratory standards.',
     responsibilities: [
       'Receive, verify, and log clinical specimens (blood, urine, sputum, CSF, tissue biopsies)',
@@ -314,7 +264,6 @@ const HOSPITAL_ROLES: RoleInfo[] = [
     id: 'pharmacist',
     roleKey: 'pharmacist',
     titleEn: 'Pharmacist',
-    titleAm: 'ፋርማሲስት',
     hospitalTitle: 'Clinical Pharmacist & Dispensary Manager',
     category: 'diagnostic',
     icon: Pill,
@@ -326,7 +275,6 @@ const HOSPITAL_ROLES: RoleInfo[] = [
       text: 'text-indigo-700 dark:text-indigo-300'
     },
     summaryEn: 'Prescription dispensing, medication counseling, drug inventory batch tracking, and expiry alerts.',
-    summaryAm: 'የታዘዘ መድሃኒት ማከፋፈል፣ የመድሃኒት አጠቃቀም ምክር፣ ክምችት እና የአገልግሎት ጊዜ ክትትል።',
     ethiopianScope: 'Complies with Ethiopian Food and Drug Authority (EFDA) pharmaceutical regulation and FEFO inventory principles.',
     responsibilities: [
       'Verify incoming electronic prescriptions for correct dosage, duration, and patient safety',
@@ -346,13 +294,33 @@ const HOSPITAL_ROLES: RoleInfo[] = [
   }
 ];
 
+const PERMISSION_MATRIX_ROWS = [
+  { domain: 'Patient Directory: View & Search', allowed: ['super_admin', 'hospital_manager', 'receptionist', 'doctor', 'nurse', 'lab_technician'] },
+  { domain: 'Patient Intake: Register New Patient', allowed: ['super_admin', 'receptionist'] },
+  { domain: 'Appointments: Book & Schedule', allowed: ['super_admin', 'receptionist', 'doctor'] },
+  { domain: 'Vital Signs: Record Triage Vitals', allowed: ['super_admin', 'nurse', 'doctor'] },
+  { domain: 'Consultations: Clinical SOAP Notes', allowed: ['super_admin', 'doctor'] },
+  { domain: 'Prescriptions: Issue Electronic Rx', allowed: ['super_admin', 'doctor'] },
+  { domain: 'Pharmacy: Dispense Medication', allowed: ['super_admin', 'pharmacist'] },
+  { domain: 'Lab Tests: Order Diagnostics', allowed: ['super_admin', 'doctor'] },
+  { domain: 'Lab Tests: Process & Certify Results', allowed: ['super_admin', 'lab_technician'] },
+  { domain: 'Inpatient Beds: Allocate & Assign', allowed: ['super_admin', 'hospital_manager', 'nurse'] },
+  { domain: 'Inpatient: Authorize Discharge', allowed: ['super_admin', 'hospital_manager', 'doctor'] },
+  { domain: 'Cashier POS & Invoice Generation', allowed: ['super_admin', 'cashier'] },
+  { domain: 'Telebirr / CBE Birr QR Reconcile', allowed: ['super_admin', 'cashier'] },
+  { domain: 'Birth Certificates: Verify & Issue', allowed: ['super_admin', 'hospital_manager', 'doctor'] },
+  { domain: 'Death Documentation: Certify Cause', allowed: ['super_admin', 'hospital_manager', 'doctor'] },
+  { domain: 'Scholarship & Specialization Boards', allowed: ['super_admin', 'hospital_manager'] },
+  { domain: 'Audit Logs & Security Trail Inspection', allowed: ['super_admin'] },
+  { domain: 'Staff Management & Role Assignment', allowed: ['super_admin'] },
+];
+
 interface RoleDescriptionsPageProps {
   embedded?: boolean;
 }
 
 const RoleDescriptionsPage: React.FC<RoleDescriptionsPageProps> = ({ embedded = false }) => {
   const navigate = useNavigate();
-  const { language } = useLanguage();
 
   const [stats, setStats] = useState<{
     totalUsers: number;
@@ -363,6 +331,7 @@ const RoleDescriptionsPage: React.FC<RoleDescriptionsPageProps> = ({ embedded = 
   const [selectedCategory, setSelectedCategory] = useState<'all' | 'clinical' | 'diagnostic' | 'frontline' | 'governance'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState<'cards' | 'matrix'>('cards');
+  const matrixPagination = useClientPagination(PERMISSION_MATRIX_ROWS, 10);
 
   const fetchStats = async () => {
     setLoading(true);
@@ -394,7 +363,6 @@ const RoleDescriptionsPage: React.FC<RoleDescriptionsPageProps> = ({ embedded = 
     const matchesCategory = selectedCategory === 'all' || r.category === selectedCategory;
     const matchesSearch =
       r.titleEn.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      r.titleAm.includes(searchQuery) ||
       r.hospitalTitle.toLowerCase().includes(searchQuery.toLowerCase()) ||
       r.summaryEn.toLowerCase().includes(searchQuery.toLowerCase()) ||
       r.responsibilities.some(resp => resp.toLowerCase().includes(searchQuery.toLowerCase()));
@@ -410,15 +378,13 @@ const RoleDescriptionsPage: React.FC<RoleDescriptionsPageProps> = ({ embedded = 
           <div className="space-y-2 max-w-3xl">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-blue-300 text-xs font-semibold backdrop-blur-md border border-white/15">
               <ShieldCheck className="w-3.5 h-3.5 text-blue-400" />
-              <span>{language === 'am' ? 'የስርዓት ሚናዎች እና የፈቃድ መመሪያ' : 'System Roles & Access Governance'}</span>
+              <span>System Roles & Access Governance</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
-              {language === 'am' ? 'የስርዓት ሚናዎች ዝርዝር እና ስርጭት' : 'Hospital System Roles & Clinical Distribution'}
+              Hospital System Roles & Clinical Distribution
             </h1>
             <p className="text-sm text-slate-300 leading-relaxed">
-              {language === 'am'
-                ? 'የአለም ከተማ እናት ጠቅላላ ሆስፒታል የሰራተኞች የስራ ድርሻ፣ የተሰጡ ፈቃዶች፣ እና በኢትዮጵያ የጤና ሚኒስቴር መመሪያ መሰረት የተዘጋጁ የክሊኒካል የስራ ሃላፊነቶች።'
-                : 'Role definitions, responsibilities, permission matrix, and active user distribution across Alem Ketema Enat Hospital in alignment with Ethiopian Healthcare standards.'}
+              Role definitions, responsibilities, permission matrix, and active user distribution across Alem Ketema Enat Hospital in alignment with Ethiopian Healthcare standards.
             </p>
           </div>
 
@@ -428,7 +394,7 @@ const RoleDescriptionsPage: React.FC<RoleDescriptionsPageProps> = ({ embedded = 
               className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold shadow-lg shadow-blue-600/30 transition-all cursor-pointer"
             >
               <Users className="w-4 h-4" />
-              <span>{language === 'am' ? 'ተጠቃሚዎችን አስተዳድር' : 'Manage All Users'}</span>
+              <span>Manage All Users</span>
             </button>
             <button
               onClick={fetchStats}
@@ -445,28 +411,28 @@ const RoleDescriptionsPage: React.FC<RoleDescriptionsPageProps> = ({ embedded = 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-8 pt-6 border-t border-white/10">
           <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              {language === 'am' ? 'የተገለጹ ሚናዎች' : 'Defined Roles'}
+              Defined Roles
             </span>
             <p className="text-2xl font-black text-white mt-1">9</p>
             <span className="text-[10px] text-emerald-400 font-medium">100% RBAC Protected</span>
           </div>
           <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              {language === 'am' ? 'ጠቅላላ አካውንቶች' : 'Total Accounts'}
+              Total Accounts
             </span>
             <p className="text-2xl font-black text-white mt-1">{totalRegisteredAccounts}</p>
             <span className="text-[10px] text-blue-300 font-medium">Registered Staff</span>
           </div>
           <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              {language === 'am' ? 'ንቁ አካውንቶች' : 'Active Accounts'}
+              Active Accounts
             </span>
             <p className="text-2xl font-black text-emerald-400 mt-1">{stats?.activeUsers ?? 0}</p>
             <span className="text-[10px] text-slate-300 font-medium">Authorized on duty</span>
           </div>
           <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              {language === 'am' ? 'የህክምና ሚናዎች' : 'Clinical Scope'}
+              Clinical Scope
             </span>
             <p className="text-2xl font-black text-teal-300 mt-1">4 Roles</p>
             <span className="text-[10px] text-slate-300 font-medium">MD, Nurse, Lab, Pharm</span>
@@ -485,7 +451,7 @@ const RoleDescriptionsPage: React.FC<RoleDescriptionsPageProps> = ({ embedded = 
                 : 'text-gray-600 dark:text-gray-300 hover:text-gray-900'
             }`}
           >
-            {language === 'am' ? 'የሚና ካርዶች እና ዝርዝር' : 'Role Descriptions & Cards'}
+            Role Descriptions & Cards
           </button>
           <button
             onClick={() => setActiveTab('matrix')}
@@ -495,7 +461,7 @@ const RoleDescriptionsPage: React.FC<RoleDescriptionsPageProps> = ({ embedded = 
                 : 'text-gray-600 dark:text-gray-300 hover:text-gray-900'
             }`}
           >
-            {language === 'am' ? 'የፈቃዶች ሰንጠረዥ (Matrix)' : 'Permissions Matrix'}
+            Permissions Matrix
           </button>
         </div>
 
@@ -505,7 +471,7 @@ const RoleDescriptionsPage: React.FC<RoleDescriptionsPageProps> = ({ embedded = 
             type="text"
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
-            placeholder={language === 'am' ? 'ሚና ወይም ተግባር ፈልግ...' : 'Search role, responsibility...'}
+            placeholder="Search role, responsibility..."
             className="w-full pl-9 pr-4 py-2 bg-gray-50 dark:bg-gray-700/50 border border-gray-200 dark:border-gray-600 rounded-xl text-xs dark:text-white focus:ring-2 focus:ring-blue-500 focus:outline-none"
           />
         </div>
@@ -515,11 +481,11 @@ const RoleDescriptionsPage: React.FC<RoleDescriptionsPageProps> = ({ embedded = 
       {activeTab === 'cards' && (
         <div className="flex flex-wrap items-center gap-2">
           {[
-            { id: 'all', labelEn: 'All Roles (9)', labelAm: 'ሁሉም ሚናዎች (9)' },
-            { id: 'clinical', labelEn: 'Clinical Care (Doctor, Nurse)', labelAm: 'የህክምና አገልግሎት' },
-            { id: 'diagnostic', labelEn: 'Diagnostics & Pharmacy (Lab, Pharm)', labelAm: 'ምርመራ እና ፋርማሲ' },
-            { id: 'frontline', labelEn: 'Frontline & Finance (Reception, Cashier)', labelAm: 'እንግዳ ተቀባይና ገንዘብ' },
-            { id: 'governance', labelEn: 'Executive & Admin (Super Admin, Director, Admin)', labelAm: 'አመራርና አስተዳደር' },
+            { id: 'all', label: 'All Roles (9)' },
+            { id: 'clinical', label: 'Clinical Care (Doctor, Nurse)' },
+            { id: 'diagnostic', label: 'Diagnostics & Pharmacy (Lab, Pharm)' },
+            { id: 'frontline', label: 'Frontline & Finance (Reception, Cashier)' },
+            { id: 'governance', label: 'Executive & Admin (Super Admin, Director, Admin)' },
           ].map(cat => (
             <button
               key={cat.id}
@@ -530,7 +496,7 @@ const RoleDescriptionsPage: React.FC<RoleDescriptionsPageProps> = ({ embedded = 
                   : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:bg-gray-50'
               }`}
             >
-              {language === 'am' ? cat.labelAm : cat.labelEn}
+              {cat.label}
             </button>
           ))}
         </div>
@@ -561,7 +527,7 @@ const RoleDescriptionsPage: React.FC<RoleDescriptionsPageProps> = ({ embedded = 
                       </div>
                       <div>
                         <h3 className="text-base font-black text-gray-900 dark:text-white leading-tight">
-                          {language === 'am' ? role.titleAm : role.titleEn}
+                          {role.titleEn}
                         </h3>
                         <p className="text-[11px] font-semibold text-gray-500 dark:text-gray-400 mt-0.5">
                           {role.hospitalTitle}
@@ -576,14 +542,14 @@ const RoleDescriptionsPage: React.FC<RoleDescriptionsPageProps> = ({ embedded = 
 
                   {/* Summary */}
                   <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-                    {language === 'am' ? role.summaryAm : role.summaryEn}
+                    {role.summaryEn}
                   </p>
 
                   {/* Staff Distribution Metric */}
                   <div className="p-3 rounded-2xl bg-gray-50 dark:bg-gray-700/40 border border-gray-100 dark:border-gray-700">
                     <div className="flex items-center justify-between text-xs mb-1.5">
                       <span className="font-semibold text-gray-500 dark:text-gray-400">
-                        {language === 'am' ? 'የተመደቡ ሰራተኞች' : 'Assigned Staff Accounts'}
+                        Assigned Staff Accounts
                       </span>
                       <span className="font-black text-gray-900 dark:text-white">
                         {userCount} <span className="text-[10px] font-medium text-gray-400">({percentage}%)</span>
@@ -600,7 +566,7 @@ const RoleDescriptionsPage: React.FC<RoleDescriptionsPageProps> = ({ embedded = 
                   {/* Responsibilities */}
                   <div className="space-y-1.5">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">
-                      {language === 'am' ? 'ዋና ዋና ኃላፊነቶች' : 'Key Responsibilities'}
+                      Key Responsibilities
                     </span>
                     <ul className="space-y-1">
                       {role.responsibilities.slice(0, 3).map((resp, idx) => (
@@ -628,7 +594,7 @@ const RoleDescriptionsPage: React.FC<RoleDescriptionsPageProps> = ({ embedded = 
                     onClick={() => navigate(`/admin?role=${role.roleKey}`)}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors cursor-pointer"
                   >
-                    <span>{language === 'am' ? 'ተጠቃሚዎችን ይመልከቱ' : 'Filter Users'}</span>
+                    <span>Filter Users</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -640,10 +606,10 @@ const RoleDescriptionsPage: React.FC<RoleDescriptionsPageProps> = ({ embedded = 
 
       {/* ── TAB 2: PERMISSIONS MATRIX ── */}
       {activeTab === 'matrix' && (
-        <div className="bg-white dark:bg-gray-800 rounded-3xl border border-gray-100 dark:border-gray-700 shadow-xs overflow-hidden">
-          <div className="p-5 border-b border-gray-100 dark:border-gray-700">
+        <div className="bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
+          <div className="p-5 border-b border-border">
             <h2 className="text-base font-black text-gray-900 dark:text-white">
-              {language === 'am' ? 'የሚናዎች እና የፈቃዶች ሙሉ ሰንጠረዥ (Role-Permission Matrix)' : 'System Role vs Permissions Access Matrix'}
+              System Role vs Permissions Access Matrix
             </h2>
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
               Authoritative mapping of clinical, operational, and administrative capabilities enforced on backend API endpoints.
@@ -651,14 +617,14 @@ const RoleDescriptionsPage: React.FC<RoleDescriptionsPageProps> = ({ embedded = 
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
+            <table className="w-full border-collapse">
               <thead>
-                <tr className="bg-gray-50 dark:bg-gray-700/50 border-b border-gray-200 dark:border-gray-700">
-                  <th className="p-3.5 font-bold text-gray-700 dark:text-gray-300 min-w-[200px]">
+                <tr className="bg-primary text-primary-foreground">
+                  <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap min-w-[200px]">
                     Functional Domain / Action
                   </th>
                   {HOSPITAL_ROLES.map(r => (
-                    <th key={r.id} className="p-3.5 text-center font-bold min-w-[100px]">
+                    <th key={r.id} className="px-4 py-3.5 text-center text-xs font-bold tracking-wide select-none whitespace-nowrap min-w-[100px]">
                       <span className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-bold border ${r.colorScheme.badge}`}>
                         {r.titleEn}
                       </span>
@@ -666,35 +632,16 @@ const RoleDescriptionsPage: React.FC<RoleDescriptionsPageProps> = ({ embedded = 
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
-                {[
-                  { domain: 'Patient Directory: View & Search', allowed: ['super_admin','admin','hospital_manager','receptionist','doctor','nurse','lab_technician'] },
-                  { domain: 'Patient Intake: Register New Patient', allowed: ['super_admin','admin','receptionist'] },
-                  { domain: 'Appointments: Book & Schedule', allowed: ['super_admin','admin','receptionist','doctor'] },
-                  { domain: 'Vital Signs: Record Triage Vitals', allowed: ['super_admin','admin','nurse','doctor'] },
-                  { domain: 'Consultations: Clinical SOAP Notes', allowed: ['super_admin','admin','doctor'] },
-                  { domain: 'Prescriptions: Issue Electronic Rx', allowed: ['super_admin','admin','doctor'] },
-                  { domain: 'Pharmacy: Dispense Medication', allowed: ['super_admin','admin','pharmacist'] },
-                  { domain: 'Lab Tests: Order Diagnostics', allowed: ['super_admin','admin','doctor'] },
-                  { domain: 'Lab Tests: Process & Certify Results', allowed: ['super_admin','admin','lab_technician'] },
-                  { domain: 'Inpatient Beds: Allocate & Assign', allowed: ['super_admin','admin','hospital_manager','nurse'] },
-                  { domain: 'Inpatient: Authorize Discharge', allowed: ['super_admin','admin','hospital_manager','doctor'] },
-                  { domain: 'Cashier POS & Invoice Generation', allowed: ['super_admin','admin','cashier'] },
-                  { domain: 'Telebirr / CBE Birr QR Reconcile', allowed: ['super_admin','admin','cashier'] },
-                  { domain: 'Birth Certificates: Verify & Issue', allowed: ['super_admin','admin','hospital_manager','doctor'] },
-                  { domain: 'Death Documentation: Certify Cause', allowed: ['super_admin','admin','hospital_manager','doctor'] },
-                  { domain: 'Scholarship & Specialization Boards', allowed: ['super_admin','admin','hospital_manager'] },
-                  { domain: 'Audit Logs & Security Trail Inspection', allowed: ['super_admin'] },
-                  { domain: 'User Management & Role Assignment', allowed: ['super_admin','admin'] },
-                ].map((row, idx) => (
-                  <tr key={idx} className="hover:bg-gray-50/70 dark:hover:bg-gray-750 transition-colors">
-                    <td className="p-3.5 font-semibold text-gray-800 dark:text-gray-200">
+              <tbody className="divide-y divide-border text-xs">
+                {matrixPagination.paginatedItems.map((row, idx) => (
+                  <tr key={idx} className="hover:bg-primary/[0.03] transition-colors">
+                    <td className="px-4 py-3.5 font-semibold text-gray-800 dark:text-gray-200">
                       {row.domain}
                     </td>
                     {HOSPITAL_ROLES.map(r => {
                       const isAllowed = row.allowed.includes(r.roleKey);
                       return (
-                        <td key={r.id} className="p-3.5 text-center">
+                        <td key={r.id} className="px-4 py-3.5 text-center">
                           {isAllowed ? (
                             <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400">
                               <CheckCircle2 className="w-4 h-4" />
@@ -712,6 +659,14 @@ const RoleDescriptionsPage: React.FC<RoleDescriptionsPageProps> = ({ embedded = 
               </tbody>
             </table>
           </div>
+          <TablePagination
+            page={matrixPagination.page}
+            limit={matrixPagination.limit}
+            totalItems={matrixPagination.totalItems}
+            onPageChange={matrixPagination.setPage}
+            onLimitChange={matrixPagination.setLimit}
+            itemLabel="permissions"
+          />
         </div>
       )}
     </div>

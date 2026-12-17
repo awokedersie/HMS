@@ -73,19 +73,19 @@ export const NetworkSyncStatus: React.FC = () => {
 
   return (
     <>
-      {/* ── Status Trigger Button (Midnight Navy Styling) ── */}
+      {/* ── Status Trigger Button ── */}
       <button
         onClick={() => setIsModalOpen(true)}
-        className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-semibold transition-all border ${
+        className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-all border cursor-pointer ${
           !isOnline
-            ? 'bg-amber-500/10 border-amber-500/30 text-amber-400 hover:bg-amber-500/20'
+            ? 'bg-amber-500/10 border-amber-500/30 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20'
             : isSyncing
-            ? 'bg-cyan-500/10 border-cyan-500/30 text-cyan-400 animate-pulse'
+            ? 'bg-primary/10 border-primary/30 text-primary animate-pulse'
             : failedCount > 0
-            ? 'bg-rose-500/10 border-rose-500/30 text-rose-400 hover:bg-rose-500/20'
+            ? 'bg-rose-500/10 border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20'
             : pendingCount > 0
-            ? 'bg-cyan-500/10 border-cyan-500/30 text-cyan-400 hover:bg-cyan-500/20'
-            : 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400 hover:bg-emerald-500/20'
+            ? 'bg-primary/10 border-primary/30 text-primary hover:bg-primary/20'
+            : 'bg-emerald-500/10 border-emerald-500/25 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20'
         }`}
         title="Network & Offline Synchronization Status"
       >
@@ -130,51 +130,51 @@ export const NetworkSyncStatus: React.FC = () => {
 
       {/* ── Offline Synchronization Dashboard Modal ── */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-150">
-          <div className="w-full max-w-xl bg-[#0a1329] border border-cyan-500/25 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/55 backdrop-blur-sm animate-in fade-in duration-150">
+          <div className="w-full max-w-xl bg-card text-card-foreground border border-border rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
             {/* Modal Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-cyan-500/15 bg-[#070e1e]">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-secondary/50">
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
+                <div className="w-9 h-9 rounded-xl bg-primary/10 border border-primary/25 flex items-center justify-center text-primary">
                   <Database className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
                     Offline Resilience & Synchronization
-                    <span className={`inline-block w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+                    <span className={`inline-block w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-500' : 'bg-amber-500'}`} />
                   </h3>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-muted-foreground">
                     {isOnline ? 'Connected to AKEH Hospital Network' : 'Working in local offline buffer mode'}
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => setIsModalOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+                className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary transition cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Quick Metrics Bar */}
-            <div className="grid grid-cols-3 gap-2 px-6 py-3 bg-[#0c1836] border-b border-cyan-500/10 text-center">
-              <div className="p-2 rounded-xl bg-slate-900/60 border border-slate-800">
-                <div className="text-lg font-bold text-cyan-400">{pendingCount}</div>
-                <div className="text-[11px] text-slate-400 font-medium">Pending Sync</div>
+            <div className="grid grid-cols-3 gap-2 px-6 py-3 bg-secondary/30 border-b border-border text-center">
+              <div className="p-2 rounded-xl bg-card border border-border">
+                <div className="text-lg font-bold text-primary">{pendingCount}</div>
+                <div className="text-[11px] text-muted-foreground font-medium">Pending Sync</div>
               </div>
-              <div className="p-2 rounded-xl bg-slate-900/60 border border-slate-800">
-                <div className="text-lg font-bold text-emerald-400">{syncedCount}</div>
-                <div className="text-[11px] text-slate-400 font-medium">Synchronized</div>
+              <div className="p-2 rounded-xl bg-card border border-border">
+                <div className="text-lg font-bold text-emerald-600 dark:text-emerald-400">{syncedCount}</div>
+                <div className="text-[11px] text-muted-foreground font-medium">Synchronized</div>
               </div>
-              <div className="p-2 rounded-xl bg-slate-900/60 border border-slate-800">
-                <div className="text-lg font-bold text-rose-400">{failedCount}</div>
-                <div className="text-[11px] text-slate-400 font-medium">Failed / Conflict</div>
+              <div className="p-2 rounded-xl bg-card border border-border">
+                <div className="text-lg font-bold text-rose-600 dark:text-rose-400">{failedCount}</div>
+                <div className="text-[11px] text-muted-foreground font-medium">Failed / Conflict</div>
               </div>
             </div>
 
             {/* Action Bar */}
-            <div className="flex items-center justify-between px-6 py-2.5 bg-[#0a1329] border-b border-cyan-500/10 text-xs">
-              <span className="text-slate-400">
+            <div className="flex items-center justify-between px-6 py-2.5 bg-card border-b border-border text-xs">
+              <span className="text-muted-foreground">
                 {lastSyncTime
                   ? `Last synchronized: ${lastSyncTime.toLocaleTimeString()}`
                   : 'Ready for background synchronization'}
@@ -183,7 +183,7 @@ export const NetworkSyncStatus: React.FC = () => {
                 {syncedCount > 0 && (
                   <button
                     onClick={handleClearSynced}
-                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium transition"
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-secondary hover:bg-muted text-foreground font-medium transition cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Clear Synced</span>
@@ -192,7 +192,7 @@ export const NetworkSyncStatus: React.FC = () => {
                 <button
                   onClick={handleSync}
                   disabled={!isOnline || isSyncing || pendingCount === 0}
-                  className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-gradient-to-r from-cyan-500 to-teal-500 text-white font-semibold shadow-sm hover:opacity-95 transition disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-primary text-primary-foreground font-semibold shadow-sm hover:bg-primary/90 transition disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
                   <span>{isSyncing ? 'Syncing...' : 'Sync Now'}</span>
@@ -203,10 +203,10 @@ export const NetworkSyncStatus: React.FC = () => {
             {/* Records List */}
             <div className="flex-1 overflow-y-auto p-6 space-y-3">
               {records.length === 0 ? (
-                <div className="py-12 text-center text-slate-500 text-xs">
-                  <Database className="w-10 h-10 mx-auto opacity-20 mb-2 text-cyan-400" />
-                  <p className="font-semibold text-slate-400">No buffered offline records</p>
-                  <p className="text-[11px] mt-1 text-slate-500">
+                <div className="py-12 text-center text-muted-foreground text-xs">
+                  <Database className="w-10 h-10 mx-auto opacity-20 mb-2 text-primary" />
+                  <p className="font-semibold text-foreground">No buffered offline records</p>
+                  <p className="text-[11px] mt-1 text-muted-foreground">
                     Any vitals entered while offline will be securely queued here with idempotency tracking.
                   </p>
                 </div>
@@ -214,29 +214,29 @@ export const NetworkSyncStatus: React.FC = () => {
                 records.map((rec) => (
                   <div
                     key={rec.idempotency_key}
-                    className="p-3.5 rounded-xl bg-[#0e1a38] border border-cyan-500/15 hover:border-cyan-500/30 transition text-xs space-y-2"
+                    className="p-3.5 rounded-xl bg-secondary/40 border border-border hover:border-primary/30 transition text-xs space-y-2"
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-white text-sm">{rec.patient_name || 'Patient'}</span>
-                        <span className="font-mono text-cyan-400 bg-cyan-500/10 px-1.5 py-0.5 rounded text-[10px]">
+                        <span className="font-bold text-foreground text-sm">{rec.patient_name || 'Patient'}</span>
+                        <span className="font-mono text-primary bg-primary/10 px-1.5 py-0.5 rounded text-[10px]">
                           {rec.patient_mrn}
                         </span>
-                        <span className="text-slate-400 text-[11px]">
+                        <span className="text-muted-foreground text-[11px]">
                           Encounter #{rec.encounter_id}
                         </span>
                       </div>
                       <span
                         className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                           rec.sync_status === 'SYNCED'
-                            ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                            ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
                             : rec.sync_status === 'SYNCING'
-                            ? 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 animate-pulse'
+                            ? 'bg-primary/15 text-primary border border-primary/30 animate-pulse'
                             : rec.sync_status === 'CONFLICT'
-                            ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
+                            ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30'
                             : rec.sync_status === 'FAILED'
-                            ? 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
-                            : 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30'
+                            ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30'
+                            : 'bg-primary/15 text-primary border border-primary/30'
                         }`}
                       >
                         {rec.sync_status}
@@ -244,7 +244,7 @@ export const NetworkSyncStatus: React.FC = () => {
                     </div>
 
                     {/* Vitals summary */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px] bg-slate-900/60 p-2 rounded-lg text-slate-300">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px] bg-card p-2 rounded-lg text-foreground border border-border">
                       <div>
                         <span className="text-slate-500">BP: </span>
                         <span className="font-mono font-medium">

@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import api from '../services/api';
+import TablePagination, { useClientPagination } from '../components/common/TablePagination';
 import {
   Package, Plus, Search, Edit, Trash2, CheckCircle, XCircle,
-  RefreshCw, DollarSign, Building2, AlertCircle, X, Layers
+  RefreshCw, Banknote, Building2, AlertCircle, X, Layers
 } from 'lucide-react';
 
 interface ServiceItem {
@@ -194,6 +195,8 @@ const ServicesAdminPage: React.FC = () => {
     return matchesSearch && matchesCategory && matchesStatus;
   });
 
+  const servicesPagination = useClientPagination(filteredServices, 10);
+
   const totalActive = services.filter((s) => s.is_active).length;
   const avgPrice = services.length > 0
     ? (services.reduce((acc, curr) => acc + Number(curr.unit_price || 0), 0) / services.length).toFixed(2)
@@ -241,8 +244,8 @@ const ServicesAdminPage: React.FC = () => {
 
       {/* Success Notification Banner */}
       {successMsg && (
-        <div className="flex items-center gap-2.5 p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-sm shadow-xs">
-          <CheckCircle className="w-5 h-5 text-emerald-600 flex-shrink-0" />
+        <div className="flex items-center gap-2.5 p-4 bg-green-50 dark:bg-green-950/50 border border-green-300 dark:border-green-700 text-green-800 dark:text-green-200 rounded-2xl text-sm shadow-xs">
+          <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-400 flex-shrink-0" />
           <span className="font-semibold">{successMsg}</span>
         </div>
       )}
@@ -285,10 +288,10 @@ const ServicesAdminPage: React.FC = () => {
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Avg Service Rate</span>
             <div className="p-2 rounded-xl bg-amber-50 dark:bg-amber-900/20 text-amber-600">
-              <DollarSign className="w-4 h-4" />
+              <Banknote className="w-4 h-4" />
             </div>
           </div>
-          <p className="text-2xl font-black text-gray-900 dark:text-white">${avgPrice}</p>
+          <p className="text-2xl font-black text-gray-900 dark:text-white">{avgPrice} ETB</p>
         </div>
       </div>
 
@@ -332,43 +335,43 @@ const ServicesAdminPage: React.FC = () => {
       </div>
 
       {/* Services Table */}
-      <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-xs overflow-hidden">
+      <div className="bg-card rounded-2xl shadow-sm border border-border overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead className="bg-gray-50 dark:bg-gray-700/50 border-b border-gray-100 dark:border-gray-700">
-              <tr>
-                <th className="px-5 py-3.5 text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Service Name & Description</th>
-                <th className="px-5 py-3.5 text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Category</th>
-                <th className="px-5 py-3.5 text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Department</th>
-                <th className="px-5 py-3.5 text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Unit Rate ($)</th>
-                <th className="px-5 py-3.5 text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Status</th>
-                <th className="px-5 py-3.5 text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider text-right">Actions</th>
+          <table className="w-full border-collapse">
+            <thead>
+              <tr className="bg-primary text-primary-foreground">
+                <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Service Name & Description</th>
+                <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Category</th>
+                <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Department</th>
+                <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Unit Rate (ETB)</th>
+                <th className="px-4 py-3.5 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Status</th>
+                <th className="px-4 py-3.5 text-right text-xs font-bold tracking-wide select-none whitespace-nowrap">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-gray-700/50">
+            <tbody className="divide-y divide-border text-xs">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="px-5 py-12 text-center text-gray-400">Loading catalog...</td>
+                  <td colSpan={6} className="px-4 py-12 text-center text-muted-foreground">Loading catalog...</td>
                 </tr>
               ) : filteredServices.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-5 py-12 text-center text-gray-400">No hospital services found</td>
+                  <td colSpan={6} className="px-4 py-12 text-center text-muted-foreground">No hospital services found</td>
                 </tr>
               ) : (
-                filteredServices.map((svc) => (
-                  <tr key={svc.id} className={`hover:bg-gray-50/80 dark:hover:bg-gray-750 transition-colors ${!svc.is_active ? 'opacity-60 bg-gray-50/30' : ''}`}>
-                    <td className="px-5 py-4">
+                servicesPagination.paginatedItems.map((svc) => (
+                  <tr key={svc.id} className={`hover:bg-primary/[0.03] transition-colors ${!svc.is_active ? 'opacity-60' : ''}`}>
+                    <td className="px-4 py-3.5">
                       <div className="font-bold text-sm text-gray-900 dark:text-white">{svc.name}</div>
                       {svc.description && (
                         <div className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 line-clamp-1">{svc.description}</div>
                       )}
                     </td>
-                    <td className="px-5 py-4">
+                    <td className="px-4 py-3.5">
                       <span className={`px-2.5 py-1 rounded-full text-xs font-bold border capitalize ${CATEGORY_COLORS[svc.category] || CATEGORY_COLORS.other}`}>
                         {svc.category}
                       </span>
                     </td>
-                    <td className="px-5 py-4 text-xs font-semibold text-gray-700 dark:text-gray-300">
+                    <td className="px-4 py-3.5 text-xs font-semibold text-gray-700 dark:text-gray-300">
                       {svc.department_name ? (
                         <span className="flex items-center gap-1 text-blue-600 dark:text-blue-400">
                           <Building2 className="w-3.5 h-3.5" /> {svc.department_name}
@@ -377,15 +380,15 @@ const ServicesAdminPage: React.FC = () => {
                         <span className="text-gray-400 italic">General Hospital</span>
                       )}
                     </td>
-                    <td className="px-5 py-4 font-extrabold text-sm text-gray-900 dark:text-white">
-                      ${Number(svc.unit_price).toFixed(2)}
+                    <td className="px-4 py-3.5 font-extrabold text-sm text-gray-900 dark:text-white">
+                      {Number(svc.unit_price).toFixed(2)} ETB
                     </td>
-                    <td className="px-5 py-4">
+                    <td className="px-4 py-3.5">
                       <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${svc.is_active ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300' : 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300'}`}>
                         {svc.is_active ? 'Active' : 'Inactive'}
                       </span>
                     </td>
-                    <td className="px-5 py-4 text-right">
+                    <td className="px-4 py-3.5 text-right">
                       <div className="flex items-center justify-end gap-2">
                         <button
                           onClick={() => handleToggleActive(svc)}
@@ -416,6 +419,16 @@ const ServicesAdminPage: React.FC = () => {
             </tbody>
           </table>
         </div>
+        {!loading && (
+          <TablePagination
+            page={servicesPagination.page}
+            limit={servicesPagination.limit}
+            totalItems={servicesPagination.totalItems}
+            onPageChange={servicesPagination.setPage}
+            onLimitChange={servicesPagination.setLimit}
+            itemLabel="services"
+          />
+        )}
       </div>
 
       {/* Add / Edit Service Modal */}
@@ -469,7 +482,7 @@ const ServicesAdminPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">Unit Price ($) *</label>
+                  <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 mb-1">Unit Price (ETB) *</label>
                   <input
                     type="number"
                     step="0.01"
