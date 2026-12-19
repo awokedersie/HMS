@@ -758,6 +758,10 @@ const PatientsPage: React.FC = () => {
         initialPatient={editing}
         showSendToTriageOption={true}
         defaultSendToTriage={false}
+        onSelectExistingPatient={(dup) => {
+          setShowModal(false);
+          navigate(`/patients/${dup.id}`);
+        }}
         onSuccess={({ patient, qr, isEdit }) => {
           queryClient.invalidateQueries({ queryKey: ['patients'] });
           if (isEdit) {
@@ -816,13 +820,13 @@ const PatientsPage: React.FC = () => {
                   <p className="font-medium text-foreground text-sm">{v}</p>
                 </div>
               ))}
-              {viewing.allergies && (
+              {can('clinical_records:view') && viewing.allergies && (
                 <div className="col-span-2">
                   <p className="text-xs text-muted-foreground mb-0.5">Allergies</p>
                   <p className="text-sm font-medium text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 rounded-lg px-3 py-2">{viewing.allergies}</p>
                 </div>
               )}
-              {viewing.medical_history && (
+              {can('clinical_records:view') && viewing.medical_history && (
                 <div className="col-span-2">
                   <p className="text-xs text-muted-foreground mb-0.5">Medical History</p>
                   <p className="text-sm text-foreground bg-muted rounded-lg px-3 py-2">{viewing.medical_history}</p>

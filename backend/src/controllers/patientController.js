@@ -2,6 +2,127 @@ const bcrypt = require('bcryptjs');
 const pool = require('../config/database');
 const { sendSuccess, sendError, handleAsync } = require('../utils/response');
 const patientQrService = require('../services/patientQrService');
+const { writeAuditLog } = require('../utils/auditLogger');
+const {
+  claimIdempotencyKey,
+  completeIdempotencyKey,
+  releaseIdempotencyKey
+} = require('../utils/idempotency');
+
+const UPDATABLE_PATIENT_FIELDS = new Set([
+  'first_name', 'last_name', 'date_of_birth', 'gender', 'phone', 'email',
+  'address', 'blood_type', 'allergies', 'emergency_contact_name',
+  'emergency_contact_phone', 'insurance_number', 'medical_history', 'status'
+]);
+
+const normalizePhoneVariants = (rawPhone) => {
+  const raw = String(rawPhone || '').trim();
+  if (!raw) return [];
+  const variants = new Set([raw]);
+  if (raw.startsWith('09') || raw.startsWith('07')) {
+    variants.add(`+251${raw.slice(1)}`);
+    variants.add(`251${raw.slice(1)}`);
+  } else if (raw.startsWith('+2519') || raw.startsWith('+2517')) {
+    variants.add(`0${raw.slice(5)}`);
+    variants.add(raw.slice(1));
+  } else if (raw.startsWith('2519') || raw.startsWith('2517')) {
+    variants.add(`+${raw}`);
+    variants.add(`0${raw.slice(3)}`);
+  }
+  return Array.from(variants);
+};
+
+const findDuplicatePatients = async (
+  db,
+  { phone, first_name, last_name, date_of_birth, insurance_number, recentOnly = false }
+) => {
+  const params = [];
+  const conditions = [];
+
+  if (!recentOnly) {
+    if (phone && String(phone).trim().length >= 8) {
+      const variants = normalizePhoneVariants(phone);
+      params.push(variants);
+      const pArr = `$${params.length}`;
+      conditions.push(`phone = ANY(${pArr})`);
+    }
+
+    if (first_name && last_name && date_of_birth) {
+      params.push(String(first_name).trim());
+      const fn = `$${params.length}`;
+      params.push(String(last_name).trim());
+      const ln = `$${params.length}`;
+      params.push(date_of_birth);
+      const dob = `$${params.length}`;
+      conditions.push(`(LOWER(first_name) = LOWER(${fn}) AND LOWER(last_name) = LOWER(${ln}) AND date_of_birth = ${dob}::date)`);
+    }
+
+    if (insurance_number && String(insurance_number).trim().length >= 4) {
+      params.push(String(insurance_number).trim());
+      const ins = `$${params.length}`;
+      conditions.push(`(insurance_number = ${ins} AND insurance_number IS NOT NULL AND insurance_number != '')`);
+    }
+  } else if (first_name && last_name && date_of_birth) {
+    params.push(String(first_name).trim());
+    const fn = `$${params.length}`;
+    params.push(String(last_name).trim());
+    const ln = `$${params.length}`;
+    params.push(date_of_birth);
+    const dob = `$${params.length}`;
+    params.push(phone ? String(phone).trim() : '');
+    const ph = `$${params.length}`;
+    conditions.push(`(LOWER(first_name) = LOWER(${fn}) AND LOWER(last_name) = LOWER(${ln}) AND date_of_birth = ${dob}::date AND COALESCE(phone, '') = ${ph} AND created_at >= NOW() - INTERVAL '2 minutes')`);
+  }
+
+  if (conditions.length === 0) return [];
+
+  const query = `
+    SELECT id, first_name, last_name, date_of_birth, gender, phone, email,
+           insurance_number, created_at
+    FROM patients
+    WHERE ${conditions.join(' OR ')}
+    LIMIT 5
+  `;
+
+  const result = await db.query(query, params);
+  const rows = result?.rows || [];
+  const phoneVariants = normalizePhoneVariants(phone);
+
+  return rows.map((row) => {
+    const reasons = [];
+    if (phone && row.phone && phoneVariants.some((v) => row.phone === v || row.phone.includes(v))) {
+      reasons.push('Phone number match');
+    }
+    if (
+      first_name && last_name && row.first_name && row.last_name &&
+      row.first_name.toLowerCase() === String(first_name).trim().toLowerCase() &&
+      row.last_name.toLowerCase() === String(last_name).trim().toLowerCase()
+    ) {
+      reasons.push('Full name match');
+    }
+    if (date_of_birth && row.date_of_birth) {
+      const d1 = new Date(row.date_of_birth).toISOString().slice(0, 10);
+      const d2 = new Date(date_of_birth).toISOString().slice(0, 10);
+      if (d1 === d2) reasons.push('Date of birth match');
+    }
+    if (insurance_number && row.insurance_number === insurance_number) {
+      reasons.push('Insurance/CBHI number match');
+    }
+
+    return {
+      id: row.id,
+      mrn: patientQrService.formatMrn(row.id),
+      first_name: row.first_name,
+      last_name: row.last_name,
+      phone: row.phone,
+      date_of_birth: row.date_of_birth,
+      gender: row.gender,
+      insurance_number: row.insurance_number,
+      created_at: row.created_at,
+      match_reasons: reasons.length ? reasons : ['Demographic similarity']
+    };
+  });
+};
 
 // Helper function to convert camelCase to snake_case
 const toSnakeCase = (obj) => {
@@ -127,6 +248,14 @@ const resolvePatientSortClause = (sortBy, sortOrder) => {
   }
 };
 
+const ADMIN_ONLY_PATIENT_ROLES = ['receptionist', 'cashier'];
+
+const sanitizePatientRowForRole = (row, role) => {
+  if (!row || !ADMIN_ONLY_PATIENT_ROLES.includes(role)) return row;
+  const { medical_history, allergies, ...safeRow } = row;
+  return safeRow;
+};
+
 const getAllPatients = handleAsync(async (req, res) => {
   const pageNum = Math.max(1, parseInt(req.query.page, 10) || 1);
   const limitNum = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 10));
@@ -171,7 +300,7 @@ const getAllPatients = handleAsync(async (req, res) => {
   const total = parseInt(countResult.rows[0].count, 10) || 0;
 
   sendSuccess(res, {
-    patients: result.rows,
+    patients: result.rows.map((row) => sanitizePatientRowForRole(row, req.user?.role)),
     pagination: {
       total,
       page: pageNum,
@@ -193,89 +322,33 @@ const getPatientById = handleAsync(async (req, res) => {
     return sendError(res, 'Patient not found', 404);
   }
 
-  sendSuccess(res, result.rows[0]);
+  const patient = result.rows[0];
+  if (req.user?.role === 'patient' && patient.user_id !== req.user.id) {
+    return sendError(res, 'Access denied: you can only view your own patient record', 403);
+  }
+
+  sendSuccess(res, sanitizePatientRowForRole(patient, req.user?.role));
 });
 
 const checkDuplicatePatient = handleAsync(async (req, res) => {
   const data = toSnakeCase(req.body);
   const { phone, first_name, last_name, date_of_birth, insurance_number } = data;
 
-  const params = [];
-  const conditions = [];
+  const hasCriteria =
+    (phone && String(phone).trim().length >= 8) ||
+    (first_name && last_name && date_of_birth) ||
+    (insurance_number && String(insurance_number).trim().length >= 4);
 
-  if (phone && String(phone).trim().length >= 8) {
-    const rawPhone = String(phone).trim();
-    let normPhone = rawPhone;
-    if (rawPhone.startsWith('09') || rawPhone.startsWith('07')) {
-      normPhone = `+251${rawPhone.slice(1)}`;
-    } else if (rawPhone.startsWith('+2519') || rawPhone.startsWith('+2517')) {
-      normPhone = `0${rawPhone.slice(5)}`;
-    }
-    params.push(rawPhone);
-    const p1 = `$${params.length}`;
-    params.push(normPhone);
-    const p2 = `$${params.length}`;
-    conditions.push(`(phone = ${p1} OR phone = ${p2} OR phone ILIKE '%' || ${p1} || '%')`);
-  }
-
-  if (first_name && last_name && date_of_birth) {
-    params.push(String(first_name).trim());
-    const fn = `$${params.length}`;
-    params.push(String(last_name).trim());
-    const ln = `$${params.length}`;
-    params.push(date_of_birth);
-    const dob = `$${params.length}`;
-    conditions.push(`(LOWER(first_name) = LOWER(${fn}) AND LOWER(last_name) = LOWER(${ln}) AND date_of_birth = ${dob}::date)`);
-  }
-
-  if (insurance_number && String(insurance_number).trim().length >= 4) {
-    params.push(String(insurance_number).trim());
-    const ins = `$${params.length}`;
-    conditions.push(`(insurance_number = ${ins} AND insurance_number IS NOT NULL AND insurance_number != '')`);
-  }
-
-  if (conditions.length === 0) {
+  if (!hasCriteria) {
     return sendSuccess(res, { duplicates: [], count: 0, has_duplicates: false }, 'No search criteria provided');
   }
 
-  const query = `
-    SELECT id, first_name, last_name, date_of_birth, gender, phone, email,
-           insurance_number, created_at
-    FROM patients
-    WHERE ${conditions.join(' OR ')}
-    LIMIT 5
-  `;
-
-  const result = await pool.query(query, params);
-  const duplicates = result.rows.map(row => {
-    const reasons = [];
-    if (phone && row.phone && (row.phone.includes(phone) || phone.includes(row.phone))) {
-      reasons.push('Phone number match');
-    }
-    if (first_name && last_name && row.first_name.toLowerCase() === first_name.toLowerCase() && row.last_name.toLowerCase() === last_name.toLowerCase()) {
-      reasons.push('Full name match');
-    }
-    if (date_of_birth && row.date_of_birth) {
-      const d1 = new Date(row.date_of_birth).toISOString().slice(0, 10);
-      const d2 = new Date(date_of_birth).toISOString().slice(0, 10);
-      if (d1 === d2) reasons.push('Date of birth match');
-    }
-    if (insurance_number && row.insurance_number === insurance_number) {
-      reasons.push('Insurance/CBHI number match');
-    }
-
-    return {
-      id: row.id,
-      mrn: patientQrService.formatMrn(row.id),
-      first_name: row.first_name,
-      last_name: row.last_name,
-      phone: row.phone,
-      date_of_birth: row.date_of_birth,
-      gender: row.gender,
-      insurance_number: row.insurance_number,
-      created_at: row.created_at,
-      match_reasons: reasons.length ? reasons : ['Demographic similarity']
-    };
+  const duplicates = await findDuplicatePatients(pool, {
+    phone,
+    first_name,
+    last_name,
+    date_of_birth,
+    insurance_number
   });
 
   sendSuccess(res, {
@@ -299,22 +372,26 @@ const registerPatient = handleAsync(async (req, res) => {
     return sendError(res, 'first_name, last_name, date_of_birth, and gender are required', 400);
   }
 
+  const idempotencyKey = req.get('X-Idempotency-Key') || data.idempotency_key || null;
+  const idem = claimIdempotencyKey('patient_reg', req.user?.id, idempotencyKey);
+  if (idem.conflict) {
+    if (idem.reason === 'in_progress') {
+      return res.status(409).json({
+        success: false,
+        code: 'SUBMISSION_IN_PROGRESS',
+        message: 'Patient registration is already being processed. Please wait to avoid duplicate records.'
+      });
+    }
+    return res.status(409).json({
+      success: false,
+      code: 'DUPLICATE_SUBMISSION',
+      message: 'Duplicate submission prevented: this patient registration was already completed.',
+      data: idem.data || undefined
+    });
+  }
+
   const formattedFirstName = capitalizePersonName(first_name);
   const formattedLastName = capitalizePersonName(last_name);
-
-  // Duplicate patient prevention (when requested or on strict check)
-  if (data.check_duplicate && phone && String(phone).trim().length >= 8) {
-    const dupCheck = await pool.query(
-      `SELECT id, first_name, last_name, phone FROM patients
-       WHERE (phone = $1 OR (LOWER(first_name) = LOWER($2) AND LOWER(last_name) = LOWER($3) AND date_of_birth = $4::date))
-       LIMIT 1`,
-      [phone.trim(), formattedFirstName, formattedLastName, date_of_birth]
-    );
-    if (dupCheck.rows.length) {
-      const match = dupCheck.rows[0];
-      return sendError(res, `Potential duplicate patient found: ${match.first_name} ${match.last_name} (${patientQrService.formatMrn(match.id)}). Set allow_duplicate=true if this is a distinct individual.`, 409);
-    }
-  }
 
   // Handle email: if patient has no email, generate a unique internal clinical account identifier
   const cleanFirst = String(first_name).toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -327,6 +404,7 @@ const registerPatient = handleAsync(async (req, res) => {
   // Check if email already taken
   const existing = await pool.query('SELECT id FROM users WHERE email = $1', [effectiveEmail]);
   if (existing.rows.length > 0) {
+    releaseIdempotencyKey(idem.compositeKey);
     return sendError(res, 'An account with this email already exists', 409);
   }
 
@@ -337,6 +415,34 @@ const registerPatient = handleAsync(async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+
+    // Serialize concurrent registrations for the same patient identity or phone
+    const lockSeed = `patient_reg:${formattedFirstName.toLowerCase()}|${formattedLastName.toLowerCase()}|${date_of_birth}`;
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [lockSeed]);
+
+    const allowDup = allow_duplicate === true || allow_duplicate === 'true';
+    const duplicates = await findDuplicatePatients(client, {
+      phone,
+      first_name: formattedFirstName,
+      last_name: formattedLastName,
+      date_of_birth,
+      insurance_number,
+      recentOnly: allowDup
+    });
+
+    if (duplicates.length > 0) {
+      await client.query('ROLLBACK');
+      releaseIdempotencyKey(idem.compositeKey);
+      const top = duplicates[0];
+      return res.status(409).json({
+        success: false,
+        code: allowDup ? 'DUPLICATE_SUBMISSION' : 'DUPLICATE_PATIENT',
+        message: allowDup
+          ? `Duplicate submission blocked: ${top.first_name} ${top.last_name} (${top.mrn}) was just registered.`
+          : `Potential duplicate patient found: ${top.first_name} ${top.last_name} (${top.mrn}). Select the existing record or confirm distinct individual.`,
+        data: { duplicates }
+      });
+    }
 
     const userResult = await client.query(
       'INSERT INTO users (email, password_hash, role) VALUES ($1, $2, $3) RETURNING id',
@@ -378,6 +484,12 @@ const registerPatient = handleAsync(async (req, res) => {
         waiverReasonText = waiver_reason || 'CBHI Membership Card Verified';
         waivedById = req.user.id;
         waivedAtDate = new Date();
+      } else if (pathway === 'indigent') {
+        invStatus = 'waived';
+        invNotes = `Indigent Registration Fee Waiver - Approved Eligibility. Reason: ${waiver_reason || 'Indigent Eligibility Verified & Approved'}`;
+        waiverReasonText = waiver_reason || 'Indigent Eligibility Verified & Approved';
+        waivedById = req.user.id;
+        waivedAtDate = new Date();
       } else if (pathway === 'emergency') {
         invStatus = 'deferred';
         invNotes = 'Emergency Intake - Card Fee Deferred until Clinical Stabilization';
@@ -401,9 +513,10 @@ const registerPatient = handleAsync(async (req, res) => {
 
       // Automatically create the initial clinical encounter based on pathway
       const encType = pathway === 'emergency' ? 'emergency' : 'outpatient';
-      // Emergency and CBHI proceed directly to Triage queue; Self-Pay awaits cashier clearance or triage authorization
-      const encStatus = pathway === 'emergency' ? 'waiting_for_triage' : (pathway === 'cbhi' ? 'waiting_for_triage' : 'registered');
-      const billStatus = pathway === 'cbhi' ? 'waived' : (pathway === 'emergency' ? 'deferred' : 'pending');
+      // Emergency, CBHI, and Indigent proceed directly to Triage queue; Self-Pay awaits cashier clearance or triage authorization
+      const isWaivedPathway = pathway === 'cbhi' || pathway === 'indigent';
+      const encStatus = pathway === 'emergency' || isWaivedPathway ? 'waiting_for_triage' : 'registered';
+      const billStatus = isWaivedPathway ? 'waived' : (pathway === 'emergency' ? 'deferred' : 'pending');
 
       const encRes = await client.query(
         `INSERT INTO patient_encounters (patient_id, encounter_type, status, created_by, intake_pathway, billing_status)
@@ -451,9 +564,34 @@ const registerPatient = handleAsync(async (req, res) => {
       responseData.password_note = 'Share this password with the patient. They should change it upon first login.';
     }
 
+    completeIdempotencyKey(idem.compositeKey, {
+      patient: patientRow,
+      encounter: initialEncounter
+    });
+
+    await writeAuditLog({
+      req,
+      res,
+      action: 'PATIENT_REGISTERED',
+      entityType: 'patient',
+      entityId: patientRow.id,
+      newValues: {
+        mrn: patientQrService.formatMrn(patientRow.id),
+        first_name: patientRow.first_name,
+        last_name: patientRow.last_name,
+        gender: patientRow.gender,
+        date_of_birth: patientRow.date_of_birth,
+        phone: patientRow.phone,
+        intake_pathway,
+        encounter_id: initialEncounter?.id || null,
+        encounter_number: initialEncounter?.encounter_number || null
+      }
+    });
+
     sendSuccess(res, responseData, 'Patient registered successfully', 201);
   } catch (err) {
     await client.query('ROLLBACK');
+    releaseIdempotencyKey(idem.compositeKey);
     throw err;
   } finally {
     client.release();
@@ -462,7 +600,18 @@ const registerPatient = handleAsync(async (req, res) => {
 
 const updatePatient = handleAsync(async (req, res) => {
   const { id } = req.params;
-  const updates = toSnakeCase(req.body);
+  const rawUpdates = toSnakeCase(req.body);
+  const updates = {};
+
+  for (const [key, val] of Object.entries(rawUpdates)) {
+    if (UPDATABLE_PATIENT_FIELDS.has(key) && val !== undefined) {
+      updates[key] = val;
+    }
+  }
+
+  if (Object.keys(updates).length === 0) {
+    return sendError(res, 'No valid patient fields provided for update', 400);
+  }
 
   if (typeof updates.first_name === 'string' && updates.first_name.trim()) {
     updates.first_name = capitalizePersonName(updates.first_name);
@@ -470,6 +619,12 @@ const updatePatient = handleAsync(async (req, res) => {
   if (typeof updates.last_name === 'string' && updates.last_name.trim()) {
     updates.last_name = capitalizePersonName(updates.last_name);
   }
+
+  const existingRes = await pool.query('SELECT * FROM patients WHERE id = $1', [id]);
+  if (existingRes.rows.length === 0) {
+    return sendError(res, 'Patient not found', 404);
+  }
+  const previousRow = existingRes.rows[0];
 
   const setClause = Object.keys(updates)
     .map((key, index) => `${key} = $${index + 2}`)
@@ -482,11 +637,27 @@ const updatePatient = handleAsync(async (req, res) => {
     values
   );
 
-  if (result.rows.length === 0) {
-    return sendError(res, 'Patient not found', 404);
+  const updatedRow = result.rows[0];
+  const oldValues = {};
+  const newValues = {};
+  for (const field of Object.keys(updates)) {
+    if (String(previousRow[field] ?? '') !== String(updatedRow[field] ?? '')) {
+      oldValues[field] = previousRow[field] ?? null;
+      newValues[field] = updatedRow[field] ?? null;
+    }
   }
 
-  sendSuccess(res, result.rows[0], 'Patient updated successfully');
+  await writeAuditLog({
+    req,
+    res,
+    action: 'PATIENT_UPDATED',
+    entityType: 'patient',
+    entityId: updatedRow.id,
+    oldValues,
+    newValues
+  });
+
+  sendSuccess(res, sanitizePatientRowForRole(updatedRow, req.user?.role), 'Patient updated successfully');
 });
 
 const getPatientHistory = handleAsync(async (req, res) => {
@@ -499,6 +670,10 @@ const getPatientHistory = handleAsync(async (req, res) => {
 
   if (patientResult.rows.length === 0) {
     return sendError(res, 'Patient not found', 404);
+  }
+
+  if (req.user?.role === 'patient' && patientResult.rows[0].user_id !== req.user.id) {
+    return sendError(res, 'Access denied: you can only view your own medical history', 403);
   }
 
   const diagnoses = await pool.query(
@@ -569,6 +744,20 @@ const deletePatient = handleAsync(async (req, res) => {
   if (result.rows.length === 0) {
     return sendError(res, 'Patient not found', 404);
   }
+
+  const deletedRow = result.rows[0];
+  await writeAuditLog({
+    req,
+    res,
+    action: 'PATIENT_DELETED',
+    entityType: 'patient',
+    entityId: deletedRow.id,
+    oldValues: {
+      first_name: deletedRow.first_name,
+      last_name: deletedRow.last_name,
+      phone: deletedRow.phone
+    }
+  });
 
   sendSuccess(res, null, 'Patient deleted successfully');
 });
@@ -1056,6 +1245,19 @@ const registerEmergencyUnidentified = handleAsync(async (req, res) => {
       req
     });
     await client.query('COMMIT');
+    await writeAuditLog({
+      req,
+      res,
+      action: 'PATIENT_REGISTERED',
+      entityType: 'patient',
+      entityId: result?.patient?.id || null,
+      newValues: {
+        intake_pathway: 'emergency_unidentified',
+        estimated_age: estimated_age || null,
+        gender: gender || 'unknown',
+        department_id: department_id ? Number(department_id) : 1
+      }
+    });
     sendSuccess(res, result, 'Emergency unidentified patient registered and wristband issued', 201);
   } catch (err) {
     await client.query('ROLLBACK');

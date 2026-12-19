@@ -4,6 +4,7 @@ const pool = require('../config/database');
 const bcrypt = require('bcryptjs');
 const { authenticate, authorize } = require('../middleware/auth');
 const { sendSuccess, sendError, handleAsync } = require('../utils/response');
+const { writeAuditLog } = require('../utils/auditLogger');
 
 // ── Users ────────────────────────────────────────────────────────────────────
 
@@ -146,13 +147,16 @@ router.put('/users/:id', authenticate, authorize('super_admin', 'admin'), handle
     firstName, lastName, phone, gender, address, emergencyContact,
     departmentId, specialization, licenseNumber, qualification, experienceYears, consultationFee
   } = req.body;
-  const targetCheck = await pool.query('SELECT id, role FROM users WHERE id = $1', [req.params.id]);
+  const targetCheck = await pool.query('SELECT id, role, is_active, email FROM users WHERE id = $1', [req.params.id]);
   if (!targetCheck.rows.length) return sendError(res, 'User not found', 404);
   if ((role === 'super_admin' || targetCheck.rows[0].role === 'super_admin') && req.user.role !== 'super_admin') {
     return sendError(res, 'Only super administrators can manage super admin accounts', 403);
   }
+  if (is_active === false && parseInt(req.params.id, 10) === req.user.id) {
+    return sendError(res, 'Cannot deactivate your own account', 400);
+  }
 
-  const validRoles = ['super_admin', 'admin', 'receptionist', 'doctor', 'nurse', 'lab_technician', 'pharmacist', 'cashier', 'hospital_manager', 'patient'];
+  const validRoles = ['super_admin', 'admin', 'receptionist', 'doctor', 'nurse', 'lab_technician', 'pharmacist', 'cashier', 'hospital_manager', 'opd_coordinator', 'patient'];
   if (role && !validRoles.includes(role)) return sendError(res, 'Invalid role', 400);
 
   let passwordHash = null;
@@ -200,9 +204,10 @@ router.put('/users/:id', authenticate, authorize('super_admin', 'admin'), handle
           qualification = COALESCE($6, qualification),
           license_number = COALESCE($7, license_number),
           consultation_fee = COALESCE($8, consultation_fee),
+          is_available = CASE WHEN $10 = false THEN false ELSE is_available END,
           updated_at = NOW()
         WHERE id = $9`,
-        [firstName || null, lastName || null, deptId, specialization || null, phone || null, qualification || null, licenseNumber || null, fee, docCheck.rows[0].id]
+        [firstName || null, lastName || null, deptId, specialization || null, phone || null, qualification || null, licenseNumber || null, fee, docCheck.rows[0].id, updatedUser.is_active]
       );
     } else if (role === 'doctor') {
       const fName = firstName || updatedUser.email.split('@')[0];
@@ -216,14 +221,61 @@ router.put('/users/:id', authenticate, authorize('super_admin', 'admin'), handle
     }
   }
 
+  const statusChanged = targetCheck.rows[0].is_active !== updatedUser.is_active;
+  await writeAuditLog({
+    req,
+    res,
+    action: statusChanged
+      ? (updatedUser.is_active ? 'STAFF_REACTIVATED' : 'STAFF_DEACTIVATED')
+      : 'STAFF_UPDATED',
+    entityType: 'user',
+    entityId: updatedUser.id,
+    oldValues: { role: targetCheck.rows[0].role, is_active: targetCheck.rows[0].is_active },
+    newValues: { role: updatedUser.role, is_active: updatedUser.is_active, email: updatedUser.email }
+  });
+
   res.json({ success: true, data: { user: updatedUser } });
 }));
 
-// DELETE user (super_admin only)
+// DELETE user (super_admin only — blocked if user has linked hospital activity; prefer deactivation)
 router.delete('/users/:id', authenticate, authorize('super_admin'), handleAsync(async (req, res) => {
-  if (parseInt(req.params.id) === req.user.id) return sendError(res, 'Cannot delete your own account', 400);
-  const result = await pool.query('DELETE FROM users WHERE id = $1 RETURNING id', [req.params.id]);
+  if (parseInt(req.params.id, 10) === req.user.id) return sendError(res, 'Cannot delete your own account', 400);
+
+  const linkRes = await pool.query(
+    `SELECT
+       (SELECT COUNT(*) FROM patient_encounters WHERE created_by = $1) AS encounter_count,
+       (SELECT COUNT(*) FROM triage_assessments WHERE assessed_by = $1) AS triage_count,
+       (SELECT COUNT(*) FROM audit_logs WHERE user_id = $1) AS audit_count,
+       (SELECT COUNT(*) FROM doctors d JOIN appointments a ON a.doctor_id = d.id WHERE d.user_id = $1) AS appt_count`,
+    [req.params.id]
+  );
+  const links = linkRes.rows[0] || {};
+  const totalLinks =
+    parseInt(links.encounter_count || 0, 10) +
+    parseInt(links.triage_count || 0, 10) +
+    parseInt(links.audit_count || 0, 10) +
+    parseInt(links.appt_count || 0, 10);
+
+  if (totalLinks > 0) {
+    return sendError(
+      res,
+      'Cannot permanently delete staff account: user has linked hospital, clinical, or audit records. Deactivate the account instead to preserve system integrity and audit history.',
+      400
+    );
+  }
+
+  const result = await pool.query('DELETE FROM users WHERE id = $1 RETURNING id, email, role', [req.params.id]);
   if (!result.rows.length) return sendError(res, 'User not found', 404);
+
+  await writeAuditLog({
+    req,
+    res,
+    action: 'STAFF_DELETED',
+    entityType: 'user',
+    entityId: result.rows[0].id,
+    oldValues: { email: result.rows[0].email, role: result.rows[0].role }
+  });
+
   res.json({ success: true, message: 'User deleted' });
 }));
 
@@ -253,7 +305,7 @@ router.post('/users/:id/unlock', authenticate, authorize('super_admin', 'admin')
 
 // ── Departments ───────────────────────────────────────────────────────────────
 
-router.get('/departments', authenticate, authorize('super_admin', 'admin', 'hospital_manager', 'receptionist', 'doctor', 'nurse'), handleAsync(async (req, res) => {
+router.get('/departments', authenticate, authorize('super_admin', 'admin', 'hospital_manager', 'opd_coordinator', 'receptionist', 'doctor', 'nurse'), handleAsync(async (req, res) => {
   const result = await pool.query(
     `SELECT dep.*, 
       d.first_name || ' ' || d.last_name AS head_doctor_name,

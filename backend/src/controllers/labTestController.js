@@ -109,19 +109,27 @@ exports.updateLabTestStatus = async (req, res) => {
       notes
     });
 
-    await pool.query(
-      `INSERT INTO workflow_status_history (entity_type, entity_id, from_status, to_status, changed_by, notes)
-       VALUES ('lab_test', $1, $2, $3, $4, $5)`,
-      [req.params.id, existing.status, status || existing.status, req.user.id, notes || null]
-    );
+    try {
+      await pool.query(
+        `INSERT INTO workflow_status_history (entity_type, entity_id, from_status, to_status, changed_by, notes)
+         VALUES ('lab_test', $1, $2, $3, $4, $5)`,
+        [req.params.id, existing.status, status || existing.status, req.user.id, notes || null]
+      );
+    } catch (histErr) {
+      console.warn('Lab workflow history warning:', histErr.message);
+    }
 
     if (status && status !== existing.status) {
-      await pool.query(
-        `INSERT INTO notifications (user_id, patient_id, type, title, message, channel)
-         SELECT p.user_id, p.id, 'lab_result', $1, $2, 'in_app'
-         FROM patients p WHERE p.id = $3 AND p.user_id IS NOT NULL`,
-        ['Lab test updated', `Your lab test status is now ${workflowStatus || status}.`, existing.patient_id]
-      );
+      try {
+        await pool.query(
+          `INSERT INTO notifications (user_id, patient_id, type, title, message, channel)
+           SELECT p.user_id, p.id, 'lab_result', $1, $2, 'in_app'
+           FROM patients p WHERE p.id = $3 AND p.user_id IS NOT NULL`,
+          ['Lab Test Update', `${existing.test_name || 'Lab test'} — ${workflowStatus || status}`, existing.patient_id]
+        );
+      } catch (notifErr) {
+        console.warn('Lab status notification warning:', notifErr.message);
+      }
     }
 
     res.json({ success: true, data: { labTest: updated } });
@@ -158,10 +166,8 @@ exports.uploadLabResult = async (req, res) => {
       if (testInfo.rows.length) {
         const info = testInfo.rows[0];
         const isAbn = Boolean(is_abnormal);
-        const title = isAbn ? 'ABNORMAL Lab Result Available' : 'Lab Result Available';
-        const msg = isAbn
-          ? `CRITICAL/ABNORMAL result recorded for ${info.test_name} (Patient: ${info.patient_name}). Immediate clinical review advised.`
-          : `Lab result for ${info.test_name} (Patient: ${info.patient_name}) is now ready for review.`;
+        const title = isAbn ? 'Abnormal Lab Result' : 'Lab Result Ready';
+        const msg = `${info.test_name} — ${info.patient_name}`;
 
         if (info.doctor_user_id) {
           await pool.query(

@@ -130,7 +130,12 @@ router.get('/:id/qr', authenticate, authorize(...patientViewRoles), patientContr
 router.post('/:id/qr', authenticate, authorize(...patientViewRoles), patientController.getPatientQr);
 
 router.get('/:id', authenticate, authorize(...patientViewRoles), patientController.getPatientById);
-router.get('/:id/history', authenticate, authorize(...patientViewRoles), patientController.getPatientHistory);
+router.get(
+  '/:id/history',
+  authenticate,
+  authorize('doctor', 'nurse', 'admin', 'super_admin', 'hospital_manager', 'patient'),
+  patientController.getPatientHistory
+);
 
 // Record wristband printed event
 router.post('/:id/wristband-printed', authenticate, authorize('receptionist', 'nurse', 'doctor', 'admin', 'super_admin'), patientController.recordWristbandPrinted);
@@ -178,12 +183,18 @@ router.post(
 router.put(
   '/:id',
   authenticate,
-  authorize('admin', 'receptionist', 'doctor', 'nurse'),
+  authorize('super_admin', 'admin', 'receptionist', 'doctor', 'nurse'),
   [
     body('firstName').optional().notEmpty().withMessage('First name cannot be empty').trim(),
     body('lastName').optional().notEmpty().withMessage('Last name cannot be empty').trim(),
-    body('email').optional().isEmail().withMessage('Valid email is required').normalizeEmail(),
-    body('phone').optional().isMobilePhone('any').withMessage('Valid phone number is required'),
+    body('email').optional({ checkFalsy: true }).isEmail().withMessage('Valid email is required').normalizeEmail(),
+    body('phone').optional({ checkFalsy: true }).custom((val) => {
+      const cleaned = String(val || '').replace(/[\s()-]/g, '');
+      if (!/^\+?[0-9]{7,16}$/.test(cleaned)) {
+        throw new Error('Valid phone number is required');
+      }
+      return true;
+    }),
     body('dateOfBirth').optional().isISO8601().withMessage('Valid date of birth required'),
     body('gender').optional().isIn(['male', 'female', 'other']).withMessage('Invalid gender value'),
     body('bloodType').optional().isIn(['A+','A-','B+','B-','AB+','AB-','O+','O-','']).withMessage('Invalid blood type'),

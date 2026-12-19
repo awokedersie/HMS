@@ -15,6 +15,7 @@ export const DEMO_USERS: Record<string, User> = {
   'admin@hospital.com': { id: 37, email: 'admin@hospital.com', role: 'super_admin', firstName: 'Yonas', lastName: 'Girma' },
   'superadmin@hospital.com': { id: 1, email: 'superadmin@hospital.com', role: 'super_admin', firstName: 'Yonas', lastName: 'Girma' },
   'manager@hospital.com': { id: 38, email: 'manager@hospital.com', role: 'hospital_manager', firstName: 'Meron', lastName: 'Bekele' },
+  'opd.coordinator@hospital.com': { id: 882, email: 'opd.coordinator@hospital.com', role: 'opd_coordinator', firstName: 'Tigist', lastName: 'Alemu' },
   'doctor@hospital.com': { id: 4, email: 'doctor@hospital.com', role: 'doctor', firstName: 'Dawit', lastName: 'Mekonnen' },
   'nurse@hospital.com': { id: 18, email: 'nurse@hospital.com', role: 'nurse', firstName: 'Selamawit', lastName: 'Tadesse' },
   'nurse@gmail.com': { id: 7, email: 'nurse@gmail.com', role: 'nurse', firstName: 'Nurse', lastName: 'Bethlehem' },

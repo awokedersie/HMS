@@ -1,25 +1,26 @@
 /**
- * Receptionist Workflow Page — Reception & Patient Intake Desk
+ * Receptionist Workflow Page — Patient Intake
  * - Search/register patients with live status pills and pagination
  * - Today's Overview KPIs & Quick Actions
  * - Initiate encounters, print wristbands/tickets, handle intake fees & triage routing
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import {
   Search, UserPlus, Users, Clock, Hourglass, SlidersHorizontal,
-  Eye, ChevronRight, ChevronLeft, BarChart2, Stethoscope, Receipt,
+  Eye, ChevronRight, BarChart2, Stethoscope, Receipt,
   Zap, Calendar, QrCode, Plus, ArrowRight, RefreshCw, CheckCircle2,
-  Printer, Banknote, ShieldCheck, X, Loader2, ClipboardList
+  Printer, Banknote, ShieldCheck, X, Loader2, ClipboardList, History, Ban, Phone
 } from 'lucide-react';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
-import { useClientPagination } from '../components/common/TablePagination';
+import { TablePagination, useClientPagination } from '../components/common/TablePagination';
 import QueueTokenTicket, { QueueTicketData } from '../components/queue/QueueTokenTicket';
 import PatientWristbandModal from '../components/PatientWristbandModal';
 import WristbandScannerModal from '../components/WristbandScannerModal';
 import PatientRegistrationModal from '../components/PatientRegistrationModal';
 import PatientJourneyHandoff from '../components/workflow/PatientJourneyHandoff';
+import { formatVisitDate, formatVisitType, getVisitHistoryStatusBadge, VisitHistoryEntry } from '../components/reception/VisitHistoryPanel';
 import { useToast } from '../contexts/ToastContext';
 
 interface Patient {
@@ -52,6 +53,8 @@ interface Encounter {
   id: number;
   encounter_number: string;
   patient_id: number;
+  encounter_type?: string;
+  department_name?: string;
   status: string;
   first_name: string;
   last_name: string;
@@ -108,6 +111,13 @@ const getStatusBadge = (rawStatus?: string): StatusBadgeConfig => {
       label: 'Completed',
       pillClass: 'bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800',
       dotClass: 'bg-emerald-500'
+    };
+  }
+  if (s === 'cancelled' || s === 'no_show') {
+    return {
+      label: s === 'no_show' ? 'No Show' : 'Cancelled',
+      pillClass: 'bg-red-50 text-red-700 border-red-200/80 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800',
+      dotClass: 'bg-red-500'
     };
   }
   return {
@@ -179,11 +189,19 @@ const ReceptionistWorkflow: React.FC = () => {
   const debouncedSearch = useDebouncedValue(search, 220);
   const [activeTab, setActiveTab] = useState<'directory' | 'arrivals' | 'queue'>('directory');
   const [queueSubTab, setQueueSubTab] = useState<'triage' | 'fees'>('triage');
+  const [patientModalTab, setPatientModalTab] = useState<'intake' | 'history'>('intake');
+  const [patientVisitHistory, setPatientVisitHistory] = useState<VisitHistoryEntry[]>([]);
+  const [loadingVisitHistory, setLoadingVisitHistory] = useState(false);
   const [printTicket, setPrintTicket] = useState<QueueTicketData | null>(null);
   const [wristbandPatient, setWristbandPatient] = useState<any | null>(null);
   const [showScannerModal, setShowScannerModal] = useState(false);
   const [showRegForm, setShowRegForm] = useState(false);
   const [regSuccessNotice, setRegSuccessNotice] = useState('');
+  const [busyEncounterId, setBusyEncounterId] = useState<number | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<Encounter | null>(null);
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancellingEncounter, setCancellingEncounter] = useState(false);
+  const actionLockRef = useRef<string | null>(null);
 
   const urlPatientId = searchParams.get('patient_id');
 
@@ -226,6 +244,26 @@ const ReceptionistWorkflow: React.FC = () => {
     };
   }, [debouncedSearch]);
 
+  const fetchPatientVisitHistory = async (patientId: number) => {
+    setLoadingVisitHistory(true);
+    try {
+      const res = await api.get(`/encounters/patient/${patientId}/visit-history`);
+      const list = res.data?.data?.visits || [];
+      setPatientVisitHistory(Array.isArray(list) ? list : []);
+    } catch {
+      setPatientVisitHistory([]);
+    } finally {
+      setLoadingVisitHistory(false);
+    }
+  };
+
+  const openPatientIntakeModal = (p: Patient) => {
+    setSelectedPatient(p);
+    setPatientModalTab('intake');
+    fetchPatientInvoice(p.id);
+    fetchPatientVisitHistory(p.id);
+  };
+
   const fetchPatientInvoice = async (patientId: number) => {
     try {
       const res = await api.get(`/invoices?patient_id=${patientId}&limit=5`);
@@ -257,6 +295,9 @@ const ReceptionistWorkflow: React.FC = () => {
   };
 
   const applyCbhiWaiver = async (invoiceId: number) => {
+    const lockKey = `cbhi:${invoiceId}`;
+    if (actionLockRef.current === lockKey || loading) return;
+    actionLockRef.current = lockKey;
     try {
       setLoading(true);
       await api.put(`/invoices/${invoiceId}`, {
@@ -269,9 +310,10 @@ const ReceptionistWorkflow: React.FC = () => {
       if (selectedPatient) {
         fetchPatientInvoice(selectedPatient.id);
       }
-    } catch {
-      showToast('error', 'Failed to apply CBHI waiver');
+    } catch (err: any) {
+      showToast('error', err.response?.data?.message || 'Failed to apply CBHI waiver');
     } finally {
+      actionLockRef.current = null;
       setLoading(false);
     }
   };
@@ -281,8 +323,7 @@ const ReceptionistWorkflow: React.FC = () => {
       setLoading(true);
       const res = await api.get(`/patients/${id}`);
       if (res.data?.success && res.data.data) {
-        setSelectedPatient(res.data.data);
-        fetchPatientInvoice(res.data.data.id);
+        openPatientIntakeModal(res.data.data);
         setActiveTab('directory');
         showToast(
           'success',
@@ -302,16 +343,14 @@ const ReceptionistWorkflow: React.FC = () => {
     if (!scannedPatient) return;
     try {
       const res = await api.get(`/patients/${scannedPatient.id}`);
-      setSelectedPatient(res.data.data);
-      fetchPatientInvoice(res.data.data.id);
+      openPatientIntakeModal(res.data.data);
       setActiveTab('directory');
       showToast(
         'success',
         `Identified patient: ${scannedPatient.first_name} ${scannedPatient.last_name} (${scannedPatient.mrn || 'ID #' + scannedPatient.id})`
       );
     } catch {
-      setSelectedPatient(scannedPatient);
-      fetchPatientInvoice(scannedPatient.id);
+      openPatientIntakeModal(scannedPatient);
       setActiveTab('directory');
     }
   };
@@ -333,20 +372,97 @@ const ReceptionistWorkflow: React.FC = () => {
   };
 
   const createEncounterAndSendToTriage = async (patientId: number, encounterType = 'outpatient') => {
+    const lockKey = `checkin:${patientId}`;
+    if (actionLockRef.current || loading) return;
+    actionLockRef.current = lockKey;
     setLoading(true);
+
+    const idemKey =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `enc-${patientId}-${Date.now()}`;
+
     try {
-      const encRes = await api.post('/encounters', { patient_id: patientId, encounter_type: encounterType });
+      const encRes = await api.post(
+        '/encounters',
+        { patient_id: patientId, encounter_type: encounterType, idempotency_key: idemKey },
+        { headers: { 'X-Idempotency-Key': idemKey } }
+      );
       const encounter = encRes.data.data.encounter;
       await api.post(`/encounters/${encounter.id}/send-to-triage`);
-      showToast('success', `Encounter ${encounter.encounter_number} created & sent to triage!`);
+      showToast('success', `Visit ${encounter.encounter_number} created & sent to triage!`);
       setSelectedPatient(null);
       fetchEncounters();
       fetchInvoices();
       await printOrReprintTicket(patientId, encounter.id);
     } catch (err: any) {
-      showToast('error', err.response?.data?.message || 'Failed to create encounter');
+      const status = err?.response?.status;
+      const code = err?.response?.data?.code;
+      const msg = err?.response?.data?.message || 'Failed to create encounter';
+      if (status === 409) {
+        showToast('warning', msg, 6000);
+        fetchEncounters();
+        if (code === 'ALREADY_IN_TRIAGE') {
+          setSelectedPatient(null);
+        }
+      } else {
+        showToast('error', msg);
+      }
     } finally {
+      actionLockRef.current = null;
       setLoading(false);
+    }
+  };
+
+  const handleSendEncounterToTriage = async (enc: Encounter) => {
+    const lockKey = `triage:${enc.id}`;
+    if (actionLockRef.current === lockKey || busyEncounterId === enc.id) return;
+    actionLockRef.current = lockKey;
+    setBusyEncounterId(enc.id);
+    try {
+      await api.post(`/encounters/${enc.id}/send-to-triage`);
+      showToast('success', `${enc.encounter_number || 'Visit #' + enc.id} sent to triage queue.`);
+      fetchEncounters();
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || 'Failed to send visit to triage';
+      if (err?.response?.status === 409) {
+        showToast('warning', msg, 5500);
+        fetchEncounters();
+      } else {
+        showToast('error', msg);
+      }
+    } finally {
+      actionLockRef.current = null;
+      setBusyEncounterId(null);
+    }
+  };
+
+  const handleCancelEncounter = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!cancelTarget || actionLockRef.current === `cancel:${cancelTarget.id}` || cancellingEncounter) return;
+    actionLockRef.current = `cancel:${cancelTarget.id}`;
+    setCancellingEncounter(true);
+    try {
+      const res = await api.post(`/encounters/${cancelTarget.id}/cancel`, {
+        reason: cancelReason.trim() || 'Cancelled by receptionist',
+      });
+      showToast('success', res.data?.message || `Visit ${cancelTarget.encounter_number} cancelled.`);
+      setCancelTarget(null);
+      setCancelReason('');
+      fetchEncounters();
+      fetchInvoices();
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || 'Failed to cancel visit';
+      if (err?.response?.status === 409) {
+        showToast('warning', msg, 5500);
+        setCancelTarget(null);
+        fetchEncounters();
+      } else {
+        showToast('error', msg);
+      }
+    } finally {
+      actionLockRef.current = null;
+      setCancellingEncounter(false);
     }
   };
 
@@ -421,20 +537,6 @@ const ReceptionistWorkflow: React.FC = () => {
   const queuePag = useClientPagination(waitingForTriageEncounters, 8);
   const feesPag = useClientPagination(invoices, 8);
 
-  const directoryTotalPages = Math.max(1, Math.ceil(directoryPag.totalItems / directoryPag.limit));
-  const showingFrom = directoryPag.totalItems === 0 ? 0 : (directoryPag.page - 1) * directoryPag.limit + 1;
-  const showingTo = Math.min(directoryPag.page * directoryPag.limit, directoryPag.totalItems);
-
-  const pageNumbers = useMemo(() => {
-    const pages: number[] = [];
-    const maxButtons = 5;
-    let start = Math.max(1, directoryPag.page - 2);
-    const end = Math.min(directoryTotalPages, start + maxButtons - 1);
-    start = Math.max(1, end - maxButtons + 1);
-    for (let i = start; i <= end; i++) pages.push(i);
-    return pages;
-  }, [directoryPag.page, directoryTotalPages]);
-
   return (
     <div className="space-y-5">
       {/* Hero Header Card */}
@@ -446,10 +548,10 @@ const ReceptionistWorkflow: React.FC = () => {
             </div>
             <div>
               <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-                Reception & Patient Intake Desk
+                Patient Intake
               </h1>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-0.5">
-                Search for patients, manage check-ins, and proceed with registration or triage.
+                Find patients, manage arrivals, verify payments, and send patients to triage.
               </p>
             </div>
           </div>
@@ -487,7 +589,7 @@ const ReceptionistWorkflow: React.FC = () => {
       )}
 
       {/* Pill Navigation Tabs */}
-      <div className="flex items-center gap-2.5 flex-wrap">
+      <div className="flex items-center gap-2 flex-wrap">
         <button
           type="button"
           onClick={() => setActiveTab('directory')}
@@ -498,7 +600,7 @@ const ReceptionistWorkflow: React.FC = () => {
           }`}
         >
           <ClipboardList className="w-3.5 h-3.5" />
-          <span>Check-In & Search</span>
+          <span>Patient Search</span>
         </button>
 
         <button
@@ -541,16 +643,16 @@ const ReceptionistWorkflow: React.FC = () => {
                 : 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
             }`}
           >
-            {waitingForTriageEncounters.length}
+            {waitingForTriageEncounters.length + invoices.length}
           </span>
         </button>
       </div>
 
       {/* TAB 1: Patient Directory & Intake Workspace */}
       {activeTab === 'directory' && (
-        <div className="grid grid-cols-1 xl:grid-cols-[1.35fr_1fr] gap-5 items-start">
-          {/* Left Card: Search Patient */}
-          <div className="bg-white dark:bg-card rounded-2xl border border-slate-200/80 dark:border-border shadow-xs p-5 space-y-4">
+        <div className="grid grid-cols-1 xl:grid-cols-[1.6fr_1fr] gap-5 items-start">
+          {/* Left Card: Check-In & Search Formatted Table */}
+          <div className="bg-white dark:bg-card rounded-2xl border border-slate-200/80 dark:border-border shadow-xs p-5 space-y-4 overflow-hidden">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Users className="w-4 h-4 text-primary" />
@@ -631,138 +733,138 @@ const ReceptionistWorkflow: React.FC = () => {
               </div>
             )}
 
-            {/* Patient Rows */}
-            <div className="divide-y divide-slate-100 dark:divide-slate-800">
-              {directoryPag.paginatedItems.length === 0 ? (
-                <div className="py-10 text-center">
-                  <Users className="w-9 h-9 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
-                  <p className="text-sm text-slate-500 dark:text-slate-400">No patients match your search</p>
-                  <button
-                    type="button"
-                    onClick={() => setShowRegForm(true)}
-                    className="mt-2 text-xs font-bold text-primary hover:underline cursor-pointer"
-                  >
-                    + Register Patient
-                  </button>
-                </div>
-              ) : (
-                directoryPag.paginatedItems.map((p, idx) => {
-                  const age = computeAge(p.date_of_birth);
-                  const genderLabel = p.gender
-                    ? p.gender.charAt(0).toUpperCase() + p.gender.slice(1).toLowerCase()
-                    : '';
-                  const mrnLabel = p.mrn || `AKH-${String(p.id).padStart(6, '0')}`;
-                  const metaText = [
-                    `ID: ${mrnLabel}`,
-                    age !== null || genderLabel ? `${age !== null ? `${age}Y` : ''}${age !== null && genderLabel ? ', ' : ''}${genderLabel}` : p.phone || null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ');
+            {/* Formatted Check-In & Search Table */}
+            <div className="rounded-xl border border-border overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse">
+                  <thead>
+                    <tr className="bg-primary text-primary-foreground">
+                      <th className="px-4 py-3 text-left text-xs font-bold tracking-wide whitespace-nowrap">
+                        Patient
+                      </th>
+                      <th className="px-3.5 py-3 text-left text-xs font-bold tracking-wide whitespace-nowrap">
+                        Phone
+                      </th>
+                      <th className="px-3.5 py-3 text-left text-xs font-bold tracking-wide whitespace-nowrap">
+                        Age / Gender
+                      </th>
+                      <th className="px-3.5 py-3 text-left text-xs font-bold tracking-wide whitespace-nowrap">
+                        Workflow Status
+                      </th>
+                      <th className="px-4 py-3 text-right text-xs font-bold tracking-wide whitespace-nowrap">
+                        Action
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border text-xs">
+                    {directoryPag.paginatedItems.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="px-4 py-10 text-center text-muted-foreground">
+                          <Users className="w-9 h-9 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
+                          <p className="text-sm font-medium text-foreground">No patients match your search</p>
+                          <button
+                            type="button"
+                            onClick={() => setShowRegForm(true)}
+                            className="mt-2 text-xs font-bold text-primary hover:underline cursor-pointer"
+                          >
+                            + Register Patient
+                          </button>
+                        </td>
+                      </tr>
+                    ) : (
+                      directoryPag.paginatedItems.map((p, idx) => {
+                        const age = computeAge(p.date_of_birth);
+                        const genderLabel = p.gender
+                          ? p.gender.charAt(0).toUpperCase() + p.gender.slice(1).toLowerCase()
+                          : '—';
+                        const mrnLabel = p.mrn || `PAT-${String(p.id).padStart(4, '0')}`;
+                        const badge = getStatusBadge(resolvePatientWorkflowStatus(p.id));
+                        const isSelected = selectedPatient?.id === p.id;
 
-                  const badge = getStatusBadge(resolvePatientWorkflowStatus(p.id));
-                  const isSelected = selectedPatient?.id === p.id;
+                        return (
+                          <tr
+                            key={p.id}
+                            onClick={() => openPatientIntakeModal(p)}
+                            className={`cursor-pointer transition-colors ${
+                              isSelected
+                                ? 'bg-primary/8 dark:bg-primary/15'
+                                : 'hover:bg-primary/[0.03]'
+                            }`}
+                          >
+                            <td className="px-4 py-3 whitespace-nowrap">
+                              <div className="flex items-center gap-3 min-w-0">
+                                <div
+                                  className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
+                                    AVATAR_TONES[(p.id + idx) % AVATAR_TONES.length]
+                                  }`}
+                                >
+                                  {getInitials(p.first_name, p.last_name)}
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="font-bold text-sm text-foreground truncate">
+                                    {p.first_name} {p.last_name}
+                                  </div>
+                                  <div className="text-[11px] font-mono text-muted-foreground">
+                                    {mrnLabel}
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
 
-                  return (
-                    <div
-                      key={p.id}
-                      onClick={() => {
-                        setSelectedPatient(p);
-                        fetchPatientInvoice(p.id);
-                      }}
-                      className={`py-3 px-2 -mx-2 rounded-xl flex items-center justify-between gap-3 cursor-pointer transition-colors ${
-                        isSelected
-                          ? 'bg-primary/5 dark:bg-primary/15'
-                          : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div
-                          className={`w-10 h-10 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
-                            AVATAR_TONES[(p.id + idx) % AVATAR_TONES.length]
-                          }`}
-                        >
-                          {getInitials(p.first_name, p.last_name)}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="font-semibold text-sm text-slate-900 dark:text-white truncate">
-                            {p.first_name} {p.last_name}
-                          </div>
-                          <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                            {metaText}
-                          </div>
-                        </div>
-                      </div>
+                            <td className="px-3.5 py-3 whitespace-nowrap">
+                              <span className="inline-flex items-center gap-1.5 font-mono text-foreground">
+                                <Phone className="w-3.5 h-3.5 text-primary shrink-0" />
+                                {p.phone || '—'}
+                              </span>
+                            </td>
 
-                      <div className="flex items-center gap-2.5 shrink-0">
-                        <span
-                          className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold ${badge.pillClass}`}
-                        >
-                          <span className={`w-1.5 h-1.5 rounded-full ${badge.dotClass}`} />
-                          {badge.label}
-                        </span>
+                            <td className="px-3.5 py-3 whitespace-nowrap text-foreground">
+                              <span className="font-semibold">{age !== null ? `${age} yrs` : '—'}</span>
+                              <span className="text-muted-foreground"> · {genderLabel}</span>
+                            </td>
 
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedPatient(p);
-                            fetchPatientInvoice(p.id);
-                          }}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-primary/50 hover:text-primary text-xs font-semibold text-slate-700 dark:text-slate-200 transition cursor-pointer"
-                        >
-                          <Eye className="w-3.5 h-3.5 text-primary" />
-                          <span>View</span>
-                        </button>
+                            <td className="px-3.5 py-3 whitespace-nowrap">
+                              <span
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold ${badge.pillClass}`}
+                              >
+                                <span className={`w-1.5 h-1.5 rounded-full ${badge.dotClass}`} />
+                                {badge.label}
+                              </span>
+                            </td>
 
-                        <ChevronRight className="w-4 h-4 text-slate-400" />
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-
-            {/* Numbered Pagination Footer */}
-            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <span className="text-xs text-slate-500 dark:text-slate-400">
-                Showing {showingFrom}–{showingTo} of {directoryPag.totalItems} patients
-              </span>
-
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  disabled={directoryPag.page <= 1}
-                  onClick={() => directoryPag.setPage(Math.max(1, directoryPag.page - 1))}
-                  className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
-                  aria-label="Previous page"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5" />
-                </button>
-                {pageNumbers.map((num) => (
-                  <button
-                    key={num}
-                    type="button"
-                    onClick={() => directoryPag.setPage(num)}
-                    className={`w-8 h-8 rounded-lg text-xs font-bold transition cursor-pointer ${
-                      directoryPag.page === num
-                        ? 'bg-primary text-primary-foreground shadow-xs'
-                        : 'border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
-                    }`}
-                  >
-                    {num}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  disabled={directoryPag.page >= directoryTotalPages}
-                  onClick={() => directoryPag.setPage(Math.min(directoryTotalPages, directoryPag.page + 1))}
-                  className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
-                  aria-label="Next page"
-                >
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </button>
+                            <td className="px-4 py-3 text-right whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openPatientIntakeModal(p);
+                                }}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/40 hover:bg-blue-100 text-xs font-semibold text-primary transition cursor-pointer"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                                <span>Check-In</span>
+                                <ChevronRight className="w-3.5 h-3.5" />
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
               </div>
             </div>
+
+            {/* Shared Table Pagination Footer */}
+            <TablePagination
+              page={directoryPag.page}
+              limit={directoryPag.limit}
+              totalItems={directoryPag.totalItems}
+              onPageChange={directoryPag.setPage}
+              onLimitChange={directoryPag.setLimit}
+              pageSizeOptions={[5, 10, 20]}
+              itemLabel="patients"
+            />
           </div>
 
           {/* Right Column: Today's Overview + Quick Actions */}
@@ -928,7 +1030,7 @@ const ReceptionistWorkflow: React.FC = () => {
                   <div className="w-9 h-9 rounded-xl bg-amber-600 text-white flex items-center justify-center shadow-xs">
                     <Receipt className="w-4 h-4" />
                   </div>
-                  <span className="text-xs font-bold text-center leading-tight">Intake Fees</span>
+                  <span className="text-xs font-bold text-center leading-tight">Pending Fees</span>
                 </button>
 
                 <button
@@ -939,7 +1041,7 @@ const ReceptionistWorkflow: React.FC = () => {
                   <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs">
                     <ClipboardList className="w-4 h-4" />
                   </div>
-                  <span className="text-xs font-bold text-center leading-tight">Full Directory</span>
+                  <span className="text-xs font-bold text-center leading-tight">Patient Directory</span>
                 </button>
               </div>
             </div>
@@ -1006,18 +1108,26 @@ const ReceptionistWorkflow: React.FC = () => {
                       {String(enc.status || '').toLowerCase() === 'registered' && (
                         <button
                           type="button"
-                          onClick={async () => {
-                            try {
-                              await api.post(`/encounters/${enc.id}/send-to-triage`);
-                              showToast('success', `${enc.encounter_number} sent to triage!`);
-                              fetchEncounters();
-                            } catch (err: any) {
-                              showToast('error', err.response?.data?.message || 'Failed to send to triage');
-                            }
-                          }}
-                          className="px-3 py-1.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg text-xs font-semibold flex items-center gap-1 transition cursor-pointer"
+                          disabled={busyEncounterId === enc.id}
+                          onClick={() => handleSendEncounterToTriage(enc)}
+                          className="px-3 py-1.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg text-xs font-semibold flex items-center gap-1 transition disabled:opacity-50 cursor-pointer"
                         >
-                          <ArrowRight className="h-3.5 w-3.5" /> Send to Triage
+                          <ArrowRight className="h-3.5 w-3.5" />
+                          {busyEncounterId === enc.id ? 'Sending...' : 'Send to Triage'}
+                        </button>
+                      )}
+                      {['registered', 'waiting_for_triage'].includes(String(enc.status || '').toLowerCase()) && (
+                        <button
+                          type="button"
+                          disabled={busyEncounterId === enc.id}
+                          onClick={() => {
+                            setCancelTarget(enc);
+                            setCancelReason('');
+                          }}
+                          className="px-2.5 py-1.5 bg-red-50 hover:bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-900/70 rounded-lg text-xs font-semibold flex items-center gap-1 transition disabled:opacity-50 cursor-pointer"
+                          title="Cancel this visit"
+                        >
+                          <Ban className="h-3.5 w-3.5" /> Cancel Visit
                         </button>
                       )}
                       <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-semibold ${badge.pillClass}`}>
@@ -1030,43 +1140,60 @@ const ReceptionistWorkflow: React.FC = () => {
               })
             )}
           </div>
+          <TablePagination
+            page={arrivalsPag.page}
+            limit={arrivalsPag.limit}
+            totalItems={arrivalsPag.totalItems}
+            onPageChange={arrivalsPag.setPage}
+            onLimitChange={arrivalsPag.setLimit}
+            pageSizeOptions={[8, 15, 30]}
+            itemLabel="arrivals"
+          />
         </div>
       )}
 
-      {/* TAB 3: Waiting Queue (Triage Queue + Pending Intake Fees) */}
+      {/* TAB 3: Waiting Queue with Waiting Triage & Pending Fees sub-filters */}
       {activeTab === 'queue' && (
         <div className="space-y-4">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <button
               type="button"
               onClick={() => setQueueSubTab('triage')}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold transition cursor-pointer ${
                 queueSubTab === 'triage'
-                  ? 'bg-primary text-primary-foreground'
+                  ? 'bg-primary text-primary-foreground shadow-xs'
                   : 'bg-white dark:bg-card border border-border text-muted-foreground hover:text-foreground'
               }`}
             >
-              Waiting Triage ({waitingForTriageEncounters.length})
+              <Stethoscope className="w-3.5 h-3.5" />
+              <span>Waiting Triage</span>
+              <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${queueSubTab === 'triage' ? 'bg-white/20 text-white' : 'bg-cyan-50 text-cyan-700 dark:bg-cyan-950/60 dark:text-cyan-300'}`}>
+                {waitingForTriageEncounters.length}
+              </span>
             </button>
             <button
               type="button"
               onClick={() => setQueueSubTab('fees')}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold transition cursor-pointer ${
                 queueSubTab === 'fees'
-                  ? 'bg-primary text-primary-foreground'
+                  ? 'bg-primary text-primary-foreground shadow-xs'
                   : 'bg-white dark:bg-card border border-border text-muted-foreground hover:text-foreground'
               }`}
             >
-              Pending Intake Fees ({invoices.length})
+              <Receipt className="w-3.5 h-3.5" />
+              <span>Pending Fees</span>
+              <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${queueSubTab === 'fees' ? 'bg-white/20 text-white' : 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'}`}>
+                {invoices.length}
+              </span>
             </button>
           </div>
 
-          {queueSubTab === 'triage' ? (
+          {queueSubTab === 'triage' && (
             <div className="bg-white dark:bg-card rounded-2xl border border-border shadow-xs overflow-hidden">
               <div className="p-4 border-b border-border flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <ClipboardList className="w-4 h-4 text-primary" />
-                  <h2 className="font-bold text-foreground">Triage Waiting Queue</h2>
+                  <h2 className="font-bold text-foreground">Triage Waiting Queue ({waitingForTriageEncounters.length})</h2>
                 </div>
                 <button
                   type="button"
@@ -1096,18 +1223,26 @@ const ReceptionistWorkflow: React.FC = () => {
                           {String(enc.status || '').toLowerCase() === 'registered' && (
                             <button
                               type="button"
-                              onClick={async () => {
-                                try {
-                                  await api.post(`/encounters/${enc.id}/send-to-triage`);
-                                  showToast('success', `${enc.encounter_number} sent to triage!`);
-                                  fetchEncounters();
-                                } catch (err: any) {
-                                  showToast('error', err.response?.data?.message || 'Failed to send to triage');
-                                }
-                              }}
-                              className="px-3 py-1.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg text-xs font-semibold flex items-center gap-1 transition cursor-pointer"
+                              disabled={busyEncounterId === enc.id}
+                              onClick={() => handleSendEncounterToTriage(enc)}
+                              className="px-3 py-1.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg text-xs font-semibold flex items-center gap-1 transition disabled:opacity-50 cursor-pointer"
                             >
-                              <ArrowRight className="h-3.5 w-3.5" /> Send to Triage
+                              <ArrowRight className="h-3.5 w-3.5" />
+                              {busyEncounterId === enc.id ? 'Sending...' : 'Send to Triage'}
+                            </button>
+                          )}
+                          {['registered', 'waiting_for_triage'].includes(String(enc.status || '').toLowerCase()) && (
+                            <button
+                              type="button"
+                              disabled={busyEncounterId === enc.id}
+                              onClick={() => {
+                                setCancelTarget(enc);
+                                setCancelReason('');
+                              }}
+                              className="px-2.5 py-1.5 bg-red-50 hover:bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-900/70 rounded-lg text-xs font-semibold flex items-center gap-1 transition disabled:opacity-50 cursor-pointer"
+                              title="Cancel this visit"
+                            >
+                              <Ban className="h-3.5 w-3.5" /> Cancel Visit
                             </button>
                           )}
                           <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-semibold ${badge.pillClass}`}>
@@ -1120,8 +1255,19 @@ const ReceptionistWorkflow: React.FC = () => {
                   })
                 )}
               </div>
+              <TablePagination
+                page={queuePag.page}
+                limit={queuePag.limit}
+                totalItems={queuePag.totalItems}
+                onPageChange={queuePag.setPage}
+                onLimitChange={queuePag.setLimit}
+                pageSizeOptions={[8, 15, 30]}
+                itemLabel="waiting visits"
+              />
             </div>
-          ) : (
+          )}
+
+          {queueSubTab === 'fees' && (
             <div className="bg-white dark:bg-card rounded-2xl border border-border shadow-xs overflow-hidden">
               <div className="p-5 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
@@ -1225,6 +1371,15 @@ const ReceptionistWorkflow: React.FC = () => {
                   ))
                 )}
               </div>
+              <TablePagination
+                page={feesPag.page}
+                limit={feesPag.limit}
+                totalItems={feesPag.totalItems}
+                onPageChange={feesPag.setPage}
+                onLimitChange={feesPag.setLimit}
+                pageSizeOptions={[8, 15, 30]}
+                itemLabel="invoices"
+              />
             </div>
           )}
         </div>
@@ -1240,7 +1395,7 @@ const ReceptionistWorkflow: React.FC = () => {
                   Patient Intake & Triage Handoff
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  Verify registration fee clearance, print wristband, or send patient to triage.
+                  Verify registration fee clearance, review prior visit dates, or send patient to triage.
                 </p>
               </div>
               <button
@@ -1252,6 +1407,92 @@ const ReceptionistWorkflow: React.FC = () => {
               </button>
             </div>
 
+            {/* Modal Sub-Tabs: Intake & Triage | Visit History */}
+            <div className="px-5 pt-3 border-b border-border flex items-center gap-4 bg-slate-50/50 dark:bg-slate-950/30">
+              <button
+                type="button"
+                onClick={() => setPatientModalTab('intake')}
+                className={`pb-2.5 text-xs font-semibold border-b-2 transition cursor-pointer ${
+                  patientModalTab === 'intake'
+                    ? 'border-primary text-primary'
+                    : 'border-transparent text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                Intake &amp; Triage
+              </button>
+              <button
+                type="button"
+                onClick={() => setPatientModalTab('history')}
+                className={`pb-2.5 text-xs font-semibold border-b-2 transition inline-flex items-center gap-1.5 cursor-pointer ${
+                  patientModalTab === 'history'
+                    ? 'border-primary text-primary'
+                    : 'border-transparent text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                <History className="w-3.5 h-3.5" />
+                <span>Visit History</span>
+                <span className="px-1.5 py-0.2 rounded-full bg-blue-100 dark:bg-blue-950 text-primary text-[10px] font-bold">
+                  {patientVisitHistory.length}
+                </span>
+              </button>
+            </div>
+
+            {patientModalTab === 'history' ? (
+              <div className="p-5 space-y-3">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>
+                    Previous visits for <strong className="text-foreground">{selectedPatient.first_name} {selectedPatient.last_name}</strong>
+                  </span>
+                  <span className="text-[11px] italic">Clinical notes restricted by role</span>
+                </div>
+                <div className="rounded-xl border border-border overflow-hidden">
+                  <table className="w-full border-collapse">
+                    <thead>
+                      <tr className="bg-primary text-primary-foreground">
+                        <th className="px-3.5 py-2.5 text-left text-xs font-bold">Visit Date</th>
+                        <th className="px-3.5 py-2.5 text-left text-xs font-bold">Visit Type</th>
+                        <th className="px-3.5 py-2.5 text-left text-xs font-bold">Department</th>
+                        <th className="px-3.5 py-2.5 text-left text-xs font-bold">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border text-xs">
+                      {loadingVisitHistory ? (
+                        <tr>
+                          <td colSpan={4} className="px-4 py-6 text-center text-muted-foreground">
+                            Loading visit history...
+                          </td>
+                        </tr>
+                      ) : patientVisitHistory.length === 0 ? (
+                        <tr>
+                          <td colSpan={4} className="px-4 py-6 text-center text-muted-foreground">
+                            No previous visits recorded for this patient.
+                          </td>
+                        </tr>
+                      ) : (
+                        patientVisitHistory.map((v) => {
+                          const badge = getVisitHistoryStatusBadge(v.status);
+                          return (
+                            <tr key={v.id} className="hover:bg-primary/[0.03]">
+                              <td className="px-3.5 py-2.5 font-semibold text-foreground" title={new Date(v.visit_date).toLocaleString()}>
+                                {formatVisitDate(v.visit_date)}
+                              </td>
+                              <td className="px-3.5 py-2.5 text-foreground">{formatVisitType(v.visit_type)}</td>
+                              <td className="px-3.5 py-2.5 text-muted-foreground">{v.department_name || 'General OPD'}</td>
+                              <td className="px-3.5 py-2.5">
+                                <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[11px] font-semibold ${badge.pillClass}`}>
+                                  <span className={`w-1.5 h-1.5 rounded-full ${badge.dotClass}`} />
+                                  {badge.label}
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ) : (
             <div className="p-5 space-y-4">
               <PatientJourneyHandoff
                 currentStage="register"
@@ -1366,6 +1607,67 @@ const ReceptionistWorkflow: React.FC = () => {
                 </div>
               </div>
             </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Cancel Visit Confirmation Modal */}
+      {cancelTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-border shadow-2xl w-full max-w-md p-6 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-full bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
+                  <Ban className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-foreground">Cancel Patient Visit</h3>
+                  <p className="text-xs text-muted-foreground">
+                    {cancelTarget.first_name} {cancelTarget.last_name} · {cancelTarget.encounter_number}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCancelTarget(null)}
+                className="p-1 text-muted-foreground hover:text-foreground rounded-lg cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCancelEncounter} className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-foreground mb-1">
+                  Cancellation Reason
+                </label>
+                <input
+                  type="text"
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                  placeholder="e.g., Duplicate check-in, patient left before triage..."
+                  className="input text-xs sm:text-sm"
+                  maxLength={300}
+                />
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
+                <button
+                  type="button"
+                  onClick={() => setCancelTarget(null)}
+                  className="px-4 py-2 rounded-xl border border-border text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  Keep Visit
+                </button>
+                <button
+                  type="submit"
+                  disabled={cancellingEncounter}
+                  className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                >
+                  {cancellingEncounter ? 'Cancelling...' : 'Confirm Cancel Visit'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
@@ -1376,10 +1678,16 @@ const ReceptionistWorkflow: React.FC = () => {
         onClose={() => setShowRegForm(false)}
         showSendToTriageOption={true}
         defaultSendToTriage={false}
+        onSelectExistingPatient={async (dup) => {
+          setShowRegForm(false);
+          await loadPatientById(dup.id);
+        }}
         onSuccess={({ patient, pathway, sentToTriage }) => {
           let successMsg = `Patient ${patient.first_name} ${patient.last_name} registered successfully!`;
           if (pathway === 'cbhi') {
             successMsg += ' CBHI 50 ETB fee waived & authorized for Triage queue.';
+          } else if (pathway === 'indigent') {
+            successMsg += ' Indigent 50 ETB fee waived & authorized for Triage queue.';
           } else if (pathway === 'emergency') {
             successMsg += ' Emergency intake priority activated; billing deferred.';
           } else if (sentToTriage) {

@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import api from '../services/api';
 import { useRoleAccess } from '../hooks/useRoleAccess';
 import { useAuth } from '../contexts/AuthContext';
-import { Plus, Search, Trash2, X, FlaskConical, Upload } from 'lucide-react';
+import { Plus, Search, Trash2, X, FlaskConical, Upload, Eye, AlertTriangle, CheckCircle2 } from 'lucide-react';
 import { TablePagination, useClientPagination } from '../components/common/TablePagination';
 
 interface LabTest {
-  id: number; patient_name: string; doctor_name: string; test_name: string; test_type: string;
+  id: number; patient_id?: number; patient_name: string; doctor_name: string; test_name: string; test_type: string;
   status: string; priority: string; requested_date: string; notes: string;
-  results?: string; is_abnormal?: boolean; result_date?: string;
+  results?: string; reference_range?: string; is_abnormal?: boolean; result_date?: string; result_notes?: string;
 }
 
 const inp = 'w-full px-4 py-2.5 border border-gray-300 dark:border-gray-600 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:text-white';
@@ -25,6 +26,10 @@ const PRIORITY_COLORS: Record<string,string> = {
 const LabTestsPage: React.FC = () => {
   const { can } = useRoleAccess();
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const patientIdFilter = searchParams.get('patient_id') || '';
+  const openResultFlag = searchParams.get('open_result') === '1';
+
   const [tests, setTests] = useState<LabTest[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -32,16 +37,30 @@ const LabTestsPage: React.FC = () => {
   const [showOrderModal, setShowOrderModal] = useState(false);
   const [showResultModal, setShowResultModal] = useState(false);
   const [selectedTest, setSelectedTest] = useState<LabTest | null>(null);
+  const [detailTest, setDetailTest] = useState<LabTest | null>(null);
   const [orderForm, setOrderForm] = useState({ patient_id:'', test_name:'', test_type:'blood', priority:'normal', notes:'' });
   const [resultForm, setResultForm] = useState({ results:'', reference_range:'', is_abnormal:false, notes:'' });
 
-  useEffect(() => { fetchTests(); }, [statusFilter]);
+  useEffect(() => { fetchTests(); }, [statusFilter, patientIdFilter]);
 
   const fetchTests = async () => {
     try {
-      const p = statusFilter ? `?status=${statusFilter}` : '';
-      const r = await api.get(`/lab-tests${p}`);
-      setTests(r.data.data.labTests || []);
+      const qs = new URLSearchParams();
+      if (statusFilter) qs.set('status', statusFilter);
+      if (patientIdFilter) qs.set('patient_id', patientIdFilter);
+      const q = qs.toString();
+      const r = await api.get(`/lab-tests${q ? `?${q}` : ''}`);
+      const list: LabTest[] = r.data.data.labTests || [];
+      setTests(list);
+      if (openResultFlag && list.length > 0) {
+        const latestCompleted = list.find(t => t.results) || list[0];
+        if (latestCompleted) {
+          setDetailTest(latestCompleted);
+        }
+        const next = new URLSearchParams(searchParams);
+        next.delete('open_result');
+        setSearchParams(next, { replace: true });
+      }
     } catch (e) { console.error(e); }
     finally { setLoading(false); }
   };
@@ -110,6 +129,21 @@ const LabTestsPage: React.FC = () => {
         )}
       </div>
 
+      {patientIdFilter && (
+        <div className="flex items-center justify-between px-4 py-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800 text-xs">
+          <span className="font-semibold text-blue-800 dark:text-blue-200">
+            Showing lab tests for Patient #{patientIdFilter}
+          </span>
+          <button
+            type="button"
+            onClick={() => setSearchParams({})}
+            className="font-bold text-primary hover:underline cursor-pointer"
+          >
+            Show All Lab Tests
+          </button>
+        </div>
+      )}
+
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
@@ -166,6 +200,17 @@ const LabTestsPage: React.FC = () => {
                   </td>
                   <td className="px-4 py-3.5">
                     <div className="flex items-center gap-2">
+                      {/* View full lab result details */}
+                      {(t.results || t.status === 'completed') && (
+                        <button
+                          type="button"
+                          onClick={() => setDetailTest(t)}
+                          title="View Lab Result Details"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border bg-white hover:bg-accent text-primary text-xs font-semibold transition cursor-pointer"
+                        >
+                          <Eye className="w-3.5 h-3.5" /> View
+                        </button>
+                      )}
                       {/* Lab tech: start processing */}
                       {can('lab_tests:update_status') && t.status === 'pending' && (
                         <button onClick={() => handleStatusUpdate(t.id, 'in_progress')} title="Start Processing"
@@ -261,6 +306,100 @@ const LabTestsPage: React.FC = () => {
                 <button type="submit" className="px-5 py-2 bg-primary text-primary-foreground rounded-xl text-sm font-semibold hover:bg-primary/90 transition-colors cursor-pointer">Submit Result</button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Lab Result Detail Modal */}
+      {detailTest && (
+        <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-primary flex items-center justify-center">
+                  <FlaskConical className="w-4.5 h-4.5" />
+                </div>
+                <div>
+                  <h2 className="text-base font-bold text-slate-900 dark:text-white leading-tight">
+                    {detailTest.test_name}
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Patient: {detailTest.patient_name}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetailTest(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4 text-xs">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-bold ${
+                  detailTest.is_abnormal
+                    ? 'bg-rose-100 text-rose-700 border border-rose-200'
+                    : 'bg-emerald-100 text-emerald-700 border border-emerald-200'
+                }`}>
+                  {detailTest.is_abnormal ? <AlertTriangle className="w-3.5 h-3.5" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                  {detailTest.is_abnormal ? 'Abnormal / Critical Result' : 'Normal Result'}
+                </span>
+                {detailTest.result_date && (
+                  <span className="text-slate-500">
+                    Reported: {new Date(detailTest.result_date).toLocaleString()}
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 bg-slate-50 dark:bg-slate-950/50 border border-slate-200/80 dark:border-slate-800 rounded-xl p-3.5">
+                <div>
+                  <div className="text-[11px] text-slate-400">Test Type</div>
+                  <div className="font-semibold text-slate-800 dark:text-slate-200 capitalize mt-0.5">{detailTest.test_type}</div>
+                </div>
+                <div>
+                  <div className="text-[11px] text-slate-400">Ordered By</div>
+                  <div className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">{detailTest.doctor_name || 'Attending Physician'}</div>
+                </div>
+              </div>
+
+              <div>
+                <div className="font-bold text-slate-700 dark:text-slate-300 mb-1">Findings &amp; Results</div>
+                <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 p-3.5 text-sm text-slate-900 dark:text-white whitespace-pre-wrap">
+                  {detailTest.results || 'No result text recorded yet.'}
+                </div>
+              </div>
+
+              {detailTest.reference_range && (
+                <div>
+                  <div className="font-bold text-slate-700 dark:text-slate-300 mb-1">Reference Range</div>
+                  <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950/50 px-3.5 py-2 text-slate-700 dark:text-slate-200">
+                    {detailTest.reference_range}
+                  </div>
+                </div>
+              )}
+
+              {(detailTest.result_notes || detailTest.notes) && (
+                <div>
+                  <div className="font-bold text-slate-700 dark:text-slate-300 mb-1">Notes</div>
+                  <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950/50 px-3.5 py-2 text-slate-600 dark:text-slate-300">
+                    {detailTest.result_notes || detailTest.notes}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex justify-end pt-2 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setDetailTest(null)}
+                  className="px-5 py-2 rounded-xl bg-primary text-primary-foreground font-semibold hover:bg-primary/90 transition cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

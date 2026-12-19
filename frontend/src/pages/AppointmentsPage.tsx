@@ -255,6 +255,7 @@ const AppointmentsPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (createAppointment.isPending) return;
     setBookingError(null);
     if (!formData.patientId || !formData.doctorId) {
       const msg = 'Please select both a patient and an attending doctor.';
@@ -285,7 +286,7 @@ const AppointmentsPage: React.FC = () => {
   };
 
   const confirmCancelAppointment = async () => {
-    if (!cancelTarget) return;
+    if (!cancelTarget || cancelAppointment.isPending) return;
     try {
       await cancelAppointment.mutateAsync({ id: cancelTarget.id, reason: 'Cancelled by staff' });
       if (detailAppt?.id === cancelTarget.id) {
@@ -482,7 +483,7 @@ const AppointmentsPage: React.FC = () => {
             </div>
             <div>
               <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-                Appointments Schedule
+                Appointments
               </h1>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-0.5">
                 View and manage patient appointments
@@ -841,7 +842,7 @@ const AppointmentsPage: React.FC = () => {
                               type="button"
                               onClick={() => navigate(`/reception-workflow?patient_id=${appt.patient_id}`)}
                               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/40 hover:bg-blue-100 text-xs font-semibold text-primary transition cursor-pointer"
-                              title="Open patient in Reception & Intake Desk"
+                              title="Open patient in Patient Intake"
                             >
                               <UserCheck className="w-3.5 h-3.5" />
                               <span>Check-in</span>

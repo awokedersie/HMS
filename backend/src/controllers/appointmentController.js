@@ -1,6 +1,11 @@
 const pool = require('../config/database');
 const { sendSuccess, sendError, handleAsync } = require('../utils/response');
 const notificationService = require('../services/notificationService');
+const {
+  claimIdempotencyKey,
+  completeIdempotencyKey,
+  releaseIdempotencyKey
+} = require('../utils/idempotency');
 
 const getPatientIdForUser = async (userId) => {
   const result = await pool.query('SELECT id FROM patients WHERE user_id = $1', [userId]);
@@ -116,7 +121,7 @@ const getAppointmentById = handleAsync(async (req, res) => {
 });
 
 const bookAppointment = handleAsync(async (req, res) => {
-  let { patientId, doctorId, appointmentDate, reason, notes } = req.body;
+  let { patientId, doctorId, appointmentDate, reason, notes, idempotency_key } = req.body;
 
   if (req.user.role === 'patient') {
     patientId = await getPatientIdForUser(req.user.id);
@@ -127,40 +132,63 @@ const bookAppointment = handleAsync(async (req, res) => {
     return sendError(res, 'patientId, doctorId, and appointmentDate are required', 400);
   }
 
-  // Check the doctor exists and is available
-  const doctorCheck = await pool.query(
-    'SELECT id, is_available FROM doctors WHERE id = $1',
-    [doctorId]
-  );
-  if (!doctorCheck.rows.length) {
-    return sendError(res, 'Doctor not found', 404);
-  }
-  if (!doctorCheck.rows[0].is_available) {
-    return sendError(res, 'Doctor is not currently available for appointments', 409);
-  }
-
-  // Prevent conflicting appointments for the same doctor within 20 minutes (Section 3)
-  const conflictCheck = await pool.query(
-    `SELECT id, appointment_date FROM appointments
-     WHERE doctor_id = $1
-       AND status NOT IN ('cancelled', 'no_show')
-       AND ABS(EXTRACT(EPOCH FROM (appointment_date - $2::timestamp))) < 1200`,
-    [doctorId, appointmentDate]
-  );
-  if (conflictCheck.rows.length) {
-    return sendError(res, 'Doctor already has an appointment scheduled near this time slot. Please select another time.', 409);
+  const effectiveIdemKey = req.get('X-Idempotency-Key') || idempotency_key || null;
+  const idem = claimIdempotencyKey('appt_book', req.user?.id, effectiveIdemKey);
+  if (idem.conflict) {
+    return res.status(409).json({
+      success: false,
+      code: idem.reason === 'in_progress' ? 'SUBMISSION_IN_PROGRESS' : 'DUPLICATE_SUBMISSION',
+      message:
+        idem.reason === 'in_progress'
+          ? 'Appointment booking is already in progress. Please wait.'
+          : 'Duplicate submission prevented: this appointment was already booked.',
+      data: idem.data || undefined
+    });
   }
 
-  const result = await pool.query(
-    `INSERT INTO appointments (patient_id, doctor_id, appointment_date, reason, notes)
-     VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-    [patientId, doctorId, appointmentDate, reason, notes || null]
-  );
+  try {
+    // Check the doctor exists and is available
+    const doctorCheck = await pool.query(
+      'SELECT id, is_available FROM doctors WHERE id = $1',
+      [doctorId]
+    );
+    if (!doctorCheck.rows.length) {
+      releaseIdempotencyKey(idem.compositeKey);
+      return sendError(res, 'Doctor not found', 404);
+    }
+    if (!doctorCheck.rows[0].is_available) {
+      releaseIdempotencyKey(idem.compositeKey);
+      return sendError(res, 'Doctor is not currently available for appointments', 409);
+    }
 
-  await notifyAppointmentPatient(result.rows[0], 'Appointment booked', `Your appointment is scheduled for ${new Date(appointmentDate).toLocaleString()}.`);
-  notificationService.sendAppointmentNotification(result.rows[0], 'appointment_booked').catch(e => console.error('Notification dispatch error:', e.message));
+    // Prevent conflicting appointments for the same doctor within 20 minutes (Section 3)
+    const conflictCheck = await pool.query(
+      `SELECT id, appointment_date FROM appointments
+       WHERE doctor_id = $1
+         AND status NOT IN ('cancelled', 'no_show')
+         AND ABS(EXTRACT(EPOCH FROM (appointment_date - $2::timestamp))) < 1200`,
+      [doctorId, appointmentDate]
+    );
+    if (conflictCheck.rows.length) {
+      releaseIdempotencyKey(idem.compositeKey);
+      return sendError(res, 'Doctor already has an appointment scheduled near this time slot. Please select another time.', 409);
+    }
 
-  sendSuccess(res, result.rows[0], 'Appointment booked successfully', 201);
+    const result = await pool.query(
+      `INSERT INTO appointments (patient_id, doctor_id, appointment_date, reason, notes)
+       VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+      [patientId, doctorId, appointmentDate, reason, notes || null]
+    );
+
+    completeIdempotencyKey(idem.compositeKey, result.rows[0]);
+    await notifyAppointmentPatient(result.rows[0], 'Appointment booked', `Your appointment is scheduled for ${new Date(appointmentDate).toLocaleString()}.`);
+    notificationService.sendAppointmentNotification(result.rows[0], 'appointment_booked').catch(e => console.error('Notification dispatch error:', e.message));
+
+    sendSuccess(res, result.rows[0], 'Appointment booked successfully', 201);
+  } catch (err) {
+    releaseIdempotencyKey(idem.compositeKey);
+    throw err;
+  }
 });
 
 const rescheduleAppointment = handleAsync(async (req, res) => {

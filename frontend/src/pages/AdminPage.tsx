@@ -153,6 +153,7 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
   // Modals
   const [showUserModal, setShowUserModal] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [deactivateTarget, setDeactivateTarget] = useState<User | null>(null);
   const [userForm, setUserForm] = useState({
     email: '',
     password: '',
@@ -413,14 +414,23 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
   };
 
   // ── User Management Functions ──────────────────────────────────────────────
-  const handleToggleActive = async (u: User) => {
+  const executeToggleActive = async (u: User) => {
     try {
       await api.put(`/auth/toggle-active/${u.id}`);
-      showSuccess(`Account ${u.email} ${u.is_active ? 'deactivated' : 'activated'} successfully.`);
+      showSuccess(`Account ${u.email} ${u.is_active ? 'deactivated' : 'reactivated'} successfully.`);
+      setDeactivateTarget(null);
       fetchAll();
     } catch (e: any) {
       showToast('error', extractApiError(e, 'Failed to update user status'));
     }
+  };
+
+  const handleToggleActive = async (u: User) => {
+    if (u.is_active) {
+      setDeactivateTarget(u);
+      return;
+    }
+    await executeToggleActive(u);
   };
 
   const handleUnlockUser = async (u: User) => {
@@ -557,7 +567,7 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
               Super Admin • Staff Management
             </h1>
             <p className="text-xs text-muted-foreground">
-              Add, update, search, and activate/deactivate hospital staff accounts.
+              Add, update, and safely deactivate or reactivate hospital staff accounts (preserves audit history).
             </p>
           </div>
         </div>
@@ -817,15 +827,6 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
                             >
                               <Key className="w-4 h-4" />
                             </button>
-                            {currentUser?.role === 'super_admin' && u.id !== currentUser.id && (
-                              <button
-                                onClick={() => handleDeleteUser(u)}
-                                title="Delete Staff Account"
-                                className="p-1.5 rounded-lg text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors cursor-pointer"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            )}
                           </div>
                         </td>
                       </tr>
@@ -1566,7 +1567,71 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
                 <button type="button" onClick={() => setShowUserModal(false)} className="flex-1 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl text-xs font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 cursor-pointer">Cancel</button>
                 <button type="submit" className="flex-1 py-2.5 bg-primary text-primary-foreground rounded-xl text-xs font-bold hover:bg-blue-700 transition-all cursor-pointer">{editingUser ? 'Save Staff Profile' : 'Create Staff'}</button>
               </div>
+
+              {editingUser && currentUser?.role === 'super_admin' && editingUser.id !== currentUser.id && !editingUser.is_active && (
+                <div className="pt-3 mt-2 border-t border-border flex items-center justify-between gap-3 text-[11px]">
+                  <span className="text-muted-foreground">
+                    Recommended: keep deactivated to preserve hospital audit history.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await handleDeleteUser(editingUser);
+                      setShowUserModal(false);
+                    }}
+                    className="inline-flex items-center gap-1 text-red-600 hover:text-red-700 font-semibold shrink-0 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Delete Unused Account
+                  </button>
+                </div>
+              )}
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Deactivate Staff Account Confirmation Modal */}
+      {deactivateTarget && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+          <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl border border-border w-full max-w-md p-6 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-full bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
+                  <XCircle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-base text-gray-900 dark:text-white">Deactivate Staff Account</h3>
+                  <p className="text-xs text-muted-foreground">{deactivateTarget.email}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDeactivateTarget(null)}
+                className="text-gray-400 hover:text-gray-600 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
+              Deactivating this account immediately revokes login and clinical access while preserving all historical consultations, prescriptions, billing records, and audit logs. You can reactivate it anytime.
+            </p>
+            <div className="flex gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setDeactivateTarget(null)}
+                className="flex-1 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl text-xs font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => executeToggleActive(deactivateTarget)}
+                className="flex-1 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold transition cursor-pointer"
+              >
+                Confirm Deactivate
+              </button>
+            </div>
           </div>
         </div>
       )}

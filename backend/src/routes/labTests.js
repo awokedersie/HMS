@@ -1,9 +1,17 @@
 const express = require('express');
 const router = express.Router();
+const pool = require('../config/database');
 const { authenticate, authorize } = require('../middleware/auth');
 const multer = require('multer');
 const upload = multer({ storage: multer.memoryStorage() });
 const labTestController = require('../controllers/labTestController');
+
+// Ensure legacy databases have workflow_status column on lab_tests
+pool.query(
+  `ALTER TABLE lab_tests ADD COLUMN IF NOT EXISTS workflow_status VARCHAR(40) NOT NULL DEFAULT 'ordered'`
+).catch((err) => {
+  console.warn('Lab tests schema check notice:', err.message);
+});
 
 // GET lab tests
 router.get('/', authenticate, labTestController.getLabTests);

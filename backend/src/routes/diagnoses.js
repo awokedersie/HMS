@@ -3,7 +3,7 @@ const router = express.Router();
 const pool = require('../config/database');
 const { authenticate, authorize } = require('../middleware/auth');
 
-router.get('/', authenticate, async (req, res) => {
+router.get('/', authenticate, authorize('doctor', 'nurse', 'admin', 'super_admin', 'hospital_manager', 'patient'), async (req, res) => {
   try {
     const { patient_id } = req.query;
     let query = `

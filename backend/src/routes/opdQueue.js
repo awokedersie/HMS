@@ -418,8 +418,15 @@ router.post('/', authenticate, authorize('receptionist', 'nurse', 'doctor', 'adm
     const { patient_id, encounter_id, department_id, doctor_id, consultation_room, priority } = req.body;
 
     if (!patient_id || !department_id) {
+      await client.query('ROLLBACK');
       return res.status(400).json({ success: false, message: 'patient_id and department_id are required' });
     }
+
+    // Serialize token generation per department and patient for today's queue
+    await client.query(
+      "SELECT pg_advisory_xact_lock(hashtext('opd_queue:' || $1::text || ':' || CURRENT_DATE::text))",
+      [department_id]
+    );
 
     // Check for existing active token today for this patient in this department
     const existing = await client.query(`
@@ -1098,7 +1105,7 @@ router.get('/settings', authenticate, async (req, res) => {
   }
 });
 
-router.put('/settings/:id', authenticate, authorize('admin', 'super_admin', 'hospital_manager'), async (req, res) => {
+router.put('/settings/:id', authenticate, authorize('admin', 'super_admin', 'hospital_manager', 'opd_coordinator'), async (req, res) => {
   try {
     const {
       appointment_duration_minutes,
@@ -1143,7 +1150,7 @@ router.put('/settings/:id', authenticate, authorize('admin', 'super_admin', 'hos
 });
 
 // ── 15. GET OPD Aggregated Reports ────────────────────────────────────────────
-router.get('/reports', authenticate, authorize('admin', 'super_admin', 'hospital_manager', 'doctor'), async (req, res) => {
+router.get('/reports', authenticate, authorize('admin', 'super_admin', 'hospital_manager', 'opd_coordinator', 'doctor'), async (req, res) => {
   try {
     const { startDate, endDate, departmentId } = req.query;
     const start = startDate || new Date().toISOString().slice(0, 10);

@@ -5,7 +5,7 @@ class LabTestModel {
     let query = `
       SELECT lt.*, p.first_name||' '||p.last_name AS patient_name,
         d.first_name||' '||d.last_name AS doctor_name,
-        lr.results, lr.is_abnormal, lr.result_date
+        lr.results, lr.reference_range, lr.is_abnormal, lr.result_date, lr.notes AS result_notes
       FROM lab_tests lt
       JOIN patients p ON lt.patient_id = p.id
       LEFT JOIN doctors d ON lt.doctor_id = d.id

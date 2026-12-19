@@ -9,7 +9,7 @@ const PERMISSIONS: Record<string, string[]> = {
   'patients:delete': ['super_admin'],
 
   // Doctors
-  'doctors:view':    ['super_admin','hospital_manager','receptionist','doctor','nurse'],
+  'doctors:view':    ['super_admin','hospital_manager','opd_coordinator','receptionist','doctor','nurse'],
   'doctors:create':  ['super_admin','hospital_manager'],
   'doctors:edit':    ['super_admin','hospital_manager'],
   'doctors:delete':  ['super_admin'],
@@ -63,8 +63,12 @@ const PERMISSIONS: Record<string, string[]> = {
   'payments:view':   ['super_admin','hospital_manager','cashier'],
   'payments:create': ['super_admin','cashier'],
 
-  // New portal access
+  // Reception & OPD Coordination
   'reception:view':    ['super_admin','hospital_manager','receptionist'],
+  'visit_history:view':['super_admin','hospital_manager','receptionist'],
+  'clinical_records:view': ['super_admin','hospital_manager','doctor','nurse'],
+  'opd_coordinator:view':   ['super_admin','hospital_manager','opd_coordinator'],
+  'opd_coordinator:assign': ['super_admin','hospital_manager','opd_coordinator'],
   'cashier:view':      ['super_admin','hospital_manager','cashier'],
   'insurance:view':    ['super_admin'],
   'blood_bank:view':   ['super_admin'],
@@ -84,7 +88,7 @@ const PERMISSIONS: Record<string, string[]> = {
   'inventory:edit':   ['super_admin','pharmacist'],
 
   // Reports
-  'reports:view':     ['super_admin','hospital_manager'],
+  'reports:view':     ['super_admin','hospital_manager','opd_coordinator'],
   'reports:revenue':  ['super_admin','hospital_manager','cashier'],
 
   // QR Scanner

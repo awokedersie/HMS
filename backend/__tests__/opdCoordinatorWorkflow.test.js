@@ -52,7 +52,8 @@ describe('OPD Coordinator Complete Clinical Workflow', () => {
       // 1. Patient check
       mockClient.query
         .mockResolvedValueOnce({}) // BEGIN
-        .mockResolvedValueOnce({ rows: [{ id: 42, first_name: 'Abebe', last_name: 'Bikila' }] }) // pat check
+        .mockResolvedValueOnce({ rows: [{ id: 42, first_name: 'Abebe', last_name: 'Bikila' }] }) // pat check FOR UPDATE
+        .mockResolvedValueOnce({ rows: [] }) // active encounter check
         .mockResolvedValueOnce({ rows: [{ id: 701, patient_id: 42, encounter_type: 'outpatient', status: 'REGISTERED' }] }) // insert enc
         .mockResolvedValueOnce({}) // update enc number
         .mockResolvedValueOnce({}) // workflow status history

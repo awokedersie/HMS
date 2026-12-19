@@ -47,7 +47,7 @@ async function getHydratedAlert(clientOrPool, alertId) {
 router.get(
   '/active',
   authenticate,
-  authorize('doctor', 'nurse', 'admin', 'super_admin', 'hospital_manager', 'receptionist'),
+  authorize('doctor', 'nurse', 'opd_coordinator', 'admin', 'super_admin', 'hospital_manager', 'receptionist'),
   async (req, res) => {
     try {
       // Auto-escalate alerts that have been unacknowledged for > 5 minutes

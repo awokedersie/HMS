@@ -170,6 +170,7 @@ app.use('/api/services', require('./routes/services'));
 app.use('/api/pharmacy', require('./routes/pharmacy'));
 app.use('/api/consultations', require('./routes/consultations'));
 app.use('/api/opd', require('./routes/opdQueue'));
+app.use('/api/opd-coordinator', require('./routes/opdCoordinator'));
 app.use('/api/referrals', auditLog, require('./routes/referrals'));
 app.use('/api/emergency', auditLog, require('./routes/emergency'));
 app.use('/api/documents', require('./routes/documents'));

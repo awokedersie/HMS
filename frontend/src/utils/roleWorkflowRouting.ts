@@ -19,6 +19,8 @@ export const getRolePatientWorkflowUrl = (role: string, patientId: number): stri
       return `/pharmacy?patient_id=${patientId}`;
     case 'cashier':
       return `/cashier-workflow?patient_id=${patientId}`;
+    case 'opd_coordinator':
+      return `/opd/smart-queue?patient_id=${patientId}`;
     case 'hospital_manager':
     case 'admin':
     case 'super_admin':
@@ -42,6 +44,8 @@ export const getRoleWorkflowLabel = (role: string): string => {
       return 'Pharmacy';
     case 'cashier':
       return 'Cashier Billing';
+    case 'opd_coordinator':
+      return 'OPD Coordinator Desk';
     default:
       return 'Patient Record';
   }

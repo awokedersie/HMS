@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Activity, ArrowUpRight, FileText, UserPlus,
-  Calendar, X, Clock, Search, Loader2, Eye,
+  Activity, ArrowRight, ArrowUpRight, FileText, UserPlus,
+  Calendar, X, Clock, Eye,
   RefreshCw, Users, QrCode, LayoutGrid
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -11,7 +11,6 @@ import {
 } from 'recharts';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
-import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import api from '../services/api';
 import WristbandScannerModal from '../components/WristbandScannerModal';
 import PatientRegistrationModal from '../components/PatientRegistrationModal';
@@ -39,6 +38,7 @@ interface Patient {
   emergency_contact_phone?: string;
   address?: string;
   insurance_number?: string;
+  created_at?: string;
 }
 
 interface Doctor {
@@ -66,35 +66,53 @@ interface EncounterItem {
   phone?: string;
   status: string;
   encounter_type?: string;
+  department_name?: string;
+  queue_token?: string;
   created_at?: string;
 }
 
 const statusStyles: Record<string, string> = {
-  registered: 'bg-slate-100 text-slate-700 border-slate-200',
-  waiting_for_triage: 'bg-amber-100 text-amber-800 border-amber-200',
-  in_triage: 'bg-blue-100 text-blue-800 border-blue-200',
-  triage_completed: 'bg-violet-100 text-violet-800 border-violet-200',
-  waiting_for_doctor: 'bg-purple-100 text-purple-800 border-purple-200',
-  in_consultation: 'bg-cyan-100 text-cyan-800 border-cyan-200',
-  services_ordered: 'bg-indigo-100 text-indigo-800 border-indigo-200',
-  billing_generated: 'bg-orange-100 text-orange-800 border-orange-200',
-  payment_pending: 'bg-yellow-100 text-yellow-800 border-yellow-200',
-  paid: 'bg-emerald-100 text-emerald-800 border-emerald-200',
-  completed: 'bg-green-100 text-green-800 border-green-200',
+  registered: 'bg-blue-50 text-blue-700 border-blue-200/70 dark:bg-blue-950/50 dark:text-blue-300',
+  waiting_for_triage: 'bg-blue-100/80 text-blue-700 border-blue-200/70 dark:bg-blue-950/50 dark:text-blue-300',
+  in_triage: 'bg-emerald-100/80 text-emerald-700 border-emerald-200/70 dark:bg-emerald-950/50 dark:text-emerald-300',
+  waiting_for_vitals: 'bg-teal-100/80 text-teal-700 border-teal-200/70 dark:bg-teal-950/50 dark:text-teal-300',
+  recording_vitals: 'bg-teal-100/80 text-teal-700 border-teal-200/70 dark:bg-teal-950/50 dark:text-teal-300',
+  vitals_completed: 'bg-sky-100/80 text-sky-700 border-sky-200/70 dark:bg-sky-950/50 dark:text-sky-300',
+  waiting_for_opd_coordinator: 'bg-sky-100/80 text-sky-700 border-sky-200/70 dark:bg-sky-950/50 dark:text-sky-300',
+  triage_completed: 'bg-violet-100/80 text-violet-700 border-violet-200/70 dark:bg-violet-950/50 dark:text-violet-300',
+  department_assigned: 'bg-purple-100/80 text-purple-700 border-purple-200/70 dark:bg-purple-950/50 dark:text-purple-300',
+  doctor_assigned: 'bg-purple-100/80 text-purple-700 border-purple-200/70 dark:bg-purple-950/50 dark:text-purple-300',
+  waiting_for_consultation: 'bg-purple-100/80 text-purple-700 border-purple-200/70 dark:bg-purple-950/50 dark:text-purple-300',
+  waiting_for_doctor: 'bg-purple-100/80 text-purple-700 border-purple-200/70 dark:bg-purple-950/50 dark:text-purple-300',
+  in_consultation: 'bg-indigo-100/80 text-indigo-700 border-indigo-200/70 dark:bg-indigo-950/50 dark:text-indigo-300',
+  services_ordered: 'bg-amber-100/80 text-amber-800 border-amber-200/70 dark:bg-amber-950/50 dark:text-amber-300',
+  billing_generated: 'bg-amber-100/80 text-amber-800 border-amber-200/70 dark:bg-amber-950/50 dark:text-amber-300',
+  payment_pending: 'bg-amber-100/80 text-amber-800 border-amber-200/70 dark:bg-amber-950/50 dark:text-amber-300',
+  paid: 'bg-emerald-100/80 text-emerald-700 border-emerald-200/70 dark:bg-emerald-950/50 dark:text-emerald-300',
+  completed: 'bg-emerald-100/80 text-emerald-700 border-emerald-200/70 dark:bg-emerald-950/50 dark:text-emerald-300',
+  discharged: 'bg-emerald-100/80 text-emerald-700 border-emerald-200/70 dark:bg-emerald-950/50 dark:text-emerald-300',
 };
 
 const statusLabels: Record<string, string> = {
-  registered: 'Registered',
-  waiting_for_triage: 'Waiting for Triage',
+  registered: 'Waiting',
+  waiting_for_triage: 'Waiting',
   in_triage: 'In Triage',
-  triage_completed: 'Triage Completed',
-  waiting_for_doctor: 'Waiting for Doctor',
-  in_consultation: 'In Consultation',
-  services_ordered: 'Services Ordered',
-  billing_generated: 'Billing Generated',
-  payment_pending: 'Payment Pending',
+  waiting_for_vitals: 'Waiting Vitals',
+  recording_vitals: 'In Vitals',
+  vitals_completed: 'Waiting OPD',
+  waiting_for_opd_coordinator: 'Waiting OPD',
+  triage_completed: 'In Triage',
+  department_assigned: 'Waiting Doctor',
+  doctor_assigned: 'Waiting Doctor',
+  waiting_for_consultation: 'Waiting Doctor',
+  waiting_for_doctor: 'Waiting Doctor',
+  in_consultation: 'In Consult',
+  services_ordered: 'Billing',
+  billing_generated: 'Billing',
+  payment_pending: 'Billing',
   paid: 'Paid',
   completed: 'Completed',
+  discharged: 'Completed',
 };
 
 const fallbackPatients: Patient[] = [
@@ -116,12 +134,23 @@ const fallbackInvoices: InvoiceSummary[] = [
   { id: 203, patient_name: 'Daniel Abebe', total_amount: 285, amount_paid: 0, status: 'pending', created_at: new Date().toISOString() },
 ];
 
-const formatTime = (value?: string) => {
-  if (!value) return 'Today';
+const formatShortDate = (value?: string) => {
+  if (!value) return '—';
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit' }).format(date);
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).format(date);
 };
+
+const formatVisitTypeLabel = (raw?: string) => {
+  const t = (raw || 'outpatient').toLowerCase().trim();
+  if (t.includes('follow')) return 'Follow-up';
+  if (t.includes('emerg')) return 'Emergency';
+  if (t.includes('inpat')) return 'Inpatient';
+  return 'OPD';
+};
+
+const getPatientInitials = (first?: string, last?: string) =>
+  `${(first || 'P')[0] || 'P'}${(last || '')[0] || ''}`.toUpperCase();
 
 const DONUT_COLORS = ['#2553D6', '#5B82F3', '#93B0FA', '#64748B', '#10B981', '#94A3B8'];
 
@@ -141,14 +170,9 @@ const ReceptionPage: React.FC = () => {
 
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
+  const apptSubmitLockRef = useRef(false);
 
-  // Global Patient Search Bar state
-  const [globalSearch, setGlobalSearch] = useState('');
-  const debouncedGlobalSearch = useDebouncedValue(globalSearch, 220);
-  const [searchResults, setSearchResults] = useState<Patient[]>([]);
-  const [searchingPatients, setSearchingPatients] = useState(false);
-
-  // Modals statecd 
+  // Modals state
   const [showRegModal, setShowRegModal] = useState(false);
   const [showApptModal, setShowApptModal] = useState(false);
   const [showScannerModal, setShowScannerModal] = useState(false);
@@ -169,46 +193,6 @@ const ReceptionPage: React.FC = () => {
   useEffect(() => {
     void fetchData();
   }, []);
-
-  useEffect(() => {
-    const q = debouncedGlobalSearch.trim();
-    if (!q) {
-      setSearchResults([]);
-      setSearchingPatients(false);
-      return;
-    }
-
-    let cancelled = false;
-    const runGlobalSearch = async () => {
-      setSearchingPatients(true);
-      try {
-        const res = await api.get(`/patients?search=${encodeURIComponent(q)}&limit=8`);
-        if (!cancelled) {
-          setSearchResults(res.data?.data?.patients || res.data?.patients || []);
-        }
-      } catch {
-        if (!cancelled) {
-          const lower = q.toLowerCase();
-          setSearchResults(
-            patients.filter(
-              (p) =>
-                `${p.first_name || ''} ${p.last_name || ''}`.toLowerCase().includes(lower) ||
-                String(p.id).includes(lower) ||
-                (p.mrn || '').toLowerCase().includes(lower) ||
-                (p.phone || '').toLowerCase().includes(lower)
-            )
-          );
-        }
-      } finally {
-        if (!cancelled) setSearchingPatients(false);
-      }
-    };
-
-    void runGlobalSearch();
-    return () => {
-      cancelled = true;
-    };
-  }, [debouncedGlobalSearch]);
 
   const showNotice = (type: 'success' | 'error', message: string) => {
     setNotice({ type, message });
@@ -264,19 +248,27 @@ const ReceptionPage: React.FC = () => {
   // ── Book Appointment Handler ────────────────────────────────────────────────
   const handleBookAppointment = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (apptSubmitLockRef.current || actionBusy === 'appointment') return;
     if (!apptForm.patientId || !apptForm.doctorId || !apptForm.appointmentDate) {
       showNotice('error', 'Please fill in Patient, Doctor, and Appointment Date');
       return;
     }
+    apptSubmitLockRef.current = true;
     setActionBusy('appointment');
     try {
       const fullDateTime = `${apptForm.appointmentDate}T${apptForm.appointmentTime}:00Z`;
-      await api.post('/appointments', {
-        patientId: Number(apptForm.patientId),
-        doctorId: Number(apptForm.doctorId),
-        appointmentDate: fullDateTime,
-        reason: apptForm.reason
-      });
+      const idemKey = `appt-${apptForm.patientId}-${apptForm.doctorId}-${fullDateTime}`;
+      await api.post(
+        '/appointments',
+        {
+          patientId: Number(apptForm.patientId),
+          doctorId: Number(apptForm.doctorId),
+          appointmentDate: fullDateTime,
+          reason: apptForm.reason,
+          idempotency_key: idemKey,
+        },
+        { headers: { 'X-Idempotency-Key': idemKey } }
+      );
 
       showNotice('success', 'Appointment booked successfully!');
       setShowApptModal(false);
@@ -286,6 +278,7 @@ const ReceptionPage: React.FC = () => {
       console.error('Failed to book appointment:', err);
       showNotice('error', err.response?.data?.message || 'Failed to schedule appointment');
     } finally {
+      apptSubmitLockRef.current = false;
       setActionBusy(null);
     }
   };
@@ -430,113 +423,6 @@ const ReceptionPage: React.FC = () => {
         </div>
       </div>
 
-      {/* ── Global Patient Search Bar ── */}
-      <div className="relative rounded-2xl bg-card border border-border p-3.5 shadow-2xs">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={globalSearch}
-              onChange={(e) => setGlobalSearch(e.target.value)}
-              placeholder="Global Patient Search — find any patient by name, MRN / ID, or phone number..."
-              className="w-full h-10 pl-10 pr-9 rounded-xl border border-border bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
-            />
-            {searchingPatients ? (
-              <Loader2 className="w-4 h-4 text-primary animate-spin absolute right-3 top-1/2 -translate-y-1/2" />
-            ) : globalSearch ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setGlobalSearch('');
-                  setSearchResults([]);
-                }}
-                aria-label="Clear patient search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-muted-foreground hover:text-foreground cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            ) : null}
-          </div>
-          <Link
-            to={globalSearch.trim() ? `/patients?search=${encodeURIComponent(globalSearch.trim())}` : '/patients'}
-            className="h-10 px-4 rounded-xl border border-border bg-secondary/50 hover:bg-secondary text-xs font-semibold text-foreground inline-flex items-center justify-center gap-1.5 shrink-0 transition"
-          >
-            <Users className="w-3.5 h-3.5 text-primary" />
-            <span>Open Full Directory</span>
-          </Link>
-        </div>
-
-        {globalSearch.trim() && (
-          <div className="mt-3 pt-3 border-t border-border">
-            {searchingPatients && searchResults.length === 0 ? (
-              <p className="text-xs text-muted-foreground py-2 px-1">Searching patients...</p>
-            ) : searchResults.length === 0 ? (
-              <div className="flex flex-wrap items-center justify-between gap-2 py-2 px-1">
-                <span className="text-xs text-muted-foreground">
-                  No matching patient found for &ldquo;{globalSearch.trim()}&rdquo;.
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setShowRegModal(true)}
-                  className="text-xs font-bold text-primary hover:underline cursor-pointer"
-                >
-                  + Register New Patient
-                </button>
-              </div>
-            ) : (
-              <div className="divide-y divide-border">
-                {searchResults.map((p) => (
-                  <div
-                    key={p.id}
-                    className="py-2.5 px-1 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-foreground truncate">
-                        {p.first_name} {p.last_name}
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        {p.mrn || `ID #${p.id}`} · {p.phone || 'No phone'}
-                        {p.blood_type ? ` · ${p.blood_type}` : ''}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1.5 flex-wrap shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => navigate(`/reception-workflow?patient_id=${p.id}`)}
-                        className="px-2.5 py-1.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <span>Open Intake</span>
-                        <ArrowUpRight className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setApptForm((prev) => ({ ...prev, patientId: String(p.id) }));
-                          setShowApptModal(true);
-                        }}
-                        className="px-2.5 py-1.5 rounded-lg border border-border bg-card hover:bg-secondary text-foreground text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <Calendar className="w-3.5 h-3.5 text-primary" />
-                        <span>Book Appt</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => navigate(`/patients/${p.id}`)}
-                        className="px-2.5 py-1.5 rounded-lg border border-border bg-card hover:bg-secondary text-foreground text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <Eye className="w-3.5 h-3.5 text-primary" />
-                        <span>Profile</span>
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-
       {/* ── 4 KPI Cards Row ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <StatisticCard
@@ -676,100 +562,167 @@ const ReceptionPage: React.FC = () => {
         </div>
       </div>
 
-      {/* ── Compact Recent Overview (Max 5 Rows Each) ── */}
+      {/* ── Recent Check-ins & Recent Patients (Side-by-Side Tables) ── */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div className="rounded-2xl bg-card border border-border p-5 shadow-2xs">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-base font-bold text-foreground tracking-tight">Recent Check-ins</h3>
-            <Link to="/reception-workflow" className="text-xs font-semibold text-primary hover:underline flex items-center gap-1">
-              <span>Open Queue</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-          <div className="rounded-xl border border-border bg-card overflow-hidden">
+        {/* Recent Check-ins */}
+        <div className="rounded-2xl bg-card border border-border shadow-2xs overflow-hidden flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between px-5 py-3">
+              <h3 className="text-base font-bold text-foreground tracking-tight">Recent Check-ins</h3>
+              <Link
+                to="/reception-workflow"
+                className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1"
+              >
+                <span>View All</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
             <div className="overflow-x-auto">
               <table className="w-full border-collapse">
                 <thead>
-                  <tr className="bg-primary text-primary-foreground">
-                    <th className="px-4 py-3 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Patient</th>
-                    <th className="px-4 py-3 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Type</th>
-                    <th className="px-4 py-3 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Status</th>
-                    <th className="px-4 py-3 text-right text-xs font-bold tracking-wide select-none whitespace-nowrap">Time</th>
+                  <tr className="bg-blue-50/90 dark:bg-slate-800/80 border-y border-slate-100 dark:border-border text-slate-700 dark:text-slate-200">
+                    <th className="px-4 py-2 text-left text-xs font-bold whitespace-nowrap">Patient</th>
+                    <th className="px-3 py-2 text-left text-xs font-bold whitespace-nowrap">Visit Type</th>
+                    <th className="px-3 py-2 text-left text-xs font-bold whitespace-nowrap">Department</th>
+                    <th className="px-3 py-2 text-left text-xs font-bold whitespace-nowrap">Queue No.</th>
+                    <th className="px-4 py-2 text-center text-xs font-bold whitespace-nowrap">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border text-xs">
-                  {checkinsPag.paginatedItems.map(item => (
-                    <tr key={item.id} className="hover:bg-primary/[0.03] transition-colors">
-                      <td className="px-4 py-3 font-semibold text-foreground truncate max-w-[160px]">
-                        {item.first_name || 'Patient'} {item.last_name || `#${item.patient_id}`}
+                <tbody className="divide-y divide-slate-100 dark:divide-border text-xs">
+                  {checkinsPag.paginatedItems.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="px-4 py-6 text-center text-muted-foreground">
+                        No recent check-ins found.
                       </td>
-                      <td className="px-4 py-3 text-muted-foreground capitalize">{item.encounter_type || 'outpatient'}</td>
-                      <td className="px-4 py-3">
-                        <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-bold ${statusStyles[normalizeStatus(item.status)] || 'bg-secondary text-foreground border-border'}`}>
-                          {statusLabels[normalizeStatus(item.status)] || item.status}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-right text-muted-foreground">{formatTime(item.created_at)}</td>
                     </tr>
-                  ))}
+                  ) : (
+                    checkinsPag.paginatedItems.map(item => {
+                      const norm = normalizeStatus(item.status);
+                      const queueNo = item.queue_token || `Q-${String(item.id).padStart(3, '0')}`;
+                      return (
+                        <tr key={item.id} className="hover:bg-primary/[0.025] transition-colors">
+                          <td className="px-4 py-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="w-7 h-7 rounded-full bg-gradient-to-br from-blue-100 to-sky-100 dark:from-blue-900/70 dark:to-sky-900/70 text-primary font-bold text-[10px] flex items-center justify-center shrink-0">
+                                {getPatientInitials(item.first_name, item.last_name)}
+                              </span>
+                              <span className="font-semibold text-foreground truncate max-w-[140px]">
+                                {item.first_name || 'Patient'} {item.last_name || `#${item.patient_id}`}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="px-3 py-2 text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                            {formatVisitTypeLabel(item.encounter_type)}
+                          </td>
+                          <td className="px-3 py-2 text-slate-600 dark:text-slate-300 truncate max-w-[130px]">
+                            {item.department_name || 'General OPD'}
+                          </td>
+                          <td className="px-3 py-2 font-bold text-foreground whitespace-nowrap font-mono">
+                            {queueNo}
+                          </td>
+                          <td className="px-4 py-2 text-center whitespace-nowrap">
+                            <span
+                              className={`inline-flex items-center justify-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                                statusStyles[norm] || 'bg-secondary text-foreground border-border'
+                              }`}
+                            >
+                              {statusLabels[norm] || item.status}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
                 </tbody>
               </table>
             </div>
-            <TablePagination
-              page={checkinsPag.page}
-              limit={checkinsPag.limit}
-              totalItems={checkinsPag.totalItems}
-              onPageChange={checkinsPag.setPage}
-              onLimitChange={checkinsPag.setLimit}
-              pageSizeOptions={[5, 10, 25]}
-              itemLabel="encounters"
-              roundedFooter={false}
-            />
           </div>
+          <TablePagination
+            page={checkinsPag.page}
+            limit={checkinsPag.limit}
+            totalItems={checkinsPag.totalItems}
+            onPageChange={checkinsPag.setPage}
+            onLimitChange={checkinsPag.setLimit}
+            pageSizeOptions={[5, 10, 25]}
+            itemLabel="check-ins"
+            roundedFooter={true}
+          />
         </div>
 
-        <div className="rounded-2xl bg-card border border-border p-5 shadow-2xs">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-base font-bold text-foreground tracking-tight">Recent Patients</h3>
-            <Link to="/patients" className="text-xs font-semibold text-primary hover:underline flex items-center gap-1">
-              <span>Full Directory</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-          <div className="rounded-xl border border-border bg-card overflow-hidden">
+        {/* Recent Patients */}
+        <div className="rounded-2xl bg-card border border-border shadow-2xs overflow-hidden flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between px-5 py-3">
+              <h3 className="text-base font-bold text-foreground tracking-tight">Recent Patients</h3>
+              <Link
+                to="/patients"
+                className="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1"
+              >
+                <span>View All</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
             <div className="overflow-x-auto">
               <table className="w-full border-collapse">
                 <thead>
-                  <tr className="bg-primary text-primary-foreground">
-                    <th className="px-4 py-3 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Name</th>
-                    <th className="px-4 py-3 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Phone</th>
-                    <th className="px-4 py-3 text-left text-xs font-bold tracking-wide select-none whitespace-nowrap">Blood</th>
+                  <tr className="bg-blue-50/90 dark:bg-slate-800/80 border-y border-slate-100 dark:border-border text-slate-700 dark:text-slate-200">
+                    <th className="px-4 py-2 text-left text-xs font-bold whitespace-nowrap">Patient ID</th>
+                    <th className="px-3 py-2 text-left text-xs font-bold whitespace-nowrap">Name</th>
+                    <th className="px-3 py-2 text-left text-xs font-bold whitespace-nowrap">Phone</th>
+                    <th className="px-3 py-2 text-left text-xs font-bold whitespace-nowrap">Registered On</th>
+                    <th className="px-4 py-2 text-center text-xs font-bold whitespace-nowrap">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border text-xs">
-                  {recentPatientsPag.paginatedItems.map(p => (
-                    <tr key={p.id} className="hover:bg-primary/[0.03] transition-colors">
-                      <td className="px-4 py-3 font-semibold text-foreground truncate max-w-[160px]">
-                        {p.first_name} {p.last_name}
+                <tbody className="divide-y divide-slate-100 dark:divide-border text-xs">
+                  {recentPatientsPag.paginatedItems.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="px-4 py-6 text-center text-muted-foreground">
+                        No recent patients found.
                       </td>
-                      <td className="px-4 py-3 text-muted-foreground font-mono">{p.phone || 'N/A'}</td>
-                      <td className="px-4 py-3 font-bold text-primary">{p.blood_type || '—'}</td>
                     </tr>
-                  ))}
+                  ) : (
+                    recentPatientsPag.paginatedItems.map(p => (
+                      <tr key={p.id} className="hover:bg-primary/[0.025] transition-colors">
+                        <td className="px-4 py-2 font-medium text-slate-600 dark:text-slate-300 font-mono whitespace-nowrap">
+                          {p.mrn || `PAT-${String(p.id).padStart(5, '0')}`}
+                        </td>
+                        <td className="px-3 py-2 font-semibold text-foreground truncate max-w-[140px]">
+                          {p.first_name} {p.last_name}
+                        </td>
+                        <td className="px-3 py-2 text-slate-600 dark:text-slate-300 whitespace-nowrap font-mono">
+                          {p.phone || '—'}
+                        </td>
+                        <td className="px-3 py-2 text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                          {formatShortDate(p.created_at)}
+                        </td>
+                        <td className="px-4 py-2 text-center">
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/patients/${p.id}`)}
+                            aria-label={`View ${p.first_name || ''} ${p.last_name || ''}`}
+                            className="inline-flex items-center justify-center w-8 h-6 rounded-full bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-900 text-primary transition cursor-pointer"
+                            title="View Patient Details"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
-            <TablePagination
-              page={recentPatientsPag.page}
-              limit={recentPatientsPag.limit}
-              totalItems={recentPatientsPag.totalItems}
-              onPageChange={recentPatientsPag.setPage}
-              onLimitChange={recentPatientsPag.setLimit}
-              pageSizeOptions={[5, 10, 25]}
-              itemLabel="patients"
-              roundedFooter={false}
-            />
           </div>
+          <TablePagination
+            page={recentPatientsPag.page}
+            limit={recentPatientsPag.limit}
+            totalItems={recentPatientsPag.totalItems}
+            onPageChange={recentPatientsPag.setPage}
+            onLimitChange={recentPatientsPag.setLimit}
+            pageSizeOptions={[5, 10, 25]}
+            itemLabel="patients"
+            roundedFooter={true}
+          />
         </div>
       </div>
 
@@ -779,6 +732,10 @@ const ReceptionPage: React.FC = () => {
         onClose={() => setShowRegModal(false)}
         showSendToTriageOption={true}
         defaultSendToTriage={true}
+        onSelectExistingPatient={(dup) => {
+          setShowRegModal(false);
+          navigate(getRolePatientWorkflowUrl(user?.role || 'receptionist', dup.id));
+        }}
         onSuccess={async ({ patient, sentToTriage }) => {
           const fullName = `${patient.first_name || ''} ${patient.last_name || ''}`.trim();
           const encMessage = sentToTriage ? ' Patient sent to triage!' : '';

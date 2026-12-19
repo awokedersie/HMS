@@ -2,10 +2,11 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const pool = require('../config/database');
 const { sendSuccess, sendError, handleAsync } = require('../utils/response');
+const { writeAuditLog } = require('../utils/auditLogger');
 
 const ACTOR_ROLES = [
   'super_admin', 'admin', 'receptionist', 'doctor', 'nurse',
-  'lab_technician', 'pharmacist', 'cashier', 'hospital_manager', 'patient'
+  'lab_technician', 'pharmacist', 'cashier', 'hospital_manager', 'opd_coordinator', 'patient'
 ];
 
 const getImageMimeType = (buffer) => {
@@ -327,7 +328,7 @@ const changePassword = handleAsync(async (req, res) => {
 // ── Change role (super_admin only) ───────────────────────────────────────────
 const changeRole = handleAsync(async (req, res) => {
   const { role } = req.body;
-  const validRoles = ['super_admin', 'admin', 'receptionist', 'doctor', 'nurse', 'lab_technician', 'pharmacist', 'cashier', 'hospital_manager', 'patient'];
+  const validRoles = ['super_admin', 'admin', 'receptionist', 'doctor', 'nurse', 'lab_technician', 'pharmacist', 'cashier', 'hospital_manager', 'opd_coordinator', 'patient'];
   if (!validRoles.includes(role)) return sendError(res, 'Invalid role', 400);
   await pool.query('UPDATE users SET role = $1, updated_at = NOW() WHERE id = $2', [role, req.params.userId]);
   sendSuccess(res, null, 'Role updated successfully');
@@ -335,23 +336,49 @@ const changeRole = handleAsync(async (req, res) => {
 
 // ── Toggle active status ──────────────────────────────────────────────────────
 const toggleActive = handleAsync(async (req, res) => {
-  if (parseInt(req.params.userId) === req.user.id) {
+  if (parseInt(req.params.userId, 10) === req.user.id) {
     return sendError(res, 'Cannot deactivate your own account', 400);
   }
+  const existingRes = await pool.query('SELECT id, email, role, is_active FROM users WHERE id = $1', [req.params.userId]);
+  if (!existingRes.rows.length) return sendError(res, 'User not found', 404);
+  const target = existingRes.rows[0];
+  if (target.role === 'super_admin' && req.user.role !== 'super_admin') {
+    return sendError(res, 'Only super administrators can deactivate or reactivate super admin accounts', 403);
+  }
+
   const result = await pool.query(
-    'UPDATE users SET is_active = NOT is_active, updated_at = NOW() WHERE id = $1 RETURNING id, email, is_active',
+    'UPDATE users SET is_active = NOT is_active, updated_at = NOW() WHERE id = $1 RETURNING id, email, role, is_active',
     [req.params.userId]
   );
   if (!result.rows.length) return sendError(res, 'User not found', 404);
-  const msg = result.rows[0].is_active ? 'Account activated' : 'Account deactivated';
-  sendSuccess(res, { user: result.rows[0] }, msg);
+  const updated = result.rows[0];
+
+  if (!updated.is_active) {
+    await pool.query(
+      'UPDATE doctors SET is_available = false, updated_at = NOW() WHERE user_id = $1',
+      [updated.id]
+    ).catch(() => {});
+  }
+
+  await writeAuditLog({
+    req,
+    res,
+    action: updated.is_active ? 'STAFF_REACTIVATED' : 'STAFF_DEACTIVATED',
+    entityType: 'user',
+    entityId: updated.id,
+    oldValues: { is_active: target.is_active, email: target.email, role: target.role },
+    newValues: { is_active: updated.is_active, email: updated.email, role: updated.role }
+  });
+
+  const msg = updated.is_active ? 'Account activated' : 'Account deactivated';
+  sendSuccess(res, { user: updated }, msg);
 });
 
 // ── 1-Click Role Switcher Demo Mode (Academic Defense & Evaluation) ─────────
 const demoSwitch = handleAsync(async (req, res) => {
   const { role } = req.body;
   const validRoles = [
-    'super_admin', 'admin', 'hospital_manager', 'doctor', 'nurse',
+    'super_admin', 'admin', 'hospital_manager', 'opd_coordinator', 'doctor', 'nurse',
     'receptionist', 'cashier', 'lab_technician', 'pharmacist', 'patient'
   ];
 
@@ -363,6 +390,7 @@ const demoSwitch = handleAsync(async (req, res) => {
     super_admin: 'superadmin@hospital.com',
     admin: 'admin@hospital.com',
     hospital_manager: 'manager@hospital.com',
+    opd_coordinator: 'opd.coordinator@hospital.com',
     doctor: 'doctor@hospital.com',
     nurse: 'nurse@hospital.com',
     receptionist: 'receptionist@hospital.com',

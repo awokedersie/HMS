@@ -6,6 +6,7 @@
 export const ROLE_DASHBOARD_ROUTES: Record<string, string> = {
   super_admin: '/dashboard',
   hospital_manager: '/dashboard',
+  opd_coordinator: '/opd-dashboard',
   doctor: '/doctor',
   nurse: '/nurse',
   receptionist: '/reception',

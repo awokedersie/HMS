@@ -25,6 +25,7 @@ const auditLog = async (req, res, next) => {
 
 async function logAuditEntry(req, res) {
   try {
+    if (res.locals && res.locals.auditLogged) return;
     const user = req.user;
     if (!user) return;
 
@@ -35,12 +36,13 @@ async function logAuditEntry(req, res) {
     }
 
     const entityType = getEntityTypeFromPath(requestPath);
-    const entityId = getEntityIdFromRequest(req);
+    const entityId = getEntityIdFromRequest(req, res);
 
     // Only log important actions
     const importantActions = [
-      'CREATE', 'UPDATE', 'DELETE', 'PAYMENT', 'REFUND', 
-      'DISPENSE', 'PRESCRIBE', 'ORDER', 'REGISTER', 'ADMIT'
+      'CREATE', 'UPDATE', 'DELETE', 'PAYMENT', 'REFUND',
+      'DISPENSE', 'PRESCRIBE', 'ORDER', 'REGISTER', 'ADMIT',
+      'CHECK_IN', 'HANDOFF', 'CANCEL', 'BOOK', 'RESCHEDULE'
     ];
 
     if (!importantActions.some(a => action.includes(a))) {
@@ -82,6 +84,10 @@ function getActionFromRequest(req) {
     if (path.includes('/payments')) return 'PAYMENT_CREATED';
     if (path.includes('/invoices')) return 'INVOICE_CREATED';
     if (path.includes('/patients')) return 'PATIENT_REGISTERED';
+    if (path.includes('/encounters') && path.includes('/send-to-triage')) return 'TRIAGE_HANDOFF';
+    if (path.includes('/encounters') && path.includes('/cancel')) return 'ENCOUNTER_CANCELLED';
+    if (path.includes('/encounters')) return 'ENCOUNTER_CHECK_IN';
+    if (path.includes('/appointments')) return 'APPOINTMENT_BOOKED';
     if (path.includes('/prescriptions')) return 'PRESCRIPTION_CREATED';
     if (path.includes('/lab-tests')) return 'LAB_TEST_ORDERED';
     if (path.includes('/admissions')) return 'PATIENT_ADMITTED';
@@ -91,6 +97,10 @@ function getActionFromRequest(req) {
   if (method === 'PUT' || method === 'PATCH') {
     if (path.includes('/payments')) return 'PAYMENT_UPDATED';
     if (path.includes('/invoices')) return 'INVOICE_UPDATED';
+    if (path.includes('/patients')) return 'PATIENT_UPDATED';
+    if (path.includes('/appointments') && path.includes('/cancel')) return 'APPOINTMENT_CANCELLED';
+    if (path.includes('/appointments') && path.includes('/reschedule')) return 'APPOINTMENT_RESCHEDULED';
+    if (path.includes('/appointments')) return 'APPOINTMENT_UPDATED';
     if (path.includes('/prescriptions')) return 'PRESCRIPTION_UPDATED';
     if (path.includes('/lab-tests')) return 'LAB_TEST_UPDATED';
     return 'UPDATE';
@@ -99,6 +109,7 @@ function getActionFromRequest(req) {
   if (method === 'DELETE') {
     if (path.includes('/payments')) return 'PAYMENT_DELETED';
     if (path.includes('/invoices')) return 'INVOICE_DELETED';
+    if (path.includes('/patients')) return 'PATIENT_DELETED';
     return 'DELETE';
   }
   
@@ -113,19 +124,28 @@ function getEntityTypeFromPath(path) {
   if (path.includes('/lab-tests')) return 'lab_test';
   if (path.includes('/encounters')) return 'encounter';
   if (path.includes('/admissions')) return 'admission';
+  if (path.includes('/appointments')) return 'appointment';
+  if (path.includes('/opd')) return 'opd_queue';
   if (path.includes('/users')) return 'user';
   return 'unknown';
 }
 
-function getEntityIdFromRequest(req) {
+function getEntityIdFromRequest(req, res) {
   // Try to get ID from URL params
-  if (req.params && req.params.id) return parseInt(req.params.id);
+  if (req.params && req.params.id) return parseInt(req.params.id, 10) || null;
   if (req.params && req.params.receiptNumber) return req.params.receiptNumber;
   
   // Try to get ID from request body
-  if (req.body && req.body.id) return parseInt(req.body.id);
-  if (req.body && req.body.invoice_id) return parseInt(req.body.invoice_id);
-  if (req.body && req.body.patient_id) return parseInt(req.body.patient_id);
+  if (req.body && req.body.id) return parseInt(req.body.id, 10) || null;
+  if (req.body && req.body.invoice_id) return parseInt(req.body.invoice_id, 10) || null;
+  if (req.body && req.body.patient_id) return parseInt(req.body.patient_id, 10) || null;
+
+  // Fallback to created entity ID in response payload (e.g. POST creations)
+  const respData = res?.locals?.responseData?.data || res?.locals?.responseData;
+  const candidate = respData?.id ?? respData?.patient?.id ?? respData?.encounter?.id ?? respData?.appointment?.id;
+  if (candidate !== undefined && candidate !== null && Number.isFinite(Number(candidate))) {
+    return Number(candidate);
+  }
   
   return null;
 }

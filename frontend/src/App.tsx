@@ -84,6 +84,18 @@ const PatientQRScannerPage = lazy(() => import('./pages/PatientQRScannerPage'));
 const PatientQRAuditDashboard = lazy(() => import('./pages/PatientQRAuditDashboard'));
 const MyProfilePage = lazy(() => import('./pages/MyProfilePage'));
 const ChangePasswordPage = lazy(() => import('./pages/ChangePasswordPage'));
+const OPDDashboardPage = lazy(() => import('./pages/opd/OPDDashboardPage'));
+const ReceptionVisitHistoryPage = lazy(() => import('./pages/ReceptionVisitHistoryPage'));
+const OPDSmartQueuePage = lazy(() => import('./pages/opd/OPDSmartQueuePage'));
+const OPDVitalsCompletedPage = lazy(() => import('./pages/opd/OPDVitalsCompletedPage'));
+const OPDAssignmentPage = lazy(() => import('./pages/opd/OPDAssignmentPage'));
+const OPDDoctorQueuesPage = lazy(() => import('./pages/opd/OPDDoctorQueuesPage'));
+const OPDDepartmentOverviewPage = lazy(() => import('./pages/opd/OPDDepartmentOverviewPage'));
+const OPDDoctorAvailabilityPage = lazy(() => import('./pages/opd/OPDDoctorAvailabilityPage'));
+const OPDStaffRosterPage = lazy(() => import('./pages/opd/OPDStaffRosterPage'));
+const OPDReportsPage = lazy(() => import('./pages/opd/OPDReportsPage'));
+const OPDOperationalAnalyticsPage = lazy(() => import('./pages/opd/OPDOperationalAnalyticsPage'));
+const OPDAssignmentAuditPage = lazy(() => import('./pages/opd/OPDAssignmentAuditPage'));
 
 // ── Role permission map ──────────────────────────────────────────────────────
 const ALL_PAGES = [
@@ -93,9 +105,12 @@ const ALL_PAGES = [
   'departments-admin', 'cashier', 'cashier-dashboard', 'insurance', 'blood-bank', 'audit', 'radiology',
   'finance-reports', 'patient-portal', 'reception-workflow', 'triage', 'nurse',
   'consultation', 'lab-dashboard', 'pharmacy', 'cashier-workflow',
-  'services-admin', 'shifts', 'queue-management', 'qr-scanner', 'qr-audit',
+  'services-admin', 'shifts', 'queue-management', 'qr-scanner', 'qr-audit', 'visit-history',
   'birth-certificates', 'death-certificates', 'scholarships', 'specializations',
-  'training', 'board-members', 'board-meetings', 'board-reports'
+  'training', 'board-members', 'board-meetings', 'board-reports',
+  'opd-dashboard', 'opd-smart-queue', 'opd-vitals-completed', 'opd-assignment',
+  'opd-doctor-queues', 'opd-departments', 'opd-doctor-availability',
+  'opd-staff-roster', 'opd-reports', 'opd-analytics', 'opd-assignment-audit'
 ];
 
 const ROLE_PERMISSIONS: Record<string, string[]> = {
@@ -112,10 +127,36 @@ const ROLE_PERMISSIONS: Record<string, string[]> = {
     'services-admin',
     'shifts',
     'qr-scanner',
+    'visit-history',
+    'opd-dashboard',
+    'opd-smart-queue',
+    'opd-vitals-completed',
+    'opd-assignment',
+    'opd-doctor-queues',
+    'opd-departments',
+    'opd-doctor-availability',
+    'opd-staff-roster',
+    'opd-reports',
+    'opd-analytics',
+    'opd-assignment-audit',
     'birth-certificates', 'death-certificates', 'scholarships', 'specializations',
     'training', 'board-members', 'board-meetings', 'board-reports'
   ],
-  receptionist:     ['dashboard', 'patients', 'appointments', 'admissions', 'reception', 'reception-workflow', 'vitals', 'queue-management', 'qr-scanner'],
+  opd_coordinator: [
+    'opd-dashboard',
+    'opd-smart-queue',
+    'opd-vitals-completed',
+    'opd-assignment',
+    'opd-doctor-queues',
+    'opd-departments',
+    'opd-doctor-availability',
+    'opd-staff-roster',
+    'opd-reports',
+    'opd-analytics',
+    'opd-assignment-audit',
+    'queue-management'
+  ],
+  receptionist:     ['dashboard', 'patients', 'visit-history', 'appointments', 'admissions', 'reception', 'reception-workflow', 'vitals', 'queue-management', 'qr-scanner'],
   doctor:           ['dashboard', 'shifts', 'doctor-dashboard', 'patients', 'doctors', 'appointments', 'vitals', 'prescriptions', 'lab-tests', 'admissions', 'radiology', 'consultation', 'medicines', 'queue-management', 'qr-scanner'],
   nurse:            ['dashboard', 'shifts', 'patients', 'appointments', 'vitals', 'admissions', 'beds', 'triage', 'nurse', 'queue-management', 'qr-scanner'],
   lab_technician:   ['dashboard', 'shifts', 'lab-tests', 'lab-dashboard', 'patients', 'qr-scanner'],
@@ -300,19 +341,60 @@ function App() {
             <Route path="reception-workflow" element={
               <ProtectedRoute page="reception-workflow"><ReceptionistWorkflow /></ProtectedRoute>
             } />
+            <Route path="visit-history" element={
+              <ProtectedRoute page="visit-history"><ReceptionVisitHistoryPage /></ProtectedRoute>
+            } />
             <Route path="nurse" element={
               <ProtectedRoute page="nurse"><TriageDashboard /></ProtectedRoute>
             } />
             <Route path="triage" element={
               <ProtectedRoute page="triage"><TriageDashboard /></ProtectedRoute>
             } />
-            <Route path="assignment" element={<DefaultLandingRoute />} />
-            <Route path="opd-coordinator" element={<DefaultLandingRoute />} />
+            <Route path="opd-coordinator" element={
+              <ProtectedRoute page="opd-dashboard"><OPDDashboardPage /></ProtectedRoute>
+            } />
             <Route path="queue-management" element={
               <ProtectedRoute page="queue-management"><QueueCommandCenter /></ProtectedRoute>
             } />
-            <Route path="opd" element={<DefaultLandingRoute />} />
-            <Route path="opd-dashboard" element={<DefaultLandingRoute />} />
+            <Route path="opd" element={
+              <ProtectedRoute page="opd-dashboard"><OPDDashboardPage /></ProtectedRoute>
+            } />
+            <Route path="opd-dashboard" element={
+              <ProtectedRoute page="opd-dashboard"><OPDDashboardPage /></ProtectedRoute>
+            } />
+            <Route path="opd/smart-queue" element={
+              <ProtectedRoute page="opd-smart-queue"><OPDSmartQueuePage /></ProtectedRoute>
+            } />
+            <Route path="opd/vitals-completed" element={
+              <ProtectedRoute page="opd-vitals-completed"><OPDVitalsCompletedPage /></ProtectedRoute>
+            } />
+            <Route path="opd/assignment" element={
+              <ProtectedRoute page="opd-assignment"><OPDAssignmentPage /></ProtectedRoute>
+            } />
+            <Route path="assignment" element={
+              <ProtectedRoute page="opd-assignment"><OPDAssignmentPage /></ProtectedRoute>
+            } />
+            <Route path="opd/doctor-queues" element={
+              <ProtectedRoute page="opd-doctor-queues"><OPDDoctorQueuesPage /></ProtectedRoute>
+            } />
+            <Route path="opd/departments" element={
+              <ProtectedRoute page="opd-departments"><OPDDepartmentOverviewPage /></ProtectedRoute>
+            } />
+            <Route path="opd/doctor-availability" element={
+              <ProtectedRoute page="opd-doctor-availability"><OPDDoctorAvailabilityPage /></ProtectedRoute>
+            } />
+            <Route path="opd/staff-roster" element={
+              <ProtectedRoute page="opd-staff-roster"><OPDStaffRosterPage /></ProtectedRoute>
+            } />
+            <Route path="opd/reports" element={
+              <ProtectedRoute page="opd-reports"><OPDReportsPage /></ProtectedRoute>
+            } />
+            <Route path="opd/analytics" element={
+              <ProtectedRoute page="opd-analytics"><OPDOperationalAnalyticsPage /></ProtectedRoute>
+            } />
+            <Route path="opd/assignment-audit" element={
+              <ProtectedRoute page="opd-assignment-audit"><OPDAssignmentAuditPage /></ProtectedRoute>
+            } />
             <Route path="consultation" element={
               <ProtectedRoute page="consultation"><DoctorConsultationPage /></ProtectedRoute>
             } />

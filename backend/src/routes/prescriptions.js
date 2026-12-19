@@ -36,7 +36,7 @@ const prescriptionUpdateRules = [
 ];
 
 // ── 1. GET all prescriptions (with rich stock availability, status filters & search) ─
-router.get('/', authenticate, async (req, res) => {
+router.get('/', authenticate, authorize('doctor', 'nurse', 'pharmacist', 'admin', 'super_admin', 'hospital_manager', 'patient'), async (req, res) => {
   try {
     const { patient_id, is_dispensed, status, search } = req.query;
 
@@ -186,9 +186,15 @@ router.get('/dispensations/history', authenticate, authorize('pharmacist', 'admi
 });
 
 // ── 3. GET detailed prescription view (with inventory batches & history) ───
-router.get('/:id', authenticate, async (req, res) => {
+router.get('/:id', authenticate, authorize('doctor', 'nurse', 'pharmacist', 'admin', 'super_admin', 'hospital_manager', 'patient'), async (req, res) => {
   try {
     const details = await dispensingService.getPrescriptionDetails(req.params.id);
+    if (req.user.role === 'patient') {
+      const pat = await pool.query('SELECT id FROM patients WHERE user_id=$1', [req.user.id]);
+      if (!pat.rows.length || details?.prescription?.patient_id !== pat.rows[0].id) {
+        return res.status(403).json({ success: false, message: 'Access denied' });
+      }
+    }
     res.json({ success: true, data: details });
   } catch (err) {
     const status = err.statusCode || 500;

@@ -71,8 +71,8 @@ const vitalFields = [
 const vitalUpdateFields = vitalFields.slice(1); // patient_id not required on update
 
 
-// GET vitals — doctors & nurses see all; patients see only their own
-router.get('/', authenticate, async (req, res) => {
+// GET vitals — clinical staff & OPD Coordinator see scoped records; patients see only their own
+router.get('/', authenticate, authorize('doctor', 'nurse', 'opd_coordinator', 'admin', 'super_admin', 'hospital_manager', 'patient'), async (req, res) => {
   try {
     const { patient_id, limit = 50 } = req.query;
     let query = `

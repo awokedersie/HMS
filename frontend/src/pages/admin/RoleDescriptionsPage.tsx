@@ -190,7 +190,7 @@ const HOSPITAL_ROLES: RoleInfo[] = [
     keyPermissions: [
       'Patient Directory (Register & View Demographic Records)',
       'Appointment Scheduling (Create, Reschedule, Cancel)',
-      'Reception & Intake Desk Queue Routing',
+      'Patient Intake Queue Routing',
       'Patient Verification & Medical Record Lookup',
       'Read-Only Access to Non-Clinical Patient Information'
     ],

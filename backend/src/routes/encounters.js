@@ -28,6 +28,12 @@ const { authenticate, authorize } = require('../middleware/auth');
 const billing = require('../services/billingService');
 const socketService = require('../services/socketService');
 const patientAssignment = require('../services/patientAssignmentService');
+const { writeAuditLog } = require('../utils/auditLogger');
+const {
+  claimIdempotencyKey,
+  completeIdempotencyKey,
+  releaseIdempotencyKey
+} = require('../utils/idempotency');
 
 function toNullableNumber(value) {
   if (value === undefined || value === null || value === '') return null;
@@ -147,17 +153,73 @@ async function transitionStatus(client, encounterId, toStatus, userId, notes = n
 
 // ══════════════════════════════════════════════════════════════
 // 1. RECEPTIONIST: CREATE ENCOUNTER (REGISTERED)
+//    Includes row-level patient lock (FOR UPDATE) + active-visit
+//    duplicate guard + idempotency protection for concurrent check-in.
 // ══════════════════════════════════════════════════════════════
 router.post('/', authenticate, authorize('receptionist', 'admin', 'super_admin'), async (req, res) => {
+  const { patient_id, encounter_type = 'outpatient', idempotency_key } = req.body;
+  if (!patient_id) return res.status(400).json({ success: false, message: 'patient_id is required' });
+
+  const effectiveIdemKey = req.get('X-Idempotency-Key') || idempotency_key || null;
+  const idem = claimIdempotencyKey('encounter_checkin', req.user?.id, effectiveIdemKey);
+  if (idem.conflict) {
+    if (idem.reason === 'in_progress') {
+      return res.status(409).json({
+        success: false,
+        code: 'SUBMISSION_IN_PROGRESS',
+        message: 'Check-in is already being processed for this visit. Please wait.'
+      });
+    }
+    return res.status(409).json({
+      success: false,
+      code: 'DUPLICATE_SUBMISSION',
+      message: 'Duplicate check-in blocked: this visit was already created.',
+      data: idem.data || undefined
+    });
+  }
+
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const { patient_id, encounter_type = 'outpatient' } = req.body;
-    if (!patient_id) return res.status(400).json({ success: false, message: 'patient_id is required' });
 
-    // Strict Rule: Receptionist never assigns departments or doctors
-    const pat = await client.query('SELECT id, first_name, last_name FROM patients WHERE id = $1', [patient_id]);
-    if (!pat.rows.length) return res.status(404).json({ success: false, message: 'Patient not found' });
+    // Lock the patient row so concurrent receptionists cannot create duplicate visits simultaneously
+    const pat = await client.query(
+      'SELECT id, first_name, last_name FROM patients WHERE id = $1 FOR UPDATE',
+      [patient_id]
+    );
+    if (!pat.rows.length) {
+      await client.query('ROLLBACK');
+      releaseIdempotencyKey(idem.compositeKey);
+      return res.status(404).json({ success: false, message: 'Patient not found' });
+    }
+
+    // Prevent concurrent or double check-in when an active uncompleted visit exists
+    const activeCheck = await client.query(
+      `SELECT id, encounter_number, encounter_type, status, created_at
+       FROM patient_encounters
+       WHERE patient_id = $1
+         AND UPPER(COALESCE(status, '')) NOT IN (
+           'COMPLETED', 'DISCHARGED', 'CANCELLED', 'PAID', 'NO_SHOW', 'REFERRED'
+         )
+       ORDER BY created_at DESC
+       LIMIT 1`,
+      [patient_id]
+    );
+
+    if (activeCheck?.rows?.length) {
+      const existingEnc = activeCheck.rows[0];
+      await client.query('ROLLBACK');
+      releaseIdempotencyKey(idem.compositeKey);
+      const patientName = `${pat.rows[0].first_name || ''} ${pat.rows[0].last_name || ''}`.trim();
+      const encLabel = existingEnc.encounter_number || `#${existingEnc.id}`;
+      const statusLabel = String(existingEnc.status || 'active').replace(/_/g, ' ');
+      return res.status(409).json({
+        success: false,
+        code: 'DUPLICATE_ACTIVE_ENCOUNTER',
+        message: `Concurrent or duplicate check-in blocked: ${patientName || 'Patient'} already has an active visit (${encLabel} — ${statusLabel}).`,
+        data: { existingEncounter: existingEnc }
+      });
+    }
 
     // Create encounter in REGISTERED state
     const enc = await client.query(
@@ -195,9 +257,27 @@ router.post('/', authenticate, authorize('receptionist', 'admin', 'super_admin')
     }
 
     await client.query('COMMIT');
+    completeIdempotencyKey(idem.compositeKey, { encounter, invoice: autoInvoice });
+
+    await writeAuditLog({
+      req,
+      res,
+      action: 'ENCOUNTER_CHECK_IN',
+      entityType: 'encounter',
+      entityId: encounter.id,
+      newValues: {
+        patient_id: encounter.patient_id,
+        patient_name: `${pat.rows[0].first_name || ''} ${pat.rows[0].last_name || ''}`.trim(),
+        encounter_number: encounter.encounter_number,
+        encounter_type: encounter.encounter_type,
+        status: encounter.status || 'REGISTERED'
+      }
+    });
+
     res.status(201).json({ success: true, data: { encounter, invoice: autoInvoice } });
   } catch (err) {
     await client.query('ROLLBACK');
+    releaseIdempotencyKey(idem.compositeKey);
     console.error('Create encounter error:', err);
     res.status(500).json({ success: false, message: 'Unable to create encounter' });
   } finally { client.release(); }
@@ -210,16 +290,44 @@ router.post('/:id/send-to-triage', authenticate, authorize('receptionist', 'admi
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const enc = await client.query('SELECT * FROM patient_encounters WHERE id = $1', [req.params.id]);
-    if (!enc.rows.length) return res.status(404).json({ success: false, message: 'Encounter not found' });
+    const enc = await client.query('SELECT * FROM patient_encounters WHERE id = $1 FOR UPDATE', [req.params.id]);
+    if (!enc.rows.length) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'Encounter not found' });
+    }
     
-    const curStatus = (enc.rows[0].status || '').toUpperCase();
+    const row = enc.rows[0];
+    const curStatus = (row.status || '').toUpperCase();
+    if (curStatus === 'WAITING_FOR_TRIAGE' || curStatus === 'IN_TRIAGE') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        success: false,
+        code: 'ALREADY_IN_TRIAGE',
+        message: `Duplicate handoff prevented: visit ${row.encounter_number || '#' + row.id} has already been sent to triage.`
+      });
+    }
     if (curStatus !== 'REGISTERED') {
-      return res.status(400).json({ success: false, message: `Cannot send to triage from status: ${enc.rows[0].status}` });
+      await client.query('ROLLBACK');
+      return res.status(400).json({ success: false, message: `Cannot send to triage from status: ${row.status}` });
     }
 
     await transitionStatus(client, req.params.id, 'WAITING_FOR_TRIAGE', req.user.id, 'Sent to triage by receptionist');
     await client.query('COMMIT');
+
+    await writeAuditLog({
+      req,
+      res,
+      action: 'TRIAGE_HANDOFF',
+      entityType: 'encounter',
+      entityId: row.id,
+      oldValues: { status: row.status },
+      newValues: {
+        status: 'WAITING_FOR_TRIAGE',
+        encounter_number: row.encounter_number,
+        patient_id: row.patient_id
+      }
+    });
+
     res.json({ success: true, message: 'Patient sent to triage queue' });
   } catch (err) {
     await client.query('ROLLBACK');
@@ -227,6 +335,92 @@ router.post('/:id/send-to-triage', authenticate, authorize('receptionist', 'admi
     res.status(500).json({ success: false, message: 'Server error' });
   } finally { client.release(); }
 });
+
+// ══════════════════════════════════════════════════════════════
+// 2b. CANCEL ENCOUNTER (Visit Cancellation with Audit Trail)
+// ══════════════════════════════════════════════════════════════
+router.post(
+  '/:id/cancel',
+  authenticate,
+  authorize('receptionist', 'opd_coordinator', 'nurse', 'doctor', 'admin', 'super_admin', 'hospital_manager'),
+  async (req, res) => {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const enc = await client.query('SELECT * FROM patient_encounters WHERE id = $1 FOR UPDATE', [req.params.id]);
+      if (!enc.rows.length) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ success: false, message: 'Encounter not found' });
+      }
+
+      const row = enc.rows[0];
+      const curStatus = (row.status || '').toUpperCase();
+      const encLabel = row.encounter_number || `#${row.id}`;
+
+      if (curStatus === 'CANCELLED') {
+        await client.query('ROLLBACK');
+        return res.status(409).json({
+          success: false,
+          code: 'ALREADY_CANCELLED',
+          message: `Visit ${encLabel} is already cancelled.`
+        });
+      }
+
+      if (['COMPLETED', 'DISCHARGED', 'PAID'].includes(curStatus)) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({
+          success: false,
+          message: `Cannot cancel visit ${encLabel} because it is already ${String(row.status).toLowerCase()}.`
+        });
+      }
+
+      if (req.user.role === 'receptionist' && !['REGISTERED', 'WAITING_FOR_TRIAGE'].includes(curStatus)) {
+        await client.query('ROLLBACK');
+        return res.status(403).json({
+          success: false,
+          message: 'Receptionists can only cancel visits before clinical triage begins (Registered or Waiting for Triage).'
+        });
+      }
+
+      const reason = String(req.body?.reason || '').trim().slice(0, 500) || 'Cancelled at reception desk';
+      await transitionStatus(client, req.params.id, 'cancelled', req.user.id, `Visit cancelled: ${reason}`);
+
+      await client.query(
+        `UPDATE opd_queues
+         SET status = 'cancelled', updated_at = NOW()
+         WHERE encounter_id = $1 AND status IN ('waiting', 'next', 'called')`,
+        [req.params.id]
+      );
+
+      await client.query('COMMIT');
+
+      await writeAuditLog({
+        req,
+        res,
+        action: 'ENCOUNTER_CANCELLED',
+        entityType: 'encounter',
+        entityId: row.id,
+        oldValues: { status: row.status },
+        newValues: {
+          status: 'cancelled',
+          reason,
+          encounter_number: row.encounter_number,
+          patient_id: row.patient_id
+        }
+      });
+
+      res.json({
+        success: true,
+        message: `Visit ${encLabel} cancelled successfully.`,
+        data: { encounter_id: row.id, status: 'cancelled', reason }
+      });
+    } catch (err) {
+      await client.query('ROLLBACK');
+      console.error('Cancel encounter error:', err);
+      res.status(500).json({ success: false, message: 'Unable to cancel visit' });
+    } finally { client.release(); }
+  }
+);
 
 // ══════════════════════════════════════════════════════════════
 // 3. TRIAGE NURSE: TRIAGE QUEUE
@@ -686,7 +880,7 @@ router.post('/:id/vitals', authenticate,
 // After assignment: sends patient to doctor consultation queue (WAITING_FOR_CONSULTATION).
 // ══════════════════════════════════════════════════════════════
 router.get('/opd-coordinator-queue', authenticate,
-  authorize('admin', 'super_admin', 'hospital_manager', 'nurse'), async (req, res) => {
+  authorize('opd_coordinator', 'admin', 'super_admin', 'hospital_manager'), async (req, res) => {
   try {
     const result = await pool.query(`
       SELECT pe.*,
@@ -736,7 +930,7 @@ router.get('/opd-coordinator-queue', authenticate,
 
 // Alias for assignment queue
 router.get('/assignment-queue', authenticate,
-  authorize('admin', 'super_admin', 'hospital_manager', 'nurse'), async (req, res) => {
+  authorize('opd_coordinator', 'admin', 'super_admin', 'hospital_manager'), async (req, res) => {
   try {
     const result = await pool.query(`
       SELECT pe.*,
@@ -870,6 +1064,30 @@ async function handleCoordinatorAssignment(req, res) {
 
     await client.query('COMMIT');
 
+    // Best-effort immutable OPD assignment history & audit logging (non-blocking)
+    try {
+      const prevAssign = existingAssign.rows[0] || {};
+      const histAction = prevAssign.doctor_id ? 'reassigned' : 'assigned';
+      await pool.query(
+        `INSERT INTO opd_assignment_history
+           (encounter_id, patient_id, action, from_department_id, from_doctor_id, to_department_id, to_doctor_id, reason, performed_by, performed_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())`,
+        [req.params.id, enc.rows[0].patient_id, histAction, prevAssign.department_id || null, prevAssign.doctor_id || null, department_id, doctor_id, notes || 'Assigned via OPD Coordinator', req.user.id]
+      );
+      await pool.query(
+        `INSERT INTO opd_audit_logs (actor_user_id, action, entity_type, entity_id, old_values, new_values, reason, created_at)
+         VALUES ($1, $2, 'opd_assignment', $3, $4, $5, $6, NOW())`,
+        [
+          req.user.id,
+          histAction === 'reassigned' ? 'OPD_PATIENT_REASSIGNED' : 'OPD_PATIENT_ASSIGNED',
+          req.params.id,
+          prevAssign.doctor_id ? JSON.stringify(prevAssign) : null,
+          JSON.stringify({ department_id, doctor_id }),
+          notes || null
+        ]
+      );
+    } catch (_) {}
+
     // Broadcast real-time socket event for doctor queue update
     try {
       socketService.broadcast('patient:assigned', {
@@ -903,16 +1121,16 @@ async function handleCoordinatorAssignment(req, res) {
 
 // Routes for assignment:
 router.post('/:id/coordinator-assign', authenticate,
-  authorize('admin', 'super_admin', 'hospital_manager', 'nurse'), handleCoordinatorAssignment);
+  authorize('opd_coordinator', 'admin', 'super_admin', 'hospital_manager'), handleCoordinatorAssignment);
 
 router.post('/:id/assign', authenticate,
-  authorize('admin', 'super_admin', 'hospital_manager', 'nurse'), handleCoordinatorAssignment);
+  authorize('opd_coordinator', 'admin', 'super_admin', 'hospital_manager'), handleCoordinatorAssignment);
 
 // ══════════════════════════════════════════════════════════════
 // 7. DOCTOR CONSULTATION QUEUE
 // ══════════════════════════════════════════════════════════════
 router.get('/doctor-queue', authenticate,
-  authorize('doctor', 'admin', 'super_admin', 'hospital_manager'), async (req, res) => {
+  authorize('doctor', 'opd_coordinator', 'admin', 'super_admin', 'hospital_manager'), async (req, res) => {
   try {
     let doctorId = req.query.doctor_id;
     if (req.user.role === 'doctor') {
@@ -1140,6 +1358,72 @@ router.post('/:id/complete-consultation', authenticate,
 });
 
 // ══════════════════════════════════════════════════════════════
+// 9b. PATIENT VISIT HISTORY (Role-safe non-clinical summary for Receptionist & Staff)
+// ══════════════════════════════════════════════════════════════
+router.get('/patient/:patientId/visit-history', authenticate, authorize('receptionist', 'doctor', 'nurse', 'admin', 'super_admin', 'hospital_manager', 'opd_coordinator', 'opd_manager'), async (req, res) => {
+  try {
+    const patientId = parseInt(req.params.patientId, 10);
+    if (!Number.isInteger(patientId) || patientId <= 0) {
+      return res.status(400).json({ success: false, message: 'Invalid patient ID' });
+    }
+
+    const canViewDoctor = req.user.role !== 'cashier';
+
+    const result = await pool.query(`
+      SELECT pe.id,
+             pe.encounter_number,
+             pe.patient_id,
+             p.first_name || ' ' || p.last_name AS patient_name,
+             CONCAT('PAT-', LPAD(p.id::text, 4, '0')) AS patient_mrn,
+             pe.encounter_type,
+             pe.status,
+             pe.created_at AS visit_date,
+             pe.updated_at,
+             COALESCE(d.name, 'General OPD') AS department_name${
+               canViewDoctor
+                 ? `, NULLIF(TRIM(COALESCE(dr.first_name, '') || ' ' || COALESCE(dr.last_name, '')), '') AS doctor_name`
+                 : ''
+             }
+      FROM patient_encounters pe
+      JOIN patients p ON p.id = pe.patient_id
+      LEFT JOIN LATERAL (
+        SELECT department_id${canViewDoctor ? ', doctor_id' : ''} FROM encounter_assignments
+        WHERE encounter_id = pe.id
+        ORDER BY id DESC
+        LIMIT 1
+      ) ea ON true
+      LEFT JOIN departments d ON d.id = ea.department_id
+      ${canViewDoctor ? 'LEFT JOIN doctors dr ON dr.id = ea.doctor_id' : ''}
+      WHERE pe.patient_id = $1
+      ORDER BY pe.created_at DESC
+      LIMIT 100
+    `, [patientId]);
+
+    res.json({
+      success: true,
+      data: {
+        visits: result.rows.map(r => ({
+          id: r.id,
+          encounter_number: r.encounter_number,
+          patient_id: r.patient_id,
+          patient_name: r.patient_name,
+          patient_mrn: r.patient_mrn,
+          visit_date: r.visit_date,
+          visit_type: r.encounter_type || 'outpatient',
+          department_name: r.department_name || 'General OPD',
+          doctor_name: canViewDoctor ? (r.doctor_name || null) : null,
+          doctor_restricted: !canViewDoctor,
+          status: String(r.status || '').trim().toLowerCase()
+        }))
+      }
+    });
+  } catch (err) {
+    console.error('Patient visit history error:', err);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
+// ══════════════════════════════════════════════════════════════
 // 10. GET SINGLE ENCOUNTER (Full clinical detail & history)
 // ══════════════════════════════════════════════════════════════
 router.get('/:id', authenticate, async (req, res) => {
@@ -1184,46 +1468,87 @@ router.get('/:id', authenticate, async (req, res) => {
     `, [req.params.id]);
 
     if (!enc.rows.length) return res.status(404).json({ success: false, message: 'Not found' });
+    const row = enc.rows[0];
 
-    // Fetch related prescriptions
-    const prescriptions = await pool.query(
-      `SELECT pr.*, d.first_name||' '||d.last_name AS doctor_name
-       FROM prescriptions pr LEFT JOIN doctors d ON d.id = pr.doctor_id
-       WHERE pr.encounter_id = $1 ORDER BY pr.prescribed_date DESC`, [req.params.id]
-    );
+    // Enforce patient ownership
+    if (req.user.role === 'patient') {
+      const ownPat = await pool.query('SELECT user_id FROM patients WHERE id = $1', [row.patient_id]);
+      if (!ownPat.rows.length || ownPat.rows[0].user_id !== req.user.id) {
+        return res.status(403).json({ success: false, message: 'Access denied' });
+      }
+    }
 
-    // Fetch lab tests
-    const labTests = await pool.query(
-      `SELECT lt.*, lr.results, lr.is_abnormal
-       FROM lab_tests lt LEFT JOIN lab_results lr ON lr.lab_test_id = lt.id
-       WHERE lt.encounter_id = $1 ORDER BY lt.requested_date DESC`, [req.params.id]
-    );
+    const role = req.user.role;
+    const isAdminOnlyRole = ['receptionist', 'cashier'].includes(role);
+    const isOpdCoordinator = role === 'opd_coordinator';
+    const allowClinicalOrders = ['doctor', 'nurse', 'super_admin', 'admin', 'hospital_manager', 'patient'].includes(role);
+    const allowPrescriptions = allowClinicalOrders || role === 'pharmacist';
+    const allowLabTests = allowClinicalOrders || role === 'lab_technician';
 
-    // Fetch radiology orders
-    const radOrders = await pool.query(
-      'SELECT * FROM radiology_orders WHERE encounter_id = $1 ORDER BY created_at DESC', [req.params.id]
-    );
+    // Fetch related records only when role is authorized
+    const [prescriptions, labTests, radOrders, procOrders, billingInfo, history] = await Promise.all([
+      allowPrescriptions
+        ? pool.query(
+            `SELECT pr.*, d.first_name||' '||d.last_name AS doctor_name
+             FROM prescriptions pr LEFT JOIN doctors d ON d.id = pr.doctor_id
+             WHERE pr.encounter_id = $1 ORDER BY pr.prescribed_date DESC`,
+            [req.params.id]
+          )
+        : Promise.resolve({ rows: [] }),
+      allowLabTests
+        ? pool.query(
+            `SELECT lt.*, lr.results, lr.is_abnormal
+             FROM lab_tests lt LEFT JOIN lab_results lr ON lr.lab_test_id = lt.id
+             WHERE lt.encounter_id = $1 ORDER BY lt.requested_date DESC`,
+            [req.params.id]
+          )
+        : Promise.resolve({ rows: [] }),
+      allowClinicalOrders
+        ? pool.query('SELECT * FROM radiology_orders WHERE encounter_id = $1 ORDER BY created_at DESC', [req.params.id])
+        : Promise.resolve({ rows: [] }),
+      allowClinicalOrders
+        ? pool.query('SELECT * FROM procedure_orders WHERE encounter_id = $1 ORDER BY created_at DESC', [req.params.id])
+        : Promise.resolve({ rows: [] }),
+      billing.getEncounterBilling(req.params.id),
+      pool.query(
+        `SELECT wsh.*, u.email AS changed_by_email
+         FROM workflow_status_history wsh LEFT JOIN users u ON u.id = wsh.changed_by
+         WHERE wsh.entity_type = 'encounter' AND wsh.entity_id = $1
+         ORDER BY wsh.created_at ASC`,
+        [req.params.id]
+      )
+    ]);
 
-    // Fetch procedure orders
-    const procOrders = await pool.query(
-      'SELECT * FROM procedure_orders WHERE encounter_id = $1 ORDER BY created_at DESC', [req.params.id]
-    );
-
-    // Fetch billing
-    const billingInfo = await billing.getEncounterBilling(req.params.id);
-
-    // Workflow history
-    const history = await pool.query(
-      `SELECT wsh.*, u.email AS changed_by_email
-       FROM workflow_status_history wsh LEFT JOIN users u ON u.id = wsh.changed_by
-       WHERE wsh.entity_type = 'encounter' AND wsh.entity_id = $1
-       ORDER BY wsh.created_at ASC`, [req.params.id]
-    );
+    let scopedEncounter = row;
+    if (isAdminOnlyRole) {
+      scopedEncounter = {
+        id: row.id,
+        encounter_number: row.encounter_number,
+        patient_id: row.patient_id,
+        encounter_type: row.encounter_type,
+        status: row.status,
+        intake_pathway: row.intake_pathway,
+        billing_status: row.billing_status,
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+        first_name: row.first_name,
+        last_name: row.last_name,
+        phone: row.phone,
+        department_id: row.department_id,
+        department_name: row.department_name || 'General OPD'
+      };
+    } else if (isOpdCoordinator) {
+      const {
+        consultation_notes, diagnosis, icd_code, treatment_plan, follow_up_instructions,
+        medical_history, ...operationalRow
+      } = row;
+      scopedEncounter = operationalRow;
+    }
 
     res.json({
       success: true,
       data: {
-        encounter: enc.rows[0],
+        encounter: scopedEncounter,
         prescriptions: prescriptions.rows,
         labTests: labTests.rows,
         radiologyOrders: radOrders.rows,
@@ -1264,22 +1589,46 @@ router.get('/', authenticate, async (req, res) => {
       const doc = await pool.query('SELECT id FROM doctors WHERE user_id = $1', [req.user.id]);
       const dId = doc.rows[0]?.id;
       if (dId) { where += ` AND ea.doctor_id = $${idx++}`; params.push(dId); }
+    } else if (req.user.role === 'patient') {
+      where += ` AND p.user_id = $${idx++}`;
+      params.push(req.user.id);
     }
 
+    const isReceptionist = ['receptionist', 'cashier'].includes(req.user.role);
+    const canViewDoctor = req.user.role !== 'cashier';
+
     const result = await pool.query(`
-      SELECT pe.*,
-             p.first_name, p.last_name, p.phone,
-             ta.priority, ta.chief_complaint,
-             d.name AS department_name,
-             dr.first_name||' '||dr.last_name AS doctor_name
+      SELECT ${isReceptionist
+        ? `pe.id, pe.encounter_number, pe.patient_id, pe.encounter_type, pe.status, pe.created_at, pe.updated_at,
+           p.first_name, p.last_name, p.phone,
+           q.queue_token,
+           COALESCE(d.name, 'General OPD') AS department_name${
+             canViewDoctor
+               ? `, NULLIF(TRIM(COALESCE(dr.first_name, '') || ' ' || COALESCE(dr.last_name, '')), '') AS doctor_name`
+               : ''
+           }`
+        : `pe.*,
+           p.first_name, p.last_name, p.phone,
+           q.queue_token,
+           ta.priority, ta.chief_complaint,
+           d.name AS department_name,
+           dr.first_name||' '||dr.last_name AS doctor_name`}
       FROM patient_encounters pe
       JOIN patients p ON p.id = pe.patient_id
       LEFT JOIN LATERAL (
+        SELECT queue_token FROM opd_queues WHERE encounter_id = pe.id ORDER BY id DESC LIMIT 1
+      ) q ON true
+      ${isReceptionist ? '' : `LEFT JOIN LATERAL (
         SELECT * FROM triage_assessments WHERE encounter_id = pe.id ORDER BY assessed_at DESC NULLS LAST LIMIT 1
-      ) ta ON true
-      LEFT JOIN encounter_assignments ea ON ea.encounter_id = pe.id
+      ) ta ON true`}
+      LEFT JOIN LATERAL (
+        SELECT department_id${canViewDoctor ? ', doctor_id' : ''} FROM encounter_assignments
+        WHERE encounter_id = pe.id
+        ORDER BY id DESC
+        LIMIT 1
+      ) ea ON true
       LEFT JOIN departments d ON d.id = ea.department_id
-      LEFT JOIN doctors dr ON dr.id = ea.doctor_id
+      ${canViewDoctor ? 'LEFT JOIN doctors dr ON dr.id = ea.doctor_id' : ''}
       ${where}
       ORDER BY pe.updated_at DESC
       LIMIT $${idx++} OFFSET $${idx++}

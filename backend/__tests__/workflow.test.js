@@ -49,9 +49,11 @@ describe('End-to-End Clinical Workflow Integration', () => {
       // pool.query checks email
       pool.query.mockResolvedValueOnce({ rows: [] });
 
-      // mockClient transaction queries: BEGIN, insert user/patient, QR identity/audit, invoice, COMMIT
+      // mockClient transaction queries: BEGIN, advisory lock, dup check, insert user/patient, QR identity/audit, invoice, COMMIT
       mockClient.query
         .mockResolvedValueOnce({}) // BEGIN
+        .mockResolvedValueOnce({}) // pg_advisory_xact_lock
+        .mockResolvedValueOnce({ rows: [] }) // duplicate patient check
         .mockResolvedValueOnce({ rows: [{ id: 88, email: 'jane.smith@example.com', role: 'patient' }] }) // insert user
         .mockResolvedValueOnce({ rows: [mockPatient] }) // insert patient
         .mockResolvedValueOnce({ rows: [{ ...mockPatient, user_id: 88 }] }) // QR patient lookup
@@ -94,7 +96,8 @@ describe('End-to-End Clinical Workflow Integration', () => {
 
       mockClient.query
         .mockResolvedValueOnce({}) // BEGIN
-        .mockResolvedValueOnce({ rows: [{ id: 42, first_name: 'Jane', last_name: 'Smith' }] }) // patient check
+        .mockResolvedValueOnce({ rows: [{ id: 42, first_name: 'Jane', last_name: 'Smith' }] }) // patient check FOR UPDATE
+        .mockResolvedValueOnce({ rows: [] }) // active encounter check
         .mockResolvedValueOnce({ rows: [mockEncounter] }) // insert encounter
         .mockResolvedValueOnce({}) // workflow history
         .mockResolvedValueOnce({}); // COMMIT
