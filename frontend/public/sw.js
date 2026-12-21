@@ -8,12 +8,11 @@
  * inside authorized client-side encrypted/idempotent IndexedDB queues.
  */
 
-const CACHE_NAME = 'akeh-hms-shell-v2';
+const CACHE_NAME = 'akeh-hms-shell-v3';
 const STATIC_SHELL_ASSETS = [
   '/',
   '/index.html',
-  '/manifest.json',
-  '/vite.svg'
+  '/manifest.json'
 ];
 
 self.addEventListener('install', (event) => {
@@ -47,9 +46,19 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3. Network-first strategy for navigation and assets with cache fallback
+  // 3. Always bypass HTTP cache for navigation/HTML so new deployments appear immediately
+  const isHtmlNavigation =
+    event.request.mode === 'navigate' ||
+    url.pathname === '/' ||
+    url.pathname === '/index.html';
+
+  const requestToFetch = isHtmlNavigation
+    ? new Request(event.request, { cache: 'no-store' })
+    : event.request;
+
+  // 4. Network-first strategy for navigation and assets with cache fallback
   event.respondWith(
-    fetch(event.request)
+    fetch(requestToFetch)
       .then((networkResponse) => {
         // Cache valid static responses (CSS, JS, SVG, Web Fonts)
         if (

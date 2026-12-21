@@ -40,6 +40,17 @@ jobs:
         run: npm ci
         working-directory: ./backend
 
+      - name: Initialize Test Database
+        run: npm run db:init-ci
+        working-directory: ./backend
+        env:
+          NODE_ENV: test
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_USER: postgres
+          DB_PASSWORD: postgres
+          DB_NAME: hospital_db
+
       - name: Run Backend Tests
         run: npm test -- --passWithNoTests
         working-directory: ./backend
@@ -50,6 +61,7 @@ jobs:
           DB_USER: postgres
           DB_PASSWORD: postgres
           DB_NAME: hospital_db
+          JWT_SECRET: your-super-secret-jwt-key-change-this-in-production
 
   frontend-check:
     name: Frontend Typecheck & Build
@@ -67,6 +79,10 @@ jobs:
 
       - name: Install Frontend Dependencies
         run: npm ci
+        working-directory: ./frontend
+
+      - name: Run Frontend Tests
+        run: npm test -- --run
         working-directory: ./frontend
 
       - name: Run TypeScript Check & Vite Build

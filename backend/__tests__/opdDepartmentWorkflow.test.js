@@ -4,7 +4,7 @@ const request = require('supertest');
 const jwt = require('jsonwebtoken');
 
 jest.mock('../src/config/database', () => ({
-  query: jest.fn(),
+  query: jest.fn().mockResolvedValue({ rows: [] }),
   connect: jest.fn(),
   on: jest.fn()
 }));
