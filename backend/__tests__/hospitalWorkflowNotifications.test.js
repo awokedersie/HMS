@@ -31,7 +31,7 @@ jest.mock('../src/services/billingService', () => ({
 const app = require('../src/server');
 const pool = require('../src/config/database');
 const socketService = require('../src/services/socketService');
-const { notifyRoles } = require('../src/services/notificationService');
+const { notifyRoles, processNotificationQueue } = require('../src/services/notificationService');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'your-super-secret-jwt-key-change-this-in-production';
 const tokenFor = (role, id = 101) =>
@@ -249,5 +249,46 @@ describe('Hospital-Wide Workflow Notifications', () => {
         })
       })
     );
+  });
+
+  it('serializes concurrent processNotificationQueue calls with FOR UPDATE SKIP LOCKED so an item is delivered once', async () => {
+    let delivered = false;
+    mockClient.query.mockImplementation(async (sql) => {
+      const text = String(sql).trim().toUpperCase();
+      if (text === 'BEGIN' || text === 'COMMIT' || text === 'ROLLBACK') {
+        return { rows: [] };
+      }
+      if (text.includes('FOR UPDATE SKIP LOCKED')) {
+        return delivered
+          ? { rows: [] }
+          : {
+              rows: [
+                {
+                  id: 1,
+                  channel: 'sms',
+                  recipient_phone: '+251912345678',
+                  message_content: 'Appointment confirmed',
+                  attempts: 0,
+                  max_attempts: 3
+                }
+              ]
+            };
+      }
+      if (text.startsWith('UPDATE NOTIFICATION_QUEUE')) {
+        delivered = true;
+        return { rows: [{ id: 1 }] };
+      }
+      return { rows: [] };
+    });
+
+    await Promise.all([
+      processNotificationQueue({ batchSize: 10 }),
+      processNotificationQueue({ batchSize: 10 })
+    ]);
+
+    const updates = mockClient.query.mock.calls.filter(([sql]) =>
+      String(sql).trim().toUpperCase().startsWith('UPDATE NOTIFICATION_QUEUE')
+    );
+    expect(updates).toHaveLength(1);
   });
 });

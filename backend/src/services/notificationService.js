@@ -351,138 +351,167 @@ async function queueNotification({
   }
 }
 
+let activeQueuePromise = null;
+
 /**
  * Worker processor: Dispatches queued notifications with bounded retries.
+ * Uses in-process serialization + row-level FOR UPDATE SKIP LOCKED to prevent
+ * duplicate sends when triggered concurrently by queueNotification() and cron/tests.
  */
 async function processNotificationQueue({ batchSize = 10 } = {}) {
-  const client = await pool.connect();
-  try {
-    // Select batch of pending or retryable failed notifications
-    const items = await client.query(`
-      SELECT * FROM notification_queue
-      WHERE status IN ('queued', 'failed')
-        AND attempts < max_attempts
-      ORDER BY id ASC
-      LIMIT $1
-    `, [batchSize]);
+  while (activeQueuePromise) {
+    await activeQueuePromise.catch(() => {});
+  }
 
-    for (const item of items.rows) {
-      let dispatchResult = null;
-      let errorMsg = null;
+  const runPromise = (async () => {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
 
-      try {
-        if (item.channel === 'telegram') {
-          // If no telegram ID, automatically fall back to SMS
-          if (!item.recipient_telegram_id) {
-            if (item.recipient_phone) {
-              const smsProvider = getSmsProvider();
-              dispatchResult = await smsProvider.sendSMS({
-                to: item.recipient_phone,
+      // Select and lock pending or retryable failed notifications exclusively
+      const items = await client.query(`
+        SELECT * FROM notification_queue
+        WHERE status IN ('queued', 'failed')
+          AND attempts < max_attempts
+        ORDER BY id ASC
+        LIMIT $1
+        FOR UPDATE SKIP LOCKED
+      `, [batchSize]);
+
+      for (const item of items.rows) {
+        let dispatchResult = null;
+        let errorMsg = null;
+
+        try {
+          if (item.channel === 'telegram') {
+            // If no telegram ID, automatically fall back to SMS
+            if (!item.recipient_telegram_id) {
+              if (item.recipient_phone) {
+                const smsProvider = getSmsProvider();
+                dispatchResult = await smsProvider.sendSMS({
+                  to: item.recipient_phone,
+                  message: item.message_content
+                });
+                await client.query(`
+                  UPDATE notification_queue
+                  SET status = $1,
+                      channel = 'sms',
+                      provider_message_id = $2,
+                      last_error = 'Delivered via SMS (no Telegram linked)',
+                      attempts = attempts + 1,
+                      sent_at = NOW(),
+                      delivered_at = NOW(),
+                      updated_at = NOW()
+                  WHERE id = $3
+                `, [
+                  dispatchResult.status || 'delivered',
+                  dispatchResult.providerMessageId,
+                  item.id
+                ]);
+                continue;
+              } else {
+                throw new Error('Missing recipient_telegram_id and no recipient_phone for SMS fallback');
+              }
+            }
+
+            // Try sending via Telegram
+            try {
+              const provider = getTelegramProvider();
+              dispatchResult = await provider.sendTelegram({
+                chatId: item.recipient_telegram_id,
                 message: item.message_content
               });
-              await client.query(`
-                UPDATE notification_queue
-                SET status = $1,
-                    channel = 'sms',
-                    provider_message_id = $2,
-                    last_error = 'Delivered via SMS (no Telegram linked)',
-                    attempts = attempts + 1,
-                    sent_at = NOW(),
-                    delivered_at = NOW(),
-                    updated_at = NOW()
-                WHERE id = $3
-              `, [
-                dispatchResult.status || 'delivered',
-                dispatchResult.providerMessageId,
-                item.id
-              ]);
-              continue;
-            } else {
-              throw new Error('Missing recipient_telegram_id and no recipient_phone for SMS fallback');
+            } catch (tgErr) {
+              // Telegram dispatch failed -> Automatically fall back to SMS!
+              console.warn(`[Notification Engine] Telegram send failed for #${item.id} (${tgErr.message}). Automatically falling back to SMS.`);
+              if (item.recipient_phone) {
+                const smsProvider = getSmsProvider();
+                dispatchResult = await smsProvider.sendSMS({
+                  to: item.recipient_phone,
+                  message: item.message_content
+                });
+                await client.query(`
+                  UPDATE notification_queue
+                  SET status = $1,
+                      channel = 'sms',
+                      provider_message_id = $2,
+                      last_error = $3,
+                      attempts = attempts + 1,
+                      sent_at = NOW(),
+                      delivered_at = NOW(),
+                      updated_at = NOW()
+                  WHERE id = $4
+                `, [
+                  dispatchResult.status || 'delivered',
+                  dispatchResult.providerMessageId,
+                  `Delivered via SMS fallback (Telegram error: ${tgErr.message})`,
+                  item.id
+                ]);
+                continue;
+              }
+              throw tgErr;
             }
-          }
-
-          // Try sending via Telegram
-          try {
-            const provider = getTelegramProvider();
-            dispatchResult = await provider.sendTelegram({
-              chatId: item.recipient_telegram_id,
+          } else {
+            // SMS Channel
+            if (!item.recipient_phone) {
+              throw new Error('Missing or unparseable recipient_phone for SMS channel');
+            }
+            const provider = getSmsProvider();
+            dispatchResult = await provider.sendSMS({
+              to: item.recipient_phone,
               message: item.message_content
             });
-          } catch (tgErr) {
-            // Telegram dispatch failed -> Automatically fall back to SMS!
-            console.warn(`[Notification Engine] Telegram send failed for #${item.id} (${tgErr.message}). Automatically falling back to SMS.`);
-            if (item.recipient_phone) {
-              const smsProvider = getSmsProvider();
-              dispatchResult = await smsProvider.sendSMS({
-                to: item.recipient_phone,
-                message: item.message_content
-              });
-              await client.query(`
-                UPDATE notification_queue
-                SET status = $1,
-                    channel = 'sms',
-                    provider_message_id = $2,
-                    last_error = $3,
-                    attempts = attempts + 1,
-                    sent_at = NOW(),
-                    delivered_at = NOW(),
-                    updated_at = NOW()
-                WHERE id = $4
-              `, [
-                dispatchResult.status || 'delivered',
-                dispatchResult.providerMessageId,
-                `Delivered via SMS fallback (Telegram error: ${tgErr.message})`,
-                item.id
-              ]);
-              continue;
-            }
-            throw tgErr;
           }
-        } else {
-          // SMS Channel
-          if (!item.recipient_phone) {
-            throw new Error('Missing or unparseable recipient_phone for SMS channel');
-          }
-          const provider = getSmsProvider();
-          dispatchResult = await provider.sendSMS({
-            to: item.recipient_phone,
-            message: item.message_content
-          });
+
+          // Update successful dispatch
+          await client.query(`
+            UPDATE notification_queue
+            SET status = $1,
+                provider_message_id = $2,
+                attempts = attempts + 1,
+                sent_at = NOW(),
+                delivered_at = NOW(),
+                updated_at = NOW()
+            WHERE id = $3
+          `, [
+            dispatchResult.status || 'delivered',
+            dispatchResult.providerMessageId,
+            item.id
+          ]);
+        } catch (err) {
+          errorMsg = err.message || 'Notification send failure';
+          const nextAttempts = item.attempts + 1;
+          const newStatus = nextAttempts >= item.max_attempts ? 'failed' : 'queued';
+
+          await client.query(`
+            UPDATE notification_queue
+            SET status = $1,
+                attempts = $2,
+                last_error = $3,
+                updated_at = NOW()
+            WHERE id = $4
+          `, [newStatus, nextAttempts, errorMsg, item.id]);
         }
-
-        // Update successful dispatch
-        await client.query(`
-          UPDATE notification_queue
-          SET status = $1,
-              provider_message_id = $2,
-              attempts = attempts + 1,
-              sent_at = NOW(),
-              delivered_at = NOW(),
-              updated_at = NOW()
-          WHERE id = $3
-        `, [
-          dispatchResult.status || 'delivered',
-          dispatchResult.providerMessageId,
-          item.id
-        ]);
-      } catch (err) {
-        errorMsg = err.message || 'Notification send failure';
-        const nextAttempts = item.attempts + 1;
-        const newStatus = nextAttempts >= item.max_attempts ? 'failed' : 'queued';
-
-        await client.query(`
-          UPDATE notification_queue
-          SET status = $1,
-              attempts = $2,
-              last_error = $3,
-              updated_at = NOW()
-          WHERE id = $4
-        `, [newStatus, nextAttempts, errorMsg, item.id]);
       }
+
+      await client.query('COMMIT');
+    } catch (outerErr) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (_) {}
+      throw outerErr;
+    } finally {
+      client.release();
     }
+  })();
+
+  activeQueuePromise = runPromise;
+  try {
+    await runPromise;
   } finally {
-    client.release();
+    if (activeQueuePromise === runPromise) {
+      activeQueuePromise = null;
+    }
   }
 }
 
