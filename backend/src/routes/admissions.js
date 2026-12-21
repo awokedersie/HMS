@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../config/database');
 const { authenticate, authorize } = require('../middleware/auth');
+const { notifyRoles, notifyPatientUser, resolvePatientSummary } = require('../services/notificationService');
 
 // GET all admissions
 router.get('/', authenticate, async (req, res) => {
@@ -76,6 +77,26 @@ router.post('/', authenticate, authorize('admin', 'doctor', 'receptionist', 'sup
     }
 
     await client.query('COMMIT');
+
+    resolvePatientSummary(patient_id).then((pat) => {
+      notifyRoles({
+        roles: ['nurse', 'receptionist'],
+        patientId: patient_id,
+        type: 'admission',
+        title: 'New Inpatient Admission',
+        message: `${pat.name} has been admitted${bed_id ? ` (Bed #${bed_id})` : ''}.`,
+        metadata: { admission_id: result.rows[0].id, bed_id },
+        excludeUserId: req.user.id
+      }).catch(() => {});
+      notifyPatientUser({
+        patientId: patient_id,
+        type: 'admission',
+        title: 'Inpatient Admission Confirmed',
+        message: `You have been admitted for inpatient care${diagnosis ? ` (${diagnosis})` : ''}.`,
+        metadata: { admission_id: result.rows[0].id }
+      }).catch(() => {});
+    }).catch(() => {});
+
     res.status(201).json({ success: true, data: { admission: result.rows[0] } });
   } catch (error) {
     await client.query('ROLLBACK');
@@ -108,6 +129,27 @@ router.put('/:id/discharge', authenticate, authorize('admin', 'doctor', 'super_a
     }
 
     await client.query('COMMIT');
+
+    const admRow = admRes.rows[0];
+    resolvePatientSummary(admRow.patient_id).then((pat) => {
+      notifyRoles({
+        roles: ['nurse', 'receptionist', 'cashier'],
+        patientId: admRow.patient_id,
+        type: 'discharge',
+        title: 'Inpatient Discharged',
+        message: `${pat.name} has been discharged${admRow.bed_id ? ' — bed is now available' : ''}.`,
+        metadata: { admission_id: admRow.id },
+        excludeUserId: req.user.id
+      }).catch(() => {});
+      notifyPatientUser({
+        patientId: admRow.patient_id,
+        type: 'discharge',
+        title: 'Hospital Discharge Completed',
+        message: 'Your inpatient discharge summary has been finalized.',
+        metadata: { admission_id: admRow.id }
+      }).catch(() => {});
+    }).catch(() => {});
+
     res.json({ success: true, data: { admission: result.rows[0] } });
   } catch (error) {
     await client.query('ROLLBACK');

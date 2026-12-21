@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Stethoscope, Eye, EyeOff, CheckCircle, AlertCircle } from 'lucide-react';
+import { Eye, EyeOff, CheckCircle, AlertCircle } from 'lucide-react';
+import HospitalLogo from '../components/HospitalLogo';
 import api from '../services/api';
 import { useToast } from '../contexts/ToastContext';
 import {
@@ -112,8 +113,8 @@ const RegisterPage: React.FC = () => {
 
         {/* Logo */}
         <div className="text-center mb-6">
-          <div className="inline-flex items-center justify-center w-14 h-14 bg-blue-600 rounded-2xl mb-3 shadow-lg">
-            <Stethoscope className="w-7 h-7 text-white" />
+          <div className="flex justify-center mb-3">
+            <HospitalLogo size="xl" className="shadow-lg" />
           </div>
           <h1 className="text-2xl font-extrabold text-gray-900">Alem Ketema Enat Hospital</h1>
           <p className="text-sm text-blue-600 font-medium mt-0.5">Patient Registration Portal</p>

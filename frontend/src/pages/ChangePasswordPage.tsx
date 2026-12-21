@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import api from '../services/api';
 import { useAuth, getDemoAuthUser, updateDemoUserPassword } from '../contexts/AuthContext';
+import { getAuthToken } from '../utils/authStorage';
 
 const getPasswordStrength = (pw: string) => {
   if (!pw) {
@@ -68,7 +69,7 @@ const ChangePasswordPage: React.FC = () => {
 
     setLoading(true);
     try {
-      const token = localStorage.getItem('token');
+      const token = getAuthToken();
       if (token === 'demo-token' && user?.email) {
         const validDemo = getDemoAuthUser(user.email, oldPassword);
         if (!validDemo) {

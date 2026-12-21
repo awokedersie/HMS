@@ -271,6 +271,12 @@ const getAllPatients = handleAsync(async (req, res) => {
       p.*,
       CONCAT('PAT-', LPAD(p.id::text, 4, '0')) AS mrn,
       COALESCE(p.status, 'active') AS status,
+      COALESCE((SELECT COUNT(*)::int FROM patient_encounters pe WHERE pe.patient_id = p.id), 0) AS encounter_count,
+      (SELECT MAX(pe.created_at) FROM patient_encounters pe WHERE pe.patient_id = p.id) AS last_encounter_at,
+      active_enc.id AS active_encounter_id,
+      active_enc.encounter_number AS active_encounter_number,
+      active_enc.status AS active_encounter_status,
+      active_enc.encounter_type AS active_encounter_type,
       NULLIF(
         GREATEST(
           COALESCE((SELECT MAX(COALESCE(pe.updated_at, pe.created_at)) FROM patient_encounters pe WHERE pe.patient_id = p.id), TO_TIMESTAMP(0)),
@@ -280,6 +286,16 @@ const getAllPatients = handleAsync(async (req, res) => {
       ) AS last_visit
     FROM patients p
     LEFT JOIN users u ON u.id = p.user_id
+    LEFT JOIN LATERAL (
+      SELECT id, encounter_number, status, encounter_type
+      FROM patient_encounters pe
+      WHERE pe.patient_id = p.id
+        AND UPPER(COALESCE(pe.status, '')) NOT IN (
+          'COMPLETED', 'DISCHARGED', 'CANCELLED', 'PAID', 'NO_SHOW', 'REFERRED'
+        )
+      ORDER BY pe.created_at DESC
+      LIMIT 1
+    ) active_enc ON true
     WHERE ${whereSql}
     ORDER BY ${orderSql}
     LIMIT $${params.length + 1} OFFSET $${params.length + 2}

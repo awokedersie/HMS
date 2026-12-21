@@ -2,6 +2,7 @@ const LabTestModel = require('../models/LabTestModel');
 const pool = require('../config/database');
 const billingService = require('../services/billingService');
 const socketService = require('../services/socketService');
+const { notifyRoles, notifyPatientUser, resolvePatientSummary } = require('../services/notificationService');
 
 exports.getLabTests = async (req, res) => {
   try {
@@ -61,8 +62,9 @@ exports.orderLabTest = async (req, res) => {
       );
     }
 
-    // Realtime notification to Laboratory
+    // Realtime & persistent notifications to Laboratory + Cashier
     try {
+      const pat = await resolvePatientSummary(patient_id);
       socketService.emitToRole('lab_technician', 'new-lab-order', {
         labTest,
         patientId: patient_id,
@@ -70,6 +72,28 @@ exports.orderLabTest = async (req, res) => {
         priority: priority || 'routine',
         timestamp: new Date().toISOString()
       });
+
+      await notifyRoles({
+        roles: ['lab_technician'],
+        patientId: patient_id,
+        type: 'lab_result',
+        title: 'New Lab Order Received',
+        message: `${test_name} ordered for ${pat.name} (Priority: ${priority || 'routine'}).`,
+        metadata: { lab_test_id: labTest.id, priority: priority || 'routine' },
+        excludeUserId: req.user.id
+      });
+
+      if (invoice && !alreadyExisted) {
+        await notifyRoles({
+          roles: ['cashier'],
+          patientId: patient_id,
+          type: 'payment',
+          title: 'New Lab Order Billed',
+          message: `Lab test "${test_name}" for ${pat.name} added to pending invoice.`,
+          metadata: { lab_test_id: labTest.id, invoice_id: invoice.id },
+          excludeUserId: req.user.id
+        });
+      }
     } catch (sockErr) {
       console.warn('Laboratory socket notification warning:', sockErr.message);
     }
@@ -121,12 +145,13 @@ exports.updateLabTestStatus = async (req, res) => {
 
     if (status && status !== existing.status) {
       try {
-        await pool.query(
-          `INSERT INTO notifications (user_id, patient_id, type, title, message, channel)
-           SELECT p.user_id, p.id, 'lab_result', $1, $2, 'in_app'
-           FROM patients p WHERE p.id = $3 AND p.user_id IS NOT NULL`,
-          ['Lab Test Update', `${existing.test_name || 'Lab test'} — ${workflowStatus || status}`, existing.patient_id]
-        );
+        await notifyPatientUser({
+          patientId: existing.patient_id,
+          type: 'lab_result',
+          title: 'Lab Test Update',
+          message: `${existing.test_name || 'Lab test'} — ${workflowStatus || status}`,
+          metadata: { lab_test_id: existing.id, status: workflowStatus || status }
+        });
       } catch (notifErr) {
         console.warn('Lab status notification warning:', notifErr.message);
       }
@@ -170,9 +195,9 @@ exports.uploadLabResult = async (req, res) => {
         const msg = `${info.test_name} — ${info.patient_name}`;
 
         if (info.doctor_user_id) {
-          await pool.query(
+          const notifRes = await pool.query(
             `INSERT INTO notifications (user_id, patient_id, type, title, message, channel)
-             VALUES ($1, $2, 'lab_result', $3, $4, 'in_app')`,
+             VALUES ($1, $2, 'lab_result', $3, $4, 'in_app') RETURNING *`,
             [info.doctor_user_id, info.patient_id, title, msg]
           );
 
@@ -184,7 +209,23 @@ exports.uploadLabResult = async (req, res) => {
             results,
             message: msg
           });
+
+          if (notifRes?.rows?.[0]) {
+            socketService.emitToUser(info.doctor_user_id, 'notification:new', {
+              notification: notifRes.rows[0],
+              patient_id: info.patient_id,
+              lab_test_id: req.params.id
+            });
+          }
         }
+
+        await notifyPatientUser({
+          patientId: info.patient_id,
+          type: 'lab_result',
+          title: 'Lab Result Ready',
+          message: `Your lab result for ${info.test_name} is now available.`,
+          metadata: { lab_test_id: req.params.id }
+        });
 
         if (isAbn) {
           socketService.emitToRole('doctor', 'critical-alert', {
@@ -195,6 +236,15 @@ exports.uploadLabResult = async (req, res) => {
             severity: 'critical',
             message: msg,
             timestamp: new Date().toISOString()
+          });
+          await notifyRoles({
+            roles: ['nurse', 'opd_coordinator'],
+            patientId: info.patient_id,
+            type: 'alert',
+            title: 'Abnormal Lab Result Alert',
+            message: `${info.test_name} — ${info.patient_name}`,
+            metadata: { lab_test_id: req.params.id, is_abnormal: true },
+            excludeUserId: req.user.id
           });
         }
       }

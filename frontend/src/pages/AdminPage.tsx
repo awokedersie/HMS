@@ -10,6 +10,7 @@ import {
   Bell, Send, Smartphone
 } from 'lucide-react';
 import { useAuth, unlockDemoAccount } from '../contexts/AuthContext';
+import { setStoredUser } from '../utils/authStorage';
 import { useToast } from '../contexts/ToastContext';
 import { ErrorBanner } from '../components/common/PremiumUI';
 import TablePagination, { useClientPagination } from '../components/common/TablePagination';
@@ -501,7 +502,7 @@ const AdminPage: React.FC<AdminPageProps> = ({ initialTab }) => {
             lastName: cleanLast,
           };
           setUser(updatedCurrent);
-          localStorage.setItem('user', JSON.stringify(updatedCurrent));
+          setStoredUser(updatedCurrent);
         }
 
         showSuccess(`Staff profile for ${cleanFirst} ${cleanLast} updated successfully.`);

@@ -1,5 +1,6 @@
 const pool = require('../config/database');
 const socketService = require('./socketService');
+const { notifyDoctorPatientAssigned, notifyPatientUser } = require('./notificationService');
 
 const PRE_VITALS_STATUSES = [
   'REGISTERED',
@@ -308,6 +309,25 @@ async function assignOrReassignEncounter({
 
     await client.query('COMMIT');
 
+    await notifyDoctorPatientAssigned({
+      doctorId: cleanDocId,
+      doctorUserId: doctor.user_id || null,
+      patientId: encounter.patient_id,
+      encounterId: cleanEncId,
+      encounterNumber: encounter.encounter_number || null,
+      departmentName: department.name,
+      queueToken,
+      action: histAction
+    });
+
+    notifyPatientUser({
+      patientId: encounter.patient_id,
+      type: 'system',
+      title: isReassign ? 'Doctor Reassigned' : 'Doctor Assigned',
+      message: `Dr. ${doctor.first_name} ${doctor.last_name} (${department.name})${queueToken ? ` · Token ${queueToken}` : ''} is assigned for your consultation.`,
+      metadata: { encounter_id: cleanEncId, doctor_id: cleanDocId, queue_token: queueToken }
+    }).catch(() => {});
+
     try {
       socketService.broadcast('patient:assigned', {
         encounter_id: cleanEncId,
@@ -315,6 +335,7 @@ async function assignOrReassignEncounter({
         department_id: cleanDeptId,
         department_name: department.name,
         doctor_id: cleanDocId,
+        doctor_user_id: doctor.user_id || null,
         doctor_name: `Dr. ${doctor.first_name} ${doctor.last_name}`,
         action: histAction,
         queue_token: queueToken

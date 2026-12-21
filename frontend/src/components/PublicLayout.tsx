@@ -5,6 +5,7 @@ import {
   Facebook, Twitter, Instagram, Linkedin, ChevronRight, Search
 } from 'lucide-react';
 import AIChatbot from './AIChatbot';
+import HospitalLogo from './HospitalLogo';
 import { useLanguage } from '../contexts/LanguageContext';
 import api from '../services/api';
 import { useDebouncedValue } from '../hooks/useDebouncedValue';
@@ -274,8 +275,8 @@ const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => 
       <header className={`sticky top-0 z-50 transition-all duration-300 border-b border-border ${scrolled ? 'shadow-lg bg-card/95 backdrop-blur-md' : 'bg-card shadow-xs'}`}>
         <div className="text-foreground">
           <div className="max-w-7xl mx-auto px-6 py-3 flex items-center justify-between">
-            <Link to="/home" className="flex items-center gap-3">
-              <img src="/images/hospital.jpg.webp" alt="Alem Ketema Enat Hospital" className="w-10 h-10 rounded-full object-cover shadow" />
+            <Link to="/home" className="flex items-center gap-3 group">
+              <HospitalLogo size="base" className="shadow-sm group-hover:scale-105 transition-transform" />
               <div className="hidden sm:block">
                 <p className="text-sm font-bold leading-tight text-foreground">Alem Ketema Enat</p>
                 <p className="text-xs text-primary font-semibold leading-tight">General Hospital</p>
@@ -352,7 +353,7 @@ const PublicLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => 
           {/* Brand */}
           <div>
             <div className="flex items-center gap-3 mb-4">
-              <img src="/images/hospital.jpg.webp" alt="Alem Ketema Enat Hospital" className="w-10 h-10 rounded-xl object-cover" />
+              <HospitalLogo size="base" className="border-white/25 shadow-md" />
               <div>
                 <p className="font-bold text-white text-sm">Alem Ketema Enat Hospital</p>
                 <p className="text-xs text-blue-400">Caring for Every Mother & Child</p>

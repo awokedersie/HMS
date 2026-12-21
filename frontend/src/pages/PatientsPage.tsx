@@ -8,7 +8,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   Plus, Search, Edit, Trash2, X, Eye, Users, QrCode,
   CheckCircle2, Phone, User as UserIcon, Check,
-  MoreHorizontal, ChevronDown, Loader2
+  MoreHorizontal, ChevronDown, Loader2, ArrowRight
 } from 'lucide-react';
 import { TablePagination } from '../components/common/TablePagination';
 import api from '../services/api';
@@ -119,7 +119,7 @@ const formatRelativeVisit = (iso?: string | null): { label: string; dateText: st
 };
 
 const PatientsPage: React.FC = () => {
-  const { can } = useRoleAccess();
+  const { can, role } = useRoleAccess();
   const location = useLocation();
   const navigate = useNavigate();
   const { id: routePatientId } = useParams();
@@ -691,6 +691,19 @@ const PatientsPage: React.FC = () => {
                                 <Eye className="w-3.5 h-3.5 text-primary" />
                                 <span>View Medical File</span>
                               </button>
+                              {(role === 'receptionist' || role === 'super_admin') && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenMenuId(null);
+                                    navigate(`/reception-workflow?patient_id=${p.id}`);
+                                  }}
+                                  className="w-full px-3 py-2 text-xs font-semibold text-primary hover:bg-primary/10 flex items-center gap-2 cursor-pointer"
+                                >
+                                  <ArrowRight className="w-3.5 h-3.5" />
+                                  <span>Start New Visit</span>
+                                </button>
+                              )}
                               {can('patients:edit') && (
                                 <>
                                   <button

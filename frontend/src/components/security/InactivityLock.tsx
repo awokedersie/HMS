@@ -7,6 +7,12 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import api from '../../services/api';
+import {
+  getLastActivity,
+  getLockState,
+  setLastActivity,
+  setLockState,
+} from '../../utils/authStorage';
 import { Shield, Lock, AlertTriangle, KeyRound, LogOut, Clock } from 'lucide-react';
 
 interface InactivityLockProps {
@@ -23,9 +29,7 @@ export const InactivityLock: React.FC<InactivityLockProps> = ({
   warningSeconds = 60
 }) => {
   const { user, logout, isAuthenticated } = useAuth();
-  const [isLocked, setIsLocked] = useState<boolean>(() => {
-    return localStorage.getItem('hms_is_locked') === 'true';
-  });
+  const [isLocked, setIsLocked] = useState<boolean>(() => getLockState());
   const [showWarning, setShowWarning] = useState<boolean>(false);
   const [secondsRemaining, setSecondsRemaining] = useState<number>(warningSeconds);
   const [unlockPassword, setUnlockPassword] = useState<string>('');
@@ -37,29 +41,40 @@ export const InactivityLock: React.FC<InactivityLockProps> = ({
   const lastActivityRef = useRef<number>(Date.now());
   const timerCheckRef = useRef<any>(null);
 
-  // Sync lock & reset activity baseline whenever the authenticated user changes
+  // Sync lock & preserve elapsed inactivity across page reloads
   useEffect(() => {
     const now = Date.now();
-    lastActivityRef.current = now;
     if (user?.id) {
-      const lockedFlag = localStorage.getItem('hms_is_locked') === 'true';
-      setIsLocked(lockedFlag);
-      if (!lockedFlag) {
-        localStorage.setItem('hms_last_activity', String(now));
+      const lockedFlag = getLockState();
+      const previousActivity = getLastActivity();
+      const timedOutAcrossReload = previousActivity !== null && now - previousActivity >= timeoutMs;
+
+      if (lockedFlag || timedOutAcrossReload) {
+        setIsLocked(true);
+        setLockState(true);
+        lastActivityRef.current = previousActivity ?? now;
+      } else {
+        setIsLocked(false);
+        const baseline = previousActivity ?? now;
+        lastActivityRef.current = baseline;
+        if (previousActivity === null) {
+          setLastActivity(now);
+        }
       }
       setShowWarning(false);
     } else {
+      lastActivityRef.current = now;
       setIsLocked(false);
       setShowWarning(false);
     }
-  }, [user?.id, user?.email]);
+  }, [user?.id, user?.email, timeoutMs]);
 
   // Record user interaction
   const recordActivity = useCallback(() => {
     if (isLocked) return; // Do not reset timer while locked
     const now = Date.now();
     lastActivityRef.current = now;
-    localStorage.setItem('hms_last_activity', String(now));
+    setLastActivity(now);
     if (showWarning) {
       setShowWarning(false);
       setSecondsRemaining(warningSeconds);
@@ -106,7 +121,7 @@ export const InactivityLock: React.FC<InactivityLockProps> = ({
     timerCheckRef.current = setInterval(() => {
       if (isLocked) return;
 
-      const storedActivity = parseInt(localStorage.getItem('hms_last_activity') || String(Date.now()), 10);
+      const storedActivity = getLastActivity() ?? Date.now();
       const effectiveLastActivity = Math.max(lastActivityRef.current, storedActivity);
       const elapsed = Date.now() - effectiveLastActivity;
 
@@ -114,7 +129,7 @@ export const InactivityLock: React.FC<InactivityLockProps> = ({
         // Trigger lock
         setIsLocked(true);
         setShowWarning(false);
-        localStorage.setItem('hms_is_locked', 'true');
+        setLockState(true);
       } else if (elapsed >= timeoutMs - warningMs) {
         // Trigger warning countdown
         const remaining = Math.max(1, Math.ceil((timeoutMs - elapsed) / 1000));
@@ -147,7 +162,7 @@ export const InactivityLock: React.FC<InactivityLockProps> = ({
       setIsLocked(false);
       setShowWarning(false);
       setUnlockPassword('');
-      localStorage.setItem('hms_is_locked', 'false');
+      setLockState(false);
       recordActivity();
     } catch (err: any) {
       setUnlockError(err.response?.data?.message || 'Invalid password. Workstation remains locked.');
@@ -157,7 +172,6 @@ export const InactivityLock: React.FC<InactivityLockProps> = ({
   };
 
   const handleSignOut = () => {
-    localStorage.removeItem('hms_is_locked');
     logout();
     window.location.href = '/login';
   };

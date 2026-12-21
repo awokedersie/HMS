@@ -22,16 +22,58 @@ const canAccessAppointment = async (appointment, user) => {
   return false;
 };
 
+const socketService = require('../services/socketService');
 const notifyAppointmentPatient = async (appointment, title, message) => {
   try {
-    await pool.query(
+    const res = await pool.query(
       `INSERT INTO notifications (user_id, patient_id, type, title, message, channel)
        SELECT p.user_id, p.id, 'appointment', $1, $2, 'in_app'
-       FROM patients p WHERE p.id = $3 AND p.user_id IS NOT NULL`,
+       FROM patients p WHERE p.id = $3 AND p.user_id IS NOT NULL
+       RETURNING *`,
       [title, message, appointment.patient_id]
     );
+    const notif = res?.rows?.[0];
+    if (notif && notif.user_id) {
+      socketService.emitToUser(notif.user_id, 'notification:new', {
+        notification: notif,
+        appointment_id: appointment.id,
+        patient_id: appointment.patient_id
+      });
+    }
   } catch (err) {
     console.warn('Appointment in-app notification skipped:', err.message);
+  }
+};
+
+const notifyAppointmentDoctorAndStaff = async (appointment, title, message, actorUser) => {
+  try {
+    if (appointment.doctor_id) {
+      const docRes = await pool.query('SELECT user_id FROM doctors WHERE id = $1 LIMIT 1', [appointment.doctor_id]);
+      const docUserId = docRes?.rows?.[0]?.user_id;
+      if (docUserId && Number(docUserId) !== Number(actorUser?.id)) {
+        await notificationService.notifyUsers({
+          userIds: [docUserId],
+          patientId: appointment.patient_id,
+          type: 'appointment',
+          title,
+          message,
+          metadata: { appointment_id: appointment.id }
+        });
+      }
+    }
+    if (actorUser?.role === 'patient') {
+      await notificationService.notifyRoles({
+        roles: ['receptionist'],
+        patientId: appointment.patient_id,
+        type: 'appointment',
+        title,
+        message,
+        metadata: { appointment_id: appointment.id },
+        excludeUserId: actorUser?.id
+      });
+    }
+  } catch (err) {
+    console.warn('Appointment doctor/staff notification skipped:', err.message);
   }
 };
 
@@ -182,6 +224,7 @@ const bookAppointment = handleAsync(async (req, res) => {
 
     completeIdempotencyKey(idem.compositeKey, result.rows[0]);
     await notifyAppointmentPatient(result.rows[0], 'Appointment booked', `Your appointment is scheduled for ${new Date(appointmentDate).toLocaleString()}.`);
+    notifyAppointmentDoctorAndStaff(result.rows[0], 'New Appointment Scheduled', `Appointment scheduled for ${new Date(appointmentDate).toLocaleString()}.`, req.user).catch(() => {});
     notificationService.sendAppointmentNotification(result.rows[0], 'appointment_booked').catch(e => console.error('Notification dispatch error:', e.message));
 
     sendSuccess(res, result.rows[0], 'Appointment booked successfully', 201);
@@ -235,6 +278,7 @@ const rescheduleAppointment = handleAsync(async (req, res) => {
   );
 
   await notifyAppointmentPatient(result.rows[0], 'Appointment rescheduled', `Your appointment has been moved to ${new Date(newDate).toLocaleString()}.`);
+  notifyAppointmentDoctorAndStaff(result.rows[0], 'Appointment Rescheduled', `Appointment moved to ${new Date(newDate).toLocaleString()}.`, req.user).catch(() => {});
   notificationService.sendAppointmentNotification(result.rows[0], 'appointment_rescheduled').catch(e => console.error('Notification dispatch error:', e.message));
 
   sendSuccess(res, result.rows[0], 'Appointment rescheduled successfully');
@@ -269,6 +313,7 @@ const cancelAppointment = handleAsync(async (req, res) => {
   );
 
   await notifyAppointmentPatient(result.rows[0], 'Appointment cancelled', 'Your appointment has been cancelled. Please contact reception if you need a new time.');
+  notifyAppointmentDoctorAndStaff(result.rows[0], 'Appointment Cancelled', 'An appointment has been cancelled.', req.user).catch(() => {});
   notificationService.sendAppointmentNotification(result.rows[0], 'appointment_cancelled').catch(e => console.error('Notification dispatch error:', e.message));
 
   sendSuccess(res, result.rows[0], 'Appointment cancelled successfully');

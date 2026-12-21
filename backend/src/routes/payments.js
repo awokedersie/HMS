@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../config/database');
 const { authenticate, authorize } = require('../middleware/auth');
+const { notifyRoles, notifyPatientUser, resolvePatientSummary } = require('../services/notificationService');
 const {
   createPaymentIntent,
   confirmPayment,
@@ -92,19 +93,41 @@ router.post('/', authenticate, authorize('receptionist', 'cashier', 'admin', 'su
     );
 
     // Update invoice status based on total paid
-    const invoiceTotalRes = await client.query('SELECT total_amount FROM invoices WHERE id = $1', [invoice_id]);
+    const invoiceTotalRes = await client.query('SELECT patient_id, total_amount FROM invoices WHERE id = $1', [invoice_id]);
     const totalPaidRes = await client.query(
       'SELECT COALESCE(SUM(amount), 0) AS total_paid FROM payments WHERE invoice_id = $1',
       [invoice_id]
     );
     const totalPaid = parseFloat(totalPaidRes.rows[0].total_paid);
     const invoiceTotal = parseFloat(invoiceTotalRes.rows[0].total_amount);
+    const invoicePatientId = invoiceTotalRes.rows[0].patient_id;
 
     let newStatus = 'partial';
     if (totalPaid >= invoiceTotal) newStatus = 'paid';
 
     await client.query('UPDATE invoices SET status = $1, updated_at = NOW() WHERE id = $2', [newStatus, invoice_id]);
     await client.query('COMMIT');
+
+    if (invoicePatientId) {
+      resolvePatientSummary(invoicePatientId).then((pat) => {
+        notifyPatientUser({
+          patientId: invoicePatientId,
+          type: 'payment',
+          title: 'Payment Receipt Issued',
+          message: `Payment of ETB ${numericAmount.toFixed(2)} recorded (${receiptNumber}). Invoice status: ${newStatus}.`,
+          metadata: { invoice_id, receipt_number: receiptNumber, new_invoice_status: newStatus }
+        }).catch(() => {});
+        notifyRoles({
+          roles: ['receptionist', 'cashier'],
+          patientId: invoicePatientId,
+          type: 'payment',
+          title: 'Payment Recorded',
+          message: `${pat.name} payment of ETB ${numericAmount.toFixed(2)} (${receiptNumber}) — ${newStatus}.`,
+          metadata: { invoice_id, receipt_number: receiptNumber },
+          excludeUserId: req.user.id
+        }).catch(() => {});
+      }).catch(() => {});
+    }
 
     res.status(201).json({ success: true, data: { payment: payRes.rows[0] } });
   } catch (error) {

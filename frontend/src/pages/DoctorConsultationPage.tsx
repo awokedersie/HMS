@@ -13,6 +13,8 @@ import { DoctorEmergencyQueue } from '../components/DoctorEmergencyQueue';
 import WristbandScannerModal from '../components/WristbandScannerModal';
 import { StatusToast } from '../components/common/PremiumUI';
 import api from '../services/api';
+import { useAuth } from '../contexts/AuthContext';
+import { getHospitalSocket } from '../services/socket';
 import {
   Stethoscope, FlaskConical, Scan, Pill, Syringe,
   RefreshCw, AlertTriangle, ChevronRight, ChevronLeft, ChevronDown,
@@ -137,6 +139,7 @@ const COMMON_LAB_BUNDLES = [
 ];
 
 const DoctorConsultationPage: React.FC = () => {
+  const { user } = useAuth();
   const [queue, setQueue] = useState<EncounterSummary[]>([]);
   const [activeEncounter, setActiveEncounter] = useState<FullEncounter | null>(null);
   const [activeTab, setActiveTab] = useState<Tab>('consult');
@@ -232,6 +235,43 @@ const DoctorConsultationPage: React.FC = () => {
     fetchQueue();
     fetchServices();
   }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    let socket: ReturnType<typeof getHospitalSocket> | null = null;
+    try {
+      socket = getHospitalSocket(user);
+    } catch {
+      return;
+    }
+    if (!socket || typeof socket.on !== 'function') return;
+
+    const handleAssigned = (payload: any) => {
+      if (
+        payload?.doctor_user_id &&
+        user.role === 'doctor' &&
+        Number(payload.doctor_user_id) !== Number(user.id)
+      ) {
+        return;
+      }
+      fetchQueue();
+      if (!payload?.doctor_user_id || Number(payload.doctor_user_id) === Number(user.id)) {
+        showToast('success', 'New patient assigned to your consultation queue.');
+      }
+    };
+
+    const handleQueueRefresh = () => {
+      fetchQueue();
+    };
+
+    socket.on('patient:assigned', handleAssigned);
+    socket.on('opd-queue-update', handleQueueRefresh);
+
+    return () => {
+      socket?.off('patient:assigned', handleAssigned);
+      socket?.off('opd-queue-update', handleQueueRefresh);
+    };
+  }, [user]);
 
   const showToast = (type: 'success' | 'error', msg: string) => {
     setToast({ type, msg });

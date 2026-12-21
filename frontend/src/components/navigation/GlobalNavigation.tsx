@@ -15,12 +15,15 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRoleAccess } from '../../hooks/useRoleAccess';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useToast } from '../../contexts/ToastContext';
 import { getDashboardRouteForRole } from '../../utils/roleRoutes';
 import PrinterSettingsModal from '../common/PrinterSettingsModal';
 import WristbandScannerModal from '../WristbandScannerModal';
 import CriticalAlertChimeModal from '../CriticalAlertChimeModal';
 import ProfileAvatar from '../ProfileAvatar';
+import HospitalLogo from '../HospitalLogo';
 import api from '../../services/api';
+import { getHospitalSocket } from '../../services/socket';
 import { getUserDisplayName, getUserInitials } from '../../utils/format';
 import {
   LayoutDashboard, Users, User, Stethoscope, Calendar, Clock, LogOut, Menu, X,
@@ -29,7 +32,7 @@ import {
   Palette, Sun, Moon, RefreshCw,
   UserCheck, Building2, Receipt, Package, Scan,
   ChevronLeft, ChevronRight, ChevronDown, Printer, KeyRound,
-  Baby, GraduationCap, BookOpen, Radio, Landmark, History
+  Baby, GraduationCap, BookOpen, Landmark, History
 } from 'lucide-react';
 
 export interface NavItem {
@@ -45,6 +48,7 @@ export interface NavItem {
 
 interface Notification {
   id: number;
+  user_id?: number;
   patient_id?: number;
   title: string;
   message: string;
@@ -59,6 +63,7 @@ export interface GlobalNavigationProps {
 
 export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) => {
   const { user, logout } = useAuth();
+  const { showToast } = useToast();
   const { isDark, setIsDark, hue, saturation, setHue, setSaturation, resetTheme } = useTheme();
   const { can } = useRoleAccess();
   const location = useLocation();
@@ -76,15 +81,21 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
   const [profileOpen, setProfileOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [currentDate, setCurrentDate] = useState<Date>(() => new Date());
-  const [dutyModalOpen, setDutyModalOpen] = useState(false);
   const [patientScannerOpen, setPatientScannerOpen] = useState(false);
   const [printerModalOpen, setPrinterModalOpen] = useState(false);
 
   // Notifications State
   const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const seenNotifIdsRef = React.useRef<Set<number>>(new Set());
+  const unreadCount = notifications.filter((n: Notification) => !n.is_read).length;
 
-  // Live Workload & Authoritative Duty State
+  useEffect(() => {
+    notifications.forEach((n) => {
+      if (n?.id) seenNotifIdsRef.current.add(n.id);
+    });
+  }, [notifications]);
+
+  // Live Workload State
   const [workloadCounts, setWorkloadCounts] = useState({
     triage: 0,
     doctorQueue: 0,
@@ -94,18 +105,6 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
     activeAdmissions: 0
   });
 
-  const [dutyStatus, setDutyStatus] = useState<{
-    isOnDuty: boolean;
-    hasScheduledShift: boolean;
-    shiftId: number | null;
-    shiftType: string;
-    shiftLabel: string;
-    startTime: string | null;
-    endTime: string | null;
-    department: string | null;
-  } | null>(null);
-  const [dutyToggling, setDutyToggling] = useState(false);
-
   // Close mobile drawer on route change & auto-expand active submenu parent
   useEffect(() => {
     setSidebarOpen(false);
@@ -114,18 +113,89 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
     }
   }, [location.pathname]);
 
-  // Poll notifications & duty status
+  // Poll notifications & workload metrics
   useEffect(() => {
     fetchNotifications();
-    fetchDutyStatus();
     fetchWorkloadMetrics();
     const interval = setInterval(() => {
       setCurrentDate(new Date());
       fetchNotifications();
-      fetchDutyStatus();
       fetchWorkloadMetrics();
     }, 60000);
     return () => clearInterval(interval);
+  }, [user]);
+
+  // Real-time Socket.IO subscription for live bell notifications & queue counts
+  useEffect(() => {
+    if (!user) return;
+    let socket: ReturnType<typeof getHospitalSocket> | null = null;
+    try {
+      socket = getHospitalSocket(user);
+    } catch {
+      return;
+    }
+    if (!socket || typeof socket.on !== 'function') return;
+
+    const handleNewNotification = (payload: any) => {
+      const incoming = payload?.notification as Notification | undefined;
+      if (incoming && incoming.id) {
+        if (incoming.user_id && Number(incoming.user_id) !== Number(user.id)) {
+          return;
+        }
+        const isFirstSeen = !seenNotifIdsRef.current.has(incoming.id);
+        seenNotifIdsRef.current.add(incoming.id);
+        setNotifications(prev => {
+          if (prev.some(n => n.id === incoming.id)) return prev;
+          return [incoming, ...prev];
+        });
+        if (isFirstSeen) {
+          const toastKind = incoming.type === 'alert' ? 'warning' : 'info';
+          showToast(toastKind, `${incoming.title}: ${incoming.message}`, 6000);
+        }
+      } else {
+        fetchNotifications();
+      }
+      fetchWorkloadMetrics();
+    };
+
+    const handleQueueOrAssignment = (payload: any) => {
+      if (
+        payload?.doctor_user_id &&
+        Number(payload.doctor_user_id) !== Number(user.id) &&
+        user.role === 'doctor'
+      ) {
+        return;
+      }
+      fetchNotifications();
+      fetchWorkloadMetrics();
+    };
+
+    const handleBroadcastRefresh = () => {
+      fetchNotifications();
+      fetchWorkloadMetrics();
+    };
+
+    socket.on('notification:new', handleNewNotification);
+    socket.on('patient:assigned', handleQueueOrAssignment);
+    socket.on('lab-result-ready', handleQueueOrAssignment);
+    socket.on('opd-queue-update', handleQueueOrAssignment);
+    socket.on('new-lab-order', handleBroadcastRefresh);
+    socket.on('new-prescription-order', handleBroadcastRefresh);
+    socket.on('emergency:alert', handleBroadcastRefresh);
+    socket.on('opd-referral-created', handleBroadcastRefresh);
+    socket.on('encounter:status_changed', handleBroadcastRefresh);
+
+    return () => {
+      socket?.off('notification:new', handleNewNotification);
+      socket?.off('patient:assigned', handleQueueOrAssignment);
+      socket?.off('lab-result-ready', handleQueueOrAssignment);
+      socket?.off('opd-queue-update', handleQueueOrAssignment);
+      socket?.off('new-lab-order', handleBroadcastRefresh);
+      socket?.off('new-prescription-order', handleBroadcastRefresh);
+      socket?.off('emergency:alert', handleBroadcastRefresh);
+      socket?.off('opd-referral-created', handleBroadcastRefresh);
+      socket?.off('encounter:status_changed', handleBroadcastRefresh);
+    };
   }, [user]);
 
   // Click outside listener for popovers
@@ -147,21 +217,8 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
       const res = await api.get('/notifications');
       const list = res.data.data.notifications || [];
       setNotifications(list);
-      setUnreadCount(list.filter((n: Notification) => !n.is_read).length);
     } catch {
       // offline or unauthenticated fallback
-    }
-  };
-
-  const fetchDutyStatus = async () => {
-    if (!user || user.role === 'patient') return;
-    try {
-      const res = await api.get('/shifts/my-duty-status');
-      if (res.data?.success && res.data?.data) {
-        setDutyStatus(res.data.data);
-      }
-    } catch {
-      // duty endpoint fallback
     }
   };
 
@@ -183,30 +240,10 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
     }
   };
 
-  const toggleClockInOut = async () => {
-    if (dutyToggling) return;
-    setDutyToggling(true);
-    try {
-      const action = dutyStatus?.isOnDuty ? 'clock_out' : 'clock_in';
-      const res = await api.post('/shifts/toggle-clock', {
-        action,
-        department: dutyStatus?.department || undefined
-      });
-      if (res.data?.success) {
-        await fetchDutyStatus();
-      }
-    } catch (e: any) {
-      alert(e.response?.data?.message || 'Failed to update duty status');
-    } finally {
-      setDutyToggling(false);
-    }
-  };
-
   const markAllRead = async () => {
     try {
       await api.put('/notifications/read-all');
       setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
-      setUnreadCount(0);
     } catch (e) {
       console.error(e);
     }
@@ -228,8 +265,53 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
   };
 
   const getNotificationRoute = (n: Notification): string | null => {
+    const role = user?.role;
+    const titleLower = String(n.title || '').toLowerCase();
+    const messageLower = String(n.message || '').toLowerCase();
+    const combined = `${titleLower} ${messageLower}`;
+
+    if (role === 'nurse') {
+      if (n.type === 'admission' || n.type === 'discharge' || combined.includes('admission') || combined.includes('discharge')) {
+        return '/admissions';
+      }
+      return '/vitals';
+    }
+
+    if (role === 'opd_coordinator') {
+      if (n.type === 'alert' || combined.includes('emergency') || combined.includes('critical')) {
+        return '/opd/smart-queue';
+      }
+      return '/opd/assignment';
+    }
+
+    if (role === 'lab_technician') {
+      if (combined.includes('radiology') || combined.includes('scan') || combined.includes('x-ray') || combined.includes('ultrasound')) {
+        return '/radiology';
+      }
+      return '/lab-tests';
+    }
+
+    if (role === 'pharmacist') {
+      if (combined.includes('stock') || combined.includes('inventory') || combined.includes('batch')) {
+        return '/inventory';
+      }
+      return '/prescriptions';
+    }
+
+    if (role === 'cashier') {
+      return '/cashier-workflow';
+    }
+
+    if (role === 'receptionist') {
+      if (n.type === 'appointment') return '/appointments';
+      return '/reception-workflow';
+    }
+
     switch (n.type) {
       case 'lab_result':
+        if (combined.includes('radiology')) {
+          return '/radiology';
+        }
         return n.patient_id
           ? `/lab-tests?patient_id=${n.patient_id}&open_result=1`
           : '/lab-tests';
@@ -238,10 +320,24 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
       case 'prescription':
         return '/prescriptions';
       case 'payment':
-        return user?.role === 'patient' ? '/invoices' : '/payments';
+        return role === 'patient' ? '/invoices' : '/payments';
       case 'admission':
       case 'discharge':
         return '/admissions';
+      case 'system':
+      case 'alert':
+        if (role === 'doctor') {
+          return n.patient_id
+            ? `/consultation?patient_id=${n.patient_id}`
+            : '/consultation';
+        }
+        if (role === 'hospital_manager' || role === 'admin' || role === 'super_admin') {
+          return '/opd/smart-queue';
+        }
+        if (role === 'patient') {
+          return '/patient-portal';
+        }
+        return null;
       default:
         return null;
     }
@@ -250,7 +346,6 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
   const handleNotificationClick = async (n: Notification) => {
     if (!n.is_read) {
       setNotifications(prev => prev.map(item => (item.id === n.id ? { ...item, is_read: true } : item)));
-      setUnreadCount(prev => Math.max(0, prev - 1));
       api.put(`/notifications/${n.id}/read`).catch(() => {});
     }
     setNotifOpen(false);
@@ -291,15 +386,6 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
   };
 
   // Nav building blocks
-  const QUEUE_NAV_ITEM: NavItem = {
-    id: 'queue_management',
-    name: 'Smart Patient Queue',
-    href: '/queue-management',
-    icon: Radio,
-    group: 'Daily Workbench',
-    translationKey: 'nav.queue_management'
-  };
-
   const QR_SCANNER_NAV_ITEM: NavItem = {
     id: 'qr_scanner',
     name: 'Patient QR Scanner',
@@ -342,7 +428,6 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
           { id: 'reception_dashboard', name: 'Dashboard', href: '/reception', icon: LayoutDashboard, group: 'Daily Workbench', translationKey: 'nav.dashboard' },
           { id: 'reception_workflow', name: 'Patient Intake', href: '/reception-workflow', icon: UserCheck, group: 'Daily Workbench', translationKey: 'nav.reception' },
           QR_SCANNER_NAV_ITEM,
-          QUEUE_NAV_ITEM,
           { id: 'patients', name: 'Patient Directory', href: '/patients', icon: Users, group: 'Records & Schedule', permission: 'patients:view', translationKey: 'nav.patients' },
           { id: 'visit_history', name: 'Visit History', href: '/visit-history', icon: History, group: 'Records & Schedule', permission: 'visit_history:view', translationKey: 'nav.visit_history' },
           { id: 'appointments', name: 'Appointments', href: '/appointments', icon: Calendar, group: 'Records & Schedule', permission: 'appointments:view', translationKey: 'nav.appointments' }
@@ -351,10 +436,7 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
       case 'nurse':
         return [
           { id: 'nurse_dashboard', name: 'Dashboard', href: '/nurse', icon: LayoutDashboard, group: 'Daily Workbench', translationKey: 'nav.dashboard' },
-          QR_SCANNER_NAV_ITEM,
           { id: 'vitals', name: 'Vital Signs & Triage', href: '/vitals', icon: Activity, group: 'Daily Workbench', permission: 'vitals:view', translationKey: 'nav.vitals' },
-          QUEUE_NAV_ITEM,
-          { id: 'patients', name: 'Patient Directory', href: '/patients', icon: Users, group: 'Records & Schedule', permission: 'patients:view', translationKey: 'nav.patients' },
           { id: 'beds', name: 'Ward & Bed Management', href: '/beds', icon: Bed, group: 'Records & Schedule', permission: 'beds:view', translationKey: 'nav.beds' },
           { id: 'admissions', name: 'Inpatient Admissions', href: '/admissions', icon: Bed, group: 'Records & Schedule', permission: 'admissions:view', translationKey: 'nav.admissions' },
           { id: 'shifts', name: 'Staff Shifts & Roster', href: '/shifts', icon: Clock, group: 'Duty & Account', translationKey: 'nav.shifts' }
@@ -364,10 +446,6 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
         return [
           { id: 'doctor_dashboard', name: 'Dashboard', href: '/doctor', icon: LayoutDashboard, group: 'Daily Workbench', translationKey: 'nav.dashboard' },
           { id: 'consultation', name: 'Clinical Consultations', href: '/consultation', icon: Stethoscope, group: 'Daily Workbench', translationKey: 'nav.consultations' },
-          QR_SCANNER_NAV_ITEM,
-          QUEUE_NAV_ITEM,
-          { id: 'vitals', name: 'Vital Signs & Triage', href: '/vitals', icon: Activity, group: 'Daily Workbench', permission: 'vitals:view', translationKey: 'nav.vitals' },
-          { id: 'patients', name: 'Patient Directory', href: '/patients', icon: Users, group: 'Records & Schedule', permission: 'patients:view', translationKey: 'nav.patients' },
           { id: 'prescriptions', name: 'Prescriptions', href: '/prescriptions', icon: Pill, group: 'Records & Schedule', permission: 'prescriptions:view', translationKey: 'nav.prescriptions' },
           { id: 'lab_tests', name: 'Laboratory Orders', href: '/lab-tests', icon: FlaskConical, group: 'Records & Schedule', permission: 'lab_tests:view', translationKey: 'nav.lab_tests' },
           { id: 'radiology', name: 'Radiology & Imaging', href: '/radiology', icon: Scan, group: 'Records & Schedule', permission: 'radiology:view', translationKey: 'nav.radiology' },
@@ -378,17 +456,13 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
       case 'lab_technician':
         return [
           { id: 'lab_dashboard', name: 'Dashboard', href: '/lab-dashboard', icon: LayoutDashboard, group: 'Daily Workbench', translationKey: 'nav.dashboard' },
-          QR_SCANNER_NAV_ITEM,
           { id: 'lab_tests', name: 'Laboratory Orders', href: '/lab-tests', icon: FlaskConical, group: 'Records & Schedule', permission: 'lab_tests:view', translationKey: 'nav.lab_tests' },
-          { id: 'patients', name: 'Patient Directory', href: '/patients', icon: Users, group: 'Records & Schedule', permission: 'patients:view', translationKey: 'nav.patients' },
           { id: 'shifts', name: 'Staff Shifts & Roster', href: '/shifts', icon: Clock, group: 'Duty & Account', translationKey: 'nav.shifts' }
         ];
 
       case 'pharmacist':
         return [
           { id: 'pharmacy_dashboard', name: 'Dashboard', href: '/pharmacy', icon: LayoutDashboard, group: 'Daily Workbench', translationKey: 'nav.dashboard' },
-          QR_SCANNER_NAV_ITEM,
-          QUEUE_NAV_ITEM,
           { id: 'prescriptions', name: 'Prescriptions', href: '/prescriptions', icon: Pill, group: 'Records & Schedule', permission: 'prescriptions:view', translationKey: 'nav.prescriptions' },
           { id: 'medicines', name: 'Pharmaceutical Catalog', href: '/medicines', icon: Pill, group: 'Records & Schedule', permission: 'medicines:view', translationKey: 'nav.medicines' },
           { id: 'inventory', name: 'Stock & Inventory', href: '/inventory', icon: Package, group: 'Records & Schedule', permission: 'inventory:view', translationKey: 'nav.inventory' },
@@ -399,7 +473,6 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
         return [
           { id: 'cashier_dashboard', name: 'Dashboard', href: '/cashier', icon: LayoutDashboard, group: 'Daily Workbench', translationKey: 'nav.dashboard' },
           { id: 'cashier_pos', name: 'Cashier POS & Register', href: '/cashier-workflow', icon: Receipt, group: 'Daily Workbench', translationKey: 'nav.cashier' },
-          QR_SCANNER_NAV_ITEM,
           { id: 'invoices', name: 'Patient Invoices', href: '/invoices', icon: FileText, group: 'Records & Schedule', permission: 'invoices:view', translationKey: 'nav.invoices' },
           { id: 'payments', name: 'Payment Transactions', href: '/payments', icon: CreditCard, group: 'Records & Schedule', permission: 'payments:view', translationKey: 'nav.payments' },
           { id: 'finance_reports', name: 'Financial Reports', href: '/finance-reports', icon: BarChart2, group: 'Duty & Account', permission: 'finance_reports:view', translationKey: 'nav.finance_reports' }
@@ -423,8 +496,6 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
       case 'hospital_manager':
         return [
           { id: 'dashboard', name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, group: 'Daily Workbench', translationKey: 'nav.dashboard' },
-          QR_SCANNER_NAV_ITEM,
-          QUEUE_NAV_ITEM,
           { id: 'shifts', name: 'Staff Shifts & Rosters', href: '/shifts', icon: Clock, group: 'Records & Schedule', translationKey: 'nav.shifts' },
           { id: 'departments_admin', name: 'Hospital Departments', href: '/departments-admin', icon: Building2, group: 'Records & Schedule', permission: 'admin:departments', translationKey: 'nav.departments' },
           { id: 'admissions', name: 'Inpatient Admissions', href: '/admissions', icon: Bed, group: 'Records & Schedule', permission: 'admissions:view', translationKey: 'nav.admissions' },
@@ -437,8 +508,6 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
       case 'super_admin':
         return [
           { id: 'dashboard', name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, group: 'Daily Workbench', translationKey: 'nav.dashboard' },
-          QR_SCANNER_NAV_ITEM,
-          QUEUE_NAV_ITEM,
           ...allUserMgmtItems,
           { id: 'shifts', name: 'Staff Shifts & Rosters', href: '/shifts', icon: Clock, group: 'Records & Schedule', translationKey: 'nav.shifts' },
           { id: 'departments_admin', name: 'Hospital Departments', href: '/departments-admin', icon: Building2, group: 'Records & Schedule', permission: 'admin:departments', translationKey: 'nav.departments' },
@@ -770,13 +839,7 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
           <div className="flex items-center gap-3 lg:gap-5 min-w-0 flex-1">
             {/* Mobile Enhanced Hospital Logo & Wordmark (< sm) */}
             <Link to={getDashboardRouteForRole(user?.role)} className="sm:hidden flex items-center gap-2.5 min-w-0 select-none group">
-              <div className="w-9 h-9 rounded-xl bg-white border border-primary/25 shadow-xs overflow-hidden flex items-center justify-center shrink-0">
-                <img
-                  src="/images/hospital-emblem.jpg"
-                  alt="Alem Ketema Enat Hospital Logo"
-                  className="w-full h-full object-cover scale-125"
-                />
-              </div>
+              <HospitalLogo size="md" />
               <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 leading-tight min-w-0">
                 <span className="font-hospital text-[14px] font-extrabold tracking-tight">
                   <span className="text-foreground">Alem Ketema </span>
@@ -793,13 +856,10 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
               to={getDashboardRouteForRole(user?.role)}
               className="hidden sm:flex items-center gap-3 py-1 group min-w-0 shrink"
             >
-              <div className="w-10 h-10 rounded-xl bg-white border border-primary/25 shadow-sm group-hover:shadow-md group-hover:border-primary/50 group-hover:scale-105 transition-all overflow-hidden flex items-center justify-center shrink-0">
-                <img
-                  src="/images/hospital-emblem.jpg"
-                  alt="Alem Ketema Enat Hospital Logo"
-                  className="w-full h-full object-cover scale-125"
-                />
-              </div>
+              <HospitalLogo
+                size="base"
+                className="shadow-sm group-hover:shadow-md group-hover:border-primary/50 group-hover:scale-105 transition-all"
+              />
               <div className="flex items-baseline gap-2 min-w-0 leading-none">
                 <span className="font-hospital text-lg md:text-xl xl:text-[21px] font-extrabold tracking-tight whitespace-nowrap">
                   <span className="text-foreground">Alem Ketema </span>
@@ -833,27 +893,6 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
                 }).format(currentDate)}
               </span>
             </div>
-
-            {/* Authoritative Duty Status Pill (>= md) */}
-            {['doctor', 'nurse', 'lab_technician', 'pharmacist', 'cashier'].includes(user?.role || '') && (
-              <button
-                type="button"
-                onClick={() => setDutyModalOpen(true)}
-                className={`hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition cursor-pointer shrink-0 ${
-                  dutyStatus?.isOnDuty
-                    ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
-                    : 'bg-secondary text-muted-foreground border-border'
-                }`}
-                title="Click to view duty details and clock in / out"
-              >
-                <span className={`w-2 h-2 rounded-full ${dutyStatus?.isOnDuty ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
-                <span>
-                  {dutyStatus?.isOnDuty
-                    ? (dutyStatus?.shiftLabel || 'On Duty')
-                    : 'Off Duty'}
-                </span>
-              </button>
-            )}
 
             {/* Brand & Theme Selection Icon (Circle 1) */}
             <div className="relative shrink-0" data-theme-panel>
@@ -1062,15 +1101,6 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
 
                   <button
                     type="button"
-                    onClick={() => { setSettingsOpen(false); setDutyModalOpen(true); }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-foreground hover:bg-primary/10 hover:text-primary text-left cursor-pointer transition-colors"
-                  >
-                    <Clock className="w-4 h-4 text-emerald-500 shrink-0" />
-                    <span>Duty Clock In / Out</span>
-                  </button>
-
-                  <button
-                    type="button"
                     onClick={() => { setSettingsOpen(false); setPrinterModalOpen(true); }}
                     className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-foreground hover:bg-primary/10 hover:text-primary text-left cursor-pointer transition-colors"
                   >
@@ -1207,15 +1237,7 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
               style={{ borderColor: 'var(--sidebar-border)' }}
             >
               <div className="flex items-center gap-2.5">
-                <div
-                  className="w-8 h-8 rounded-xl flex items-center justify-center shadow-xs overflow-hidden bg-white border border-white/30 shrink-0"
-                >
-                  <img
-                    src="/images/hospital-emblem.jpg"
-                    alt="Alem Ketema Enat Hospital"
-                    className="w-full h-full object-cover scale-125"
-                  />
-                </div>
+                <HospitalLogo size="sm" alt="Alem Ketema Enat Hospital" className="border-white/30" />
                 <span className="font-hospital font-extrabold text-sm truncate" style={{ color: 'var(--sidebar-fg)' }}>
                   Alem Ketema HMS
                 </span>
@@ -1315,24 +1337,8 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
               </button>
             </div>
 
-            {/* Drawer Footer with Duty & Logout */}
+            {/* Drawer Footer with Logout */}
             <div className="p-3 border-t space-y-2 shrink-0" style={{ borderColor: 'var(--sidebar-border)' }}>
-              {['doctor', 'nurse', 'lab_technician', 'pharmacist', 'cashier'].includes(user?.role || '') && (
-                <button
-                  type="button"
-                  onClick={() => { setSidebarOpen(false); setDutyModalOpen(true); }}
-                  style={{ backgroundColor: 'var(--sidebar-hover-bg)', color: 'var(--sidebar-fg)' }}
-                  className="w-full py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-between cursor-pointer transition-colors"
-                >
-                  <span className="flex items-center gap-2">
-                    <span className={`w-2 h-2 rounded-full ${dutyStatus?.isOnDuty ? 'bg-emerald-400 animate-pulse' : 'bg-slate-400'}`} />
-                    <span>Duty Shift Status</span>
-                  </span>
-                  <span className="text-[11px] font-extrabold">
-                    {dutyStatus?.isOnDuty ? 'On Duty' : 'Off Duty'}
-                  </span>
-                </button>
-              )}
               <button
                 type="button"
                 onClick={() => { setSidebarOpen(false); logout(); navigate('/login'); }}
@@ -1360,59 +1366,6 @@ export const GlobalNavigation: React.FC<GlobalNavigationProps> = ({ children }) 
       />
 
       <CriticalAlertChimeModal />
-
-      {/* Duty Status Modal */}
-      {dutyModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs">
-          <div className="w-full max-w-md bg-white dark:bg-navy-900 border border-slate-200 dark:border-navy-700 rounded-2xl shadow-2xl p-6 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-navy-800">
-              <h3 className="font-extrabold text-base text-slate-900 dark:text-white flex items-center gap-2">
-                <Clock className="w-5 h-5 text-cyan-500" /> Shift Duty Status
-              </h3>
-              <button onClick={() => setDutyModalOpen(false)} className="p-1 rounded-lg text-slate-400 hover:text-white cursor-pointer">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="space-y-3 text-xs">
-              <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-navy-950/60 border border-slate-100 dark:border-navy-800">
-                <span className="text-slate-500">Current Status:</span>
-                <span className={`font-bold px-2 py-0.5 rounded-full ${
-                  dutyStatus?.isOnDuty ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-slate-200 text-slate-700 dark:bg-navy-800 dark:text-slate-300'
-                }`}>
-                  {dutyStatus?.isOnDuty ? 'Active On-Duty' : 'Off-Duty'}
-                </span>
-              </div>
-              {dutyStatus?.shiftLabel && (
-                <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-navy-950/60 border border-slate-100 dark:border-navy-800">
-                  <span className="text-slate-500">Scheduled Shift:</span>
-                  <span className="font-semibold text-slate-800 dark:text-slate-200">{dutyStatus.shiftLabel}</span>
-                </div>
-              )}
-            </div>
-            <div className="pt-3 border-t border-slate-100 dark:border-navy-800 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setDutyModalOpen(false)}
-                className="px-4 py-2 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-navy-800 rounded-xl transition cursor-pointer"
-              >
-                Close
-              </button>
-              <button
-                type="button"
-                disabled={dutyToggling}
-                onClick={toggleClockInOut}
-                className={`px-5 py-2 text-xs font-bold text-white rounded-xl shadow-md transition disabled:opacity-50 cursor-pointer ${
-                  dutyStatus?.isOnDuty
-                    ? 'bg-rose-600 hover:bg-rose-700'
-                    : 'bg-emerald-600 hover:bg-emerald-700'
-                }`}
-              >
-                {dutyToggling ? 'Updating...' : dutyStatus?.isOnDuty ? 'Clock Out' : 'Clock In Now'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* ── THERMAL PRINTER SETTINGS MODAL ────────────────────────── */}
       <PrinterSettingsModal

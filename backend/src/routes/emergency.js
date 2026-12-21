@@ -3,6 +3,7 @@ const router = express.Router();
 const pool = require('../config/database');
 const { authenticate, authorize } = require('../middleware/auth');
 const socketService = require('../services/socketService');
+const { notifyRoles, resolvePatientSummary } = require('../services/notificationService');
 
 // Query helper to fetch fully hydrated alert record
 async function getHydratedAlert(clientOrPool, alertId) {
@@ -199,6 +200,18 @@ router.post(
       socketService.emitToRole('admin', 'emergency:alert', alertPayload);
       socketService.emitToRole('hospital_manager', 'emergency:alert', alertPayload);
       socketService.broadcast('emergency:alert', alertPayload);
+
+      resolvePatientSummary(patient_id).then((pat) => {
+        notifyRoles({
+          roles: ['doctor', 'nurse', 'opd_coordinator', 'hospital_manager', 'admin', 'super_admin'],
+          patientId: patient_id,
+          type: 'alert',
+          title: 'CODE RED Emergency Alert',
+          message: `${pat.name}: ${reason} (Priority: ${priority}).`,
+          metadata: { emergency_alert_id: alertId, encounter_id, priority },
+          excludeUserId: req.user.id
+        }).catch(() => {});
+      }).catch(() => {});
 
       res.status(201).json({
         success: true,

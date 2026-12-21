@@ -1,6 +1,7 @@
 import { Component, ErrorInfo, ReactNode } from 'react';
 import { AlertTriangle, RefreshCw, Home } from 'lucide-react';
 import { getDashboardRouteForRole } from '../utils/roleRoutes';
+import { getStoredUser } from '../utils/authStorage';
 
 interface Props {
   children: ReactNode;
@@ -35,9 +36,8 @@ export class ErrorBoundary extends Component<Props, State> {
 
   private handleGoHome = () => {
     try {
-      const storedUser = localStorage.getItem('user');
-      const role = storedUser ? JSON.parse(storedUser)?.role : undefined;
-      window.location.href = getDashboardRouteForRole(role);
+      const storedUser = getStoredUser<{ role?: string }>();
+      window.location.href = getDashboardRouteForRole(storedUser?.role);
     } catch {
       window.location.href = '/dashboard';
     }

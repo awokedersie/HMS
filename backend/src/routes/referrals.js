@@ -8,6 +8,7 @@ const router = express.Router();
 const pool = require('../config/database');
 const { authenticate, authorize } = require('../middleware/auth');
 const socketService = require('../services/socketService');
+const { notifyRoles, notifyUsers, notifyPatientUser, resolvePatientSummary } = require('../services/notificationService');
 
 const clinicalRoles = ['doctor', 'nurse', 'receptionist', 'admin', 'super_admin', 'hospital_manager'];
 
@@ -137,6 +138,25 @@ router.post('/', authenticate, authorize('doctor', 'admin', 'super_admin'), asyn
       urgency
     });
 
+    resolvePatientSummary(patient_id).then((pat) => {
+      notifyRoles({
+        roles: ['opd_coordinator', 'doctor', 'receptionist'],
+        patientId: patient_id,
+        type: urgency === 'emergency' ? 'alert' : 'system',
+        title: `New ${referral_type === 'external' ? 'External' : 'Internal'} Referral`,
+        message: `${pat.name} referred (${urgency}): ${reason}.`,
+        metadata: { referral_id: created.id, referral_type, urgency },
+        excludeUserId: req.user.id
+      }).catch(() => {});
+      notifyPatientUser({
+        patientId: patient_id,
+        type: 'system',
+        title: 'Clinical Referral Issued',
+        message: `A ${referral_type} referral has been created for your care (${reason}).`,
+        metadata: { referral_id: created.id }
+      }).catch(() => {});
+    }).catch(() => {});
+
     res.status(201).json({
       success: true,
       message: `${referral_type.toUpperCase()} referral recorded successfully`,
@@ -194,7 +214,33 @@ router.put('/:id/status', authenticate, authorize('doctor', 'nurse', 'admin', 's
       return res.status(404).json({ success: false, message: 'Referral not found' });
     }
 
-    res.json({ success: true, message: 'Referral status updated', data: { referral: updateRes.rows[0] } });
+    const updatedRef = updateRes.rows[0];
+    resolvePatientSummary(updatedRef.patient_id).then(async (pat) => {
+      if (updatedRef.referring_doctor_id) {
+        const docRes = await pool.query('SELECT user_id FROM doctors WHERE id = $1 LIMIT 1', [updatedRef.referring_doctor_id]);
+        const docUserId = docRes?.rows?.[0]?.user_id;
+        if (docUserId) {
+          await notifyUsers({
+            userIds: [docUserId],
+            patientId: updatedRef.patient_id,
+            type: 'system',
+            title: 'Referral Status Updated',
+            message: `Referral for ${pat.name} is now "${status}".`,
+            metadata: { referral_id: updatedRef.id, status },
+            excludeUserId: req.user.id
+          });
+        }
+      }
+      await notifyPatientUser({
+        patientId: updatedRef.patient_id,
+        type: 'system',
+        title: 'Referral Status Updated',
+        message: `Your referral status has been updated to: ${status}.`,
+        metadata: { referral_id: updatedRef.id, status }
+      });
+    }).catch(() => {});
+
+    res.json({ success: true, message: 'Referral status updated', data: { referral: updatedRef } });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

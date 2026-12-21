@@ -4,7 +4,9 @@ import { useAuth, User as AuthUser } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { getDashboardRouteForRole } from '../utils/roleRoutes';
+import { setStoredUser } from '../utils/authStorage';
 import api from '../services/api';
+import HospitalLogo from '../components/HospitalLogo';
 import {
   Stethoscope, Eye, EyeOff, AlertCircle, Shield, Building2, User,
   HeartPulse, Receipt, Banknote, FlaskConical, Pill, Zap, ArrowRight,
@@ -22,7 +24,6 @@ const LoginPage: React.FC = () => {
 
   const [email, setEmail] = useState(navState?.registeredEmail || '');
   const [password, setPassword] = useState('');
-  const [rememberMe, setRememberMe] = useState(true);
   const [error, setError] = useState('');
   const [registrationNotice, setRegistrationNotice] = useState(navState?.registrationSuccess || '');
   const [infoNotice, setInfoNotice] = useState('');
@@ -90,7 +91,7 @@ const LoginPage: React.FC = () => {
 
       if (pendingUser) {
         const updatedUser = { ...pendingUser, mustChangePassword: false };
-        localStorage.setItem('user', JSON.stringify(updatedUser));
+        setStoredUser(updatedUser);
         setUser(updatedUser);
         setShowPasswordChangeModal(false);
         const target = getDashboardRouteForRole(updatedUser.role);
@@ -205,20 +206,7 @@ const LoginPage: React.FC = () => {
         <div className="hidden lg:flex lg:col-span-7 flex-col justify-start self-start pt-2 xl:pt-5 pr-6">
           {/* Brand Header Lockup */}
           <div className="flex items-center gap-4">
-            <svg viewBox="0 0 64 58" className="w-12 h-11 drop-shadow-sm shrink-0" aria-hidden="true">
-              <path
-                d="M32 54.5C30.8 54.5 29.7 54 28.9 53.2C20.1 45 6 33.4 6 19.6C6 10.7 13 3.8 21.8 3.8C26.5 3.8 30.8 5.9 33.6 9.3C36.4 5.9 40.7 3.8 45.4 3.8C54.2 3.8 61.2 10.7 61.2 19.6C61.2 33.4 47.1 45 38.3 53.2C37.5 54 36.4 54.5 35.2 54.5H32Z"
-                fill="hsl(var(--theme-hue, 222), var(--theme-saturation, 60%), 48%)"
-              />
-              <polyline
-                points="11,26 21,26 25.5,16.5 31,34 36,20.5 40,26 53,26"
-                fill="none"
-                stroke="#ffffff"
-                strokeWidth="3.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <HospitalLogo size="lg" className="shadow-md border-blue-200/80 dark:border-white/20" />
             <div className="w-px h-10 bg-blue-950/20 dark:bg-white/25" />
             <div>
               <div className="text-[30px] font-black tracking-tight text-blue-950 dark:text-white leading-none">
@@ -335,17 +323,12 @@ const LoginPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Remember Me & Forgot Password */}
+              {/* Session Policy & Forgot Password */}
               <div className="flex items-center justify-between text-xs pt-0.5">
-                <label className="inline-flex items-center gap-2 text-slate-600 dark:text-slate-300 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                    className="w-4 h-4 rounded border-slate-300 text-primary focus:ring-primary accent-primary"
-                  />
-                  <span>Remember me</span>
-                </label>
+                <span className="inline-flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+                  <ShieldCheck className="w-3.5 h-3.5 text-primary/80 dark:text-blue-400 shrink-0" />
+                  <span>Session ends when browser closes</span>
+                </span>
                 <button
                   type="button"
                   onClick={() => setInfoNotice('Please contact your Hospital System Administrator to reset your password.')}

@@ -27,6 +27,12 @@ const pool    = require('../config/database');
 const { authenticate, authorize } = require('../middleware/auth');
 const billing = require('../services/billingService');
 const socketService = require('../services/socketService');
+const {
+  notifyDoctorPatientAssigned,
+  notifyRoles,
+  notifyPatientUser,
+  resolvePatientSummary
+} = require('../services/notificationService');
 const patientAssignment = require('../services/patientAssignmentService');
 const { writeAuditLog } = require('../utils/auditLogger');
 const {
@@ -274,6 +280,27 @@ router.post('/', authenticate, authorize('receptionist', 'admin', 'super_admin')
       }
     });
 
+    const patientName = `${pat.rows[0].first_name || ''} ${pat.rows[0].last_name || ''}`.trim() || `Patient #${encounter.patient_id}`;
+    const encLabel = encounter.encounter_number || `#${encounter.id}`;
+    if (autoInvoice) {
+      notifyRoles({
+        roles: ['cashier'],
+        patientId: encounter.patient_id,
+        type: 'payment',
+        title: 'New Visit Pending Billing',
+        message: `${patientName} (${encLabel}) checked in — invoice ready at Cashier.`,
+        metadata: { encounter_id: encounter.id, invoice_id: autoInvoice.id },
+        excludeUserId: req.user.id
+      }).catch(() => {});
+    }
+    notifyPatientUser({
+      patientId: encounter.patient_id,
+      type: 'system',
+      title: 'Hospital Visit Registered',
+      message: `Your visit (${encLabel}) has been checked in at Reception.`,
+      metadata: { encounter_id: encounter.id }
+    }).catch(() => {});
+
     res.status(201).json({ success: true, data: { encounter, invoice: autoInvoice } });
   } catch (err) {
     await client.query('ROLLBACK');
@@ -327,6 +354,19 @@ router.post('/:id/send-to-triage', authenticate, authorize('receptionist', 'admi
         patient_id: row.patient_id
       }
     });
+
+    resolvePatientSummary(row.patient_id).then((pat) => {
+      const encLabel = row.encounter_number || `#${row.id}`;
+      notifyRoles({
+        roles: ['nurse'],
+        patientId: row.patient_id,
+        type: 'system',
+        title: 'New Patient Sent to Triage',
+        message: `${pat.name} (${encLabel}) was sent from Reception and is waiting for Triage & Vitals.`,
+        metadata: { encounter_id: row.id, encounter_number: row.encounter_number, stage: 'triage' },
+        excludeUserId: req.user.id
+      }).catch(() => {});
+    }).catch(() => {});
 
     res.json({ success: true, message: 'Patient sent to triage queue' });
   } catch (err) {
@@ -408,6 +448,18 @@ router.post(
           patient_id: row.patient_id
         }
       });
+
+      resolvePatientSummary(row.patient_id).then((pat) => {
+        notifyRoles({
+          roles: ['nurse', 'opd_coordinator'],
+          patientId: row.patient_id,
+          type: 'system',
+          title: 'Patient Visit Cancelled',
+          message: `${pat.name} (${encLabel}) was cancelled: ${reason}`,
+          metadata: { encounter_id: row.id, reason },
+          excludeUserId: req.user.id
+        }).catch(() => {});
+      }).catch(() => {});
 
       res.json({
         success: true,
@@ -647,6 +699,43 @@ router.post('/:id/triage', authenticate, authorize('nurse', 'admin', 'super_admi
 
     await client.query('COMMIT');
 
+    // Append a new, timestamped record in vitals whenever physiological measurements were captured during triage
+    const hasTriageVitals =
+      parsedTemp !== null ||
+      parsedSys !== null ||
+      parsedDia !== null ||
+      parsedHR !== null ||
+      parsedRR !== null ||
+      parsedSpO2 !== null ||
+      parsedWeight !== null ||
+      parsedHeight !== null;
+    if (hasTriageVitals) {
+      try {
+        await pool.query(
+          `INSERT INTO vitals
+            (patient_id, encounter_id, nurse_id, temperature, blood_pressure_systolic, blood_pressure_diastolic,
+             heart_rate, respiratory_rate, oxygen_saturation, weight, height, pain_score, bmi, notes, recorded_at)
+           VALUES ($1, $2, (SELECT id FROM nurses WHERE user_id = $3 LIMIT 1), $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, NOW())`,
+          [
+            enc.rows[0].patient_id,
+            req.params.id,
+            req.user.id,
+            parsedTemp,
+            parsedSys,
+            parsedDia,
+            parsedHR,
+            parsedRR,
+            parsedSpO2,
+            parsedWeight,
+            parsedHeight,
+            parsedPain,
+            calculatedBmi,
+            preliminary_observations || null
+          ]
+        );
+      } catch (_) {}
+    }
+
     // Broadcast emergency alert via socket
     if (emergencyAlertId) {
       try {
@@ -667,6 +756,31 @@ router.post('/:id/triage', authenticate, authorize('nurse', 'admin', 'super_admi
         }
       } catch (sErr) {}
     }
+
+    resolvePatientSummary(enc.rows[0].patient_id).then((pat) => {
+      const encLabel = enc.rows[0].encounter_number || `#${enc.rows[0].id}`;
+      if (isEmergency) {
+        notifyRoles({
+          roles: ['doctor', 'opd_coordinator', 'hospital_manager'],
+          patientId: enc.rows[0].patient_id,
+          type: 'alert',
+          title: 'Emergency Triage Bypass Alert',
+          message: `${pat.name} (${encLabel}) flagged as EMERGENCY (${chief_complaint}) and routed immediately to consultation.`,
+          metadata: { encounter_id: enc.rows[0].id, priority: 'emergency' },
+          excludeUserId: req.user.id
+        }).catch(() => {});
+      } else {
+        notifyRoles({
+          roles: ['nurse'],
+          patientId: enc.rows[0].patient_id,
+          type: normalizedPriority === 'urgent' ? 'alert' : 'system',
+          title: normalizedPriority === 'urgent' ? 'Urgent Triage Awaiting Vitals' : 'Triage Completed — Vitals Needed',
+          message: `${pat.name} (${encLabel}) completed triage (${normalizedPriority}) and is ready in Vitals queue.`,
+          metadata: { encounter_id: enc.rows[0].id, priority: normalizedPriority },
+          excludeUserId: req.user.id
+        }).catch(() => {});
+      }
+    }).catch(() => {});
 
     res.json({
       success: true,
@@ -758,7 +872,16 @@ router.post('/:id/vitals', authenticate,
     if (!enc.rows.length) return res.status(404).json({ success: false, message: 'Encounter not found' });
 
     const curStatus = (enc.rows[0].status || '').toUpperCase();
-    const allowedVitalsStatuses = ['WAITING_FOR_VITALS', 'RECORDING_VITALS', 'VITALS_COMPLETED', 'WAITING_FOR_OPD_COORDINATOR', 'IN_TRIAGE'];
+    const allowedVitalsStatuses = [
+      'WAITING_FOR_VITALS',
+      'RECORDING_VITALS',
+      'VITALS_COMPLETED',
+      'WAITING_FOR_OPD_COORDINATOR',
+      'IN_TRIAGE',
+      'WAITING_FOR_CONSULTATION',
+      'WAITING_FOR_DOCTOR',
+      'IN_CONSULTATION'
+    ];
     if (!allowedVitalsStatuses.includes(curStatus)) {
       return res.status(400).json({ success: false, message: `Cannot record vitals for encounter in status: ${enc.rows[0].status}` });
     }
@@ -816,13 +939,13 @@ router.post('/:id/vitals', authenticate,
     }
     const abnormalFlags = abnormalList.length > 0 ? abnormalList.join(', ') : null;
 
-    // 1. Insert into vitals table (resolve nurses.id from req.user.id via subquery)
+    // 1. Insert new timestamped record into vitals table (never overwrite prior measurements)
     await client.query(
       `INSERT INTO vitals
         (patient_id, encounter_id, nurse_id, temperature, blood_pressure_systolic, blood_pressure_diastolic,
          heart_rate, respiratory_rate, oxygen_saturation, weight, height, blood_glucose,
-         pain_score, bmi, abnormal_flags, notes)
-       VALUES ($1, $2, (SELECT id FROM nurses WHERE user_id = $3 LIMIT 1), $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+         pain_score, bmi, abnormal_flags, notes, recorded_at)
+       VALUES ($1, $2, (SELECT id FROM nurses WHERE user_id = $3 LIMIT 1), $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, NOW())`,
       [enc.rows[0].patient_id, req.params.id, req.user.id,
        numTemp, numSys, numDia,
        numHR, numRR, numSpO2,
@@ -852,11 +975,41 @@ router.post('/:id/vitals', authenticate,
        parsedPainScore, calculatedBmi, abnormalFlags, req.params.id]
     );
 
-    // 3. Status Transitions: RECORDING_VITALS -> VITALS_COMPLETED -> WAITING_FOR_OPD_COORDINATOR
-    await transitionStatus(client, req.params.id, 'VITALS_COMPLETED', req.user.id, 'Vitals assessment completed by nurse');
-    await transitionStatus(client, req.params.id, 'WAITING_FOR_OPD_COORDINATOR', req.user.id, 'Sent to OPD Coordinator queue for doctor/dept assignment');
+    // 3. Status Transitions: advance pre-coordinator encounters -> VITALS_COMPLETED -> WAITING_FOR_OPD_COORDINATOR
+    const dispatchedToOpd = ['WAITING_FOR_VITALS', 'RECORDING_VITALS', 'IN_TRIAGE'].includes(curStatus);
+    if (dispatchedToOpd) {
+      await transitionStatus(client, req.params.id, 'VITALS_COMPLETED', req.user.id, 'Vitals assessment completed by nurse');
+      await transitionStatus(client, req.params.id, 'WAITING_FOR_OPD_COORDINATOR', req.user.id, 'Sent to OPD Coordinator queue for doctor/dept assignment');
+    }
 
     await client.query('COMMIT');
+
+    resolvePatientSummary(enc.rows[0].patient_id).then((pat) => {
+      const encLabel = enc.rows[0].encounter_number || `#${enc.rows[0].id}`;
+      if (dispatchedToOpd) {
+        notifyRoles({
+          roles: ['opd_coordinator'],
+          patientId: enc.rows[0].patient_id,
+          type: abnormalFlags ? 'alert' : 'system',
+          title: 'Vitals Completed — Ready for OPD Assignment',
+          message: `${pat.name} (${encLabel}) vitals recorded${abnormalFlags ? ` · Alert: ${abnormalFlags}` : ''} and dispatched to OPD Coordinator queue.`,
+          metadata: { encounter_id: enc.rows[0].id, stage: 'opd_coordinator', abnormal_flags: abnormalFlags },
+          excludeUserId: req.user.id
+        }).catch(() => {});
+      }
+      if (abnormalFlags) {
+        notifyRoles({
+          roles: ['doctor'],
+          patientId: enc.rows[0].patient_id,
+          type: 'alert',
+          title: 'Abnormal Vital Signs Recorded',
+          message: `${pat.name} (${encLabel}) has abnormal vitals: ${abnormalFlags}.`,
+          metadata: { encounter_id: enc.rows[0].id, abnormal_flags: abnormalFlags },
+          excludeUserId: req.user.id
+        }).catch(() => {});
+      }
+    }).catch(() => {});
+
     res.json({
       success: true,
       message: 'Vitals recorded successfully. Patient dispatched to OPD Coordinator queue.',
@@ -1064,10 +1217,11 @@ async function handleCoordinatorAssignment(req, res) {
 
     await client.query('COMMIT');
 
+    const prevAssign = existingAssign.rows[0] || {};
+    const histAction = prevAssign.doctor_id ? 'reassigned' : 'assigned';
+
     // Best-effort immutable OPD assignment history & audit logging (non-blocking)
     try {
-      const prevAssign = existingAssign.rows[0] || {};
-      const histAction = prevAssign.doctor_id ? 'reassigned' : 'assigned';
       await pool.query(
         `INSERT INTO opd_assignment_history
            (encounter_id, patient_id, action, from_department_id, from_doctor_id, to_department_id, to_doctor_id, reason, performed_by, performed_at)
@@ -1088,6 +1242,16 @@ async function handleCoordinatorAssignment(req, res) {
       );
     } catch (_) {}
 
+    await notifyDoctorPatientAssigned({
+      doctorId: doc.id,
+      doctorUserId: doc.user_id || null,
+      patientId: enc.rows[0].patient_id,
+      encounterId: req.params.id,
+      encounterNumber: enc.rows[0].encounter_number || null,
+      departmentName: deptName,
+      action: histAction
+    });
+
     // Broadcast real-time socket event for doctor queue update
     try {
       socketService.broadcast('patient:assigned', {
@@ -1098,6 +1262,7 @@ async function handleCoordinatorAssignment(req, res) {
         doctor_id: doc.id,
         doctor_name: `Dr. ${doc.first_name} ${doc.last_name}`,
         assigned_by: req.user.id,
+        action: histAction,
         timestamp: new Date().toISOString()
       });
     } catch (sErr) {}
@@ -1132,10 +1297,16 @@ router.post('/:id/assign', authenticate,
 router.get('/doctor-queue', authenticate,
   authorize('doctor', 'opd_coordinator', 'admin', 'super_admin', 'hospital_manager'), async (req, res) => {
   try {
-    let doctorId = req.query.doctor_id;
+    let doctorId = req.query.doctor_id ? parseInt(String(req.query.doctor_id), 10) : null;
+    let doctorDeptId = null;
+
     if (req.user.role === 'doctor') {
-      const doc = await pool.query('SELECT id FROM doctors WHERE user_id = $1', [req.user.id]);
-      doctorId = doc.rows[0]?.id;
+      const doc = await pool.query('SELECT id, department_id FROM doctors WHERE user_id = $1', [req.user.id]);
+      doctorId = doc.rows[0]?.id || null;
+      doctorDeptId = doc.rows[0]?.department_id || null;
+      if (!doctorId) {
+        return res.json({ success: true, data: { encounters: [] } });
+      }
     }
 
     const baseQuery = `
@@ -1154,7 +1325,9 @@ router.get('/doctor-queue', authenticate,
              COALESCE(v.pain_score, ta.pain_score) AS pain_score,
              COALESCE(v.bmi, ta.bmi) AS bmi,
              COALESCE(v.abnormal_flags, ta.abnormal_flags) AS abnormal_flags,
-             d.name AS department_name
+             ea.doctor_id,
+             d.name AS department_name,
+             NULLIF(TRIM(COALESCE(dr.first_name, '') || ' ' || COALESCE(dr.last_name, '')), '') AS doctor_name
       FROM patient_encounters pe
       JOIN patients p ON p.id = pe.patient_id
       LEFT JOIN LATERAL (
@@ -1170,6 +1343,7 @@ router.get('/doctor-queue', authenticate,
         ORDER BY ea.assigned_at DESC NULLS LAST LIMIT 1
       ) ea ON true
       LEFT JOIN departments d ON d.id = ea.department_id
+      LEFT JOIN doctors dr ON dr.id = ea.doctor_id
       WHERE UPPER(pe.status) IN ('WAITING_FOR_CONSULTATION', 'WAITING_FOR_DOCTOR', 'IN_CONSULTATION')
     `;
 
@@ -1183,10 +1357,22 @@ router.get('/doctor-queue', authenticate,
 
     let result;
     if (doctorId) {
-      result = await pool.query(`${baseQuery} AND (ea.doctor_id = $1 OR ea.doctor_id IS NULL) ${orderBy}`, [doctorId]);
-      if (result.rows.length === 0) {
-        result = await pool.query(`${baseQuery} ${orderBy}`);
-      }
+      result = await pool.query(
+        `${baseQuery}
+         AND (
+           ea.doctor_id = $1
+           OR (
+             ea.doctor_id IS NULL
+             AND (
+               LOWER(COALESCE(ta.priority, '')) IN ('emergency', 'critical', 'resuscitation')
+               OR LOWER(COALESCE(pe.encounter_type, '')) = 'emergency'
+             )
+             AND ($2::int IS NULL OR ea.department_id IS NULL OR ea.department_id = $2::int)
+           )
+         )
+         ${orderBy}`,
+        [doctorId, doctorDeptId]
+      );
     } else {
       result = await pool.query(`${baseQuery} ${orderBy}`);
     }
@@ -1238,6 +1424,22 @@ router.post('/:id/start-consultation', authenticate,
 
     await transitionStatus(client, req.params.id, 'IN_CONSULTATION', req.user.id, 'Doctor started active consultation');
     await client.query('COMMIT');
+
+    const encLabel = enc.rows[0].encounter_number || `#${enc.rows[0].id}`;
+    notifyPatientUser({
+      patientId: enc.rows[0].patient_id,
+      type: 'system',
+      title: 'Consultation Started',
+      message: `Your doctor consultation (${encLabel}) is now in progress.`,
+      metadata: { encounter_id: enc.rows[0].id }
+    }).catch(() => {});
+    try {
+      socketService.emitToRole('opd_coordinator', 'opd-queue-update', {
+        encounter_id: enc.rows[0].id,
+        status: 'IN_CONSULTATION'
+      });
+    } catch (_) {}
+
     res.json({ success: true, message: 'Consultation started' });
   } catch (err) {
     await client.query('ROLLBACK');
@@ -1341,6 +1543,40 @@ router.post('/:id/complete-consultation', authenticate,
     await transitionStatus(client, req.params.id, targetStatus, req.user.id, `Consultation finalized with status: ${targetStatus}`);
 
     await client.query('COMMIT');
+
+    resolvePatientSummary(enc.rows[0].patient_id).then((pat) => {
+      const encLabel = enc.rows[0].encounter_number || `#${enc.rows[0].id}`;
+      notifyPatientUser({
+        patientId: enc.rows[0].patient_id,
+        type: 'system',
+        title: 'Consultation Completed',
+        message: `Your consultation (${encLabel}) has been finalized (${targetStatus.replace(/_/g, ' ')}).`,
+        metadata: { encounter_id: enc.rows[0].id, status: targetStatus }
+      }).catch(() => {});
+
+      notifyRoles({
+        roles: ['cashier'],
+        patientId: enc.rows[0].patient_id,
+        type: 'payment',
+        title: 'Consultation Ready for Settlement',
+        message: `${pat.name} (${encLabel}) consultation completed — review pending charges at Cashier.`,
+        metadata: { encounter_id: enc.rows[0].id, status: targetStatus },
+        excludeUserId: req.user.id
+      }).catch(() => {});
+
+      if (['REFERRED', 'FOLLOW_UP_REQUIRED'].includes(targetStatus)) {
+        notifyRoles({
+          roles: ['receptionist', 'opd_coordinator'],
+          patientId: enc.rows[0].patient_id,
+          type: 'system',
+          title: targetStatus === 'REFERRED' ? 'Patient Referred Out' : 'Follow-Up Scheduling Required',
+          message: `${pat.name} (${encLabel}) requires ${targetStatus === 'REFERRED' ? 'referral coordination' : 'a follow-up appointment'}.`,
+          metadata: { encounter_id: enc.rows[0].id, status: targetStatus },
+          excludeUserId: req.user.id
+        }).catch(() => {});
+      }
+    }).catch(() => {});
+
     res.json({
       success: true,
       message: `Consultation completed successfully (${targetStatus})`,
@@ -1588,7 +1824,12 @@ router.get('/', authenticate, async (req, res) => {
     if (req.user.role === 'doctor') {
       const doc = await pool.query('SELECT id FROM doctors WHERE user_id = $1', [req.user.id]);
       const dId = doc.rows[0]?.id;
-      if (dId) { where += ` AND ea.doctor_id = $${idx++}`; params.push(dId); }
+      if (dId) {
+        where += ` AND ea.doctor_id = $${idx++}`;
+        params.push(dId);
+      } else {
+        where += ' AND 1=0';
+      }
     } else if (req.user.role === 'patient') {
       where += ` AND p.user_id = $${idx++}`;
       params.push(req.user.id);
@@ -1600,7 +1841,8 @@ router.get('/', authenticate, async (req, res) => {
     const result = await pool.query(`
       SELECT ${isReceptionist
         ? `pe.id, pe.encounter_number, pe.patient_id, pe.encounter_type, pe.status, pe.created_at, pe.updated_at,
-           p.first_name, p.last_name, p.phone,
+           p.first_name, p.last_name, p.phone, p.date_of_birth, p.gender,
+           CONCAT('PAT-', LPAD(p.id::text, 4, '0')) AS mrn,
            q.queue_token,
            COALESCE(d.name, 'General OPD') AS department_name${
              canViewDoctor
@@ -1608,7 +1850,8 @@ router.get('/', authenticate, async (req, res) => {
                : ''
            }`
         : `pe.*,
-           p.first_name, p.last_name, p.phone,
+           p.first_name, p.last_name, p.phone, p.date_of_birth, p.gender,
+           CONCAT('PAT-', LPAD(p.id::text, 4, '0')) AS mrn,
            q.queue_token,
            ta.priority, ta.chief_complaint,
            d.name AS department_name,
@@ -1713,8 +1956,33 @@ router.post('/:id/mark-paid', authenticate, authorize('cashier', 'admin', 'super
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    const encRes = await client.query('SELECT id, patient_id, encounter_number FROM patient_encounters WHERE id = $1', [req.params.id]);
     await transitionStatus(client, req.params.id, 'PAID', req.user.id, 'Payment received by cashier');
     await client.query('COMMIT');
+
+    const encRow = encRes?.rows?.[0];
+    if (encRow) {
+      resolvePatientSummary(encRow.patient_id).then((pat) => {
+        const encLabel = encRow.encounter_number || `#${encRow.id}`;
+        notifyPatientUser({
+          patientId: encRow.patient_id,
+          type: 'payment',
+          title: 'Visit Payment Confirmed',
+          message: `Payment for visit ${encLabel} has been settled.`,
+          metadata: { encounter_id: encRow.id }
+        }).catch(() => {});
+        notifyRoles({
+          roles: ['receptionist'],
+          patientId: encRow.patient_id,
+          type: 'payment',
+          title: 'Patient Visit Paid',
+          message: `${pat.name} (${encLabel}) invoice marked as paid by Cashier.`,
+          metadata: { encounter_id: encRow.id },
+          excludeUserId: req.user.id
+        }).catch(() => {});
+      }).catch(() => {});
+    }
+
     res.json({ success: true, message: 'Encounter marked as paid' });
   } catch (err) {
     await client.query('ROLLBACK');

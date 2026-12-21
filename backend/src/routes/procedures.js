@@ -6,6 +6,7 @@ const router  = express.Router();
 const pool    = require('../config/database');
 const { authenticate, authorize } = require('../middleware/auth');
 const billing = require('../services/billingService');
+const { notifyRoles, notifyUsers, notifyPatientUser, resolvePatientSummary } = require('../services/notificationService');
 
 // GET all procedure orders
 router.get('/', authenticate, async (req, res) => {
@@ -73,6 +74,29 @@ router.post('/', authenticate, authorize('doctor', 'admin', 'super_admin'), asyn
       );
     }
 
+    resolvePatientSummary(patient_id).then((pat) => {
+      notifyRoles({
+        roles: ['nurse'],
+        patientId: patient_id,
+        type: 'system',
+        title: 'New Clinical Procedure Ordered',
+        message: `${procedure_name} ordered for ${pat.name} (Priority: ${priority || 'routine'}).`,
+        metadata: { procedure_order_id: order.id },
+        excludeUserId: req.user.id
+      }).catch(() => {});
+      if (invoice && !alreadyExisted) {
+        notifyRoles({
+          roles: ['cashier'],
+          patientId: patient_id,
+          type: 'payment',
+          title: 'Procedure Order Billed',
+          message: `Procedure "${procedure_name}" for ${pat.name} added to pending invoice.`,
+          metadata: { procedure_order_id: order.id, invoice_id: invoice.id },
+          excludeUserId: req.user.id
+        }).catch(() => {});
+      }
+    }).catch(() => {});
+
     res.status(201).json({
       success: true,
       data: { order, invoiceBilled: !alreadyExisted, invoice }
@@ -98,7 +122,36 @@ router.put('/:id', authenticate, authorize('doctor', 'nurse', 'admin', 'super_ad
       [status||null, notes||null, req.user.id, req.params.id]
     );
     if (!result.rows.length) return res.status(404).json({ success: false, message: 'Not found' });
-    res.json({ success: true, data: { order: result.rows[0] } });
+    const updatedProc = result.rows[0];
+    if (status) {
+      resolvePatientSummary(updatedProc.patient_id).then(async (pat) => {
+        const title = status === 'completed' ? 'Clinical Procedure Completed' : 'Procedure Status Updated';
+        const message = `${updatedProc.procedure_name} for ${pat.name} is now ${status}.`;
+        if (updatedProc.doctor_id) {
+          const docRes = await pool.query('SELECT user_id FROM doctors WHERE id = $1 LIMIT 1', [updatedProc.doctor_id]);
+          const docUserId = docRes?.rows?.[0]?.user_id;
+          if (docUserId) {
+            await notifyUsers({
+              userIds: [docUserId],
+              patientId: updatedProc.patient_id,
+              type: 'system',
+              title,
+              message,
+              metadata: { procedure_order_id: updatedProc.id },
+              excludeUserId: req.user.id
+            });
+          }
+        }
+        await notifyPatientUser({
+          patientId: updatedProc.patient_id,
+          type: 'system',
+          title,
+          message: `Your procedure (${updatedProc.procedure_name}) status: ${status}.`,
+          metadata: { procedure_order_id: updatedProc.id }
+        });
+      }).catch(() => {});
+    }
+    res.json({ success: true, data: { order: updatedProc } });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Server error' });
   }

@@ -6,6 +6,7 @@ const router  = express.Router();
 const pool    = require('../config/database');
 const { authenticate, authorize } = require('../middleware/auth');
 const billing = require('../services/billingService');
+const { notifyRoles, notifyUsers, notifyPatientUser, resolvePatientSummary } = require('../services/notificationService');
 
 // GET all radiology orders
 router.get('/', authenticate, async (req, res) => {
@@ -101,6 +102,29 @@ router.post('/', authenticate, authorize('doctor', 'admin', 'super_admin'), asyn
       );
     }
 
+    resolvePatientSummary(patient_id).then((pat) => {
+      notifyRoles({
+        roles: ['lab_technician'],
+        patientId: patient_id,
+        type: 'lab_result',
+        title: 'New Radiology Order Received',
+        message: `${study_type}${body_part ? ` (${body_part})` : ''} ordered for ${pat.name} (Priority: ${priority || 'routine'}).`,
+        metadata: { radiology_order_id: order.id, is_radiology: true },
+        excludeUserId: req.user.id
+      }).catch(() => {});
+      if (invoice && !alreadyExisted) {
+        notifyRoles({
+          roles: ['cashier'],
+          patientId: patient_id,
+          type: 'payment',
+          title: 'Radiology Order Billed',
+          message: `Radiology scan "${study_type}" for ${pat.name} added to pending invoice.`,
+          metadata: { radiology_order_id: order.id, invoice_id: invoice.id },
+          excludeUserId: req.user.id
+        }).catch(() => {});
+      }
+    }).catch(() => {});
+
     res.status(201).json({
       success: true,
       data: { order, invoiceBilled: !alreadyExisted, invoice }
@@ -130,7 +154,36 @@ router.put('/:id', authenticate, authorize('lab_technician', 'admin', 'super_adm
        WHERE id = $6 RETURNING *`,
       [status||null, findings||null, impression||null, notes||null, req.user.id, req.params.id]
     );
-    res.json({ success: true, data: { order: result.rows[0] } });
+    const updatedOrder = result.rows[0];
+    if (status === 'completed' || (status && status !== existing.rows[0].status)) {
+      resolvePatientSummary(updatedOrder.patient_id).then(async (pat) => {
+        const title = status === 'completed' ? 'Radiology Report Ready' : 'Radiology Order Updated';
+        const message = `${updatedOrder.study_type} for ${pat.name} — status: ${status}.`;
+        if (updatedOrder.doctor_id) {
+          const docRes = await pool.query('SELECT user_id FROM doctors WHERE id = $1 LIMIT 1', [updatedOrder.doctor_id]);
+          const docUserId = docRes?.rows?.[0]?.user_id;
+          if (docUserId) {
+            await notifyUsers({
+              userIds: [docUserId],
+              patientId: updatedOrder.patient_id,
+              type: 'lab_result',
+              title,
+              message,
+              metadata: { radiology_order_id: updatedOrder.id, is_radiology: true },
+              excludeUserId: req.user.id
+            });
+          }
+        }
+        await notifyPatientUser({
+          patientId: updatedOrder.patient_id,
+          type: 'lab_result',
+          title,
+          message: `Your ${updatedOrder.study_type} study status is now: ${status}.`,
+          metadata: { radiology_order_id: updatedOrder.id }
+        });
+      }).catch(() => {});
+    }
+    res.json({ success: true, data: { order: updatedOrder } });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Server error' });
   }

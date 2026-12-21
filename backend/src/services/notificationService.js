@@ -15,6 +15,7 @@
 
 const crypto = require('crypto');
 const pool = require('../config/database');
+const socketService = require('./socketService');
 
 // ── 1. Phone Number Normalization ─────────────────────────────────────────────
 /**
@@ -693,6 +694,246 @@ const createNotification = async ({ userId, patientId, type, title, message, cha
   return result.rows[0];
 };
 
+const VALID_NOTIFICATION_TYPES = new Set([
+  'appointment',
+  'prescription',
+  'lab_result',
+  'payment',
+  'admission',
+  'discharge',
+  'system',
+  'alert'
+]);
+
+const normalizeNotificationType = (type) =>
+  VALID_NOTIFICATION_TYPES.has(type) ? type : 'system';
+
+const resolvePatientSummary = async (patientId) => {
+  const fallback = {
+    name: patientId ? `Patient #${patientId}` : 'Patient',
+    mrn: patientId ? `PAT-${String(patientId).padStart(4, '0')}` : null,
+    userId: null
+  };
+  if (!patientId) return fallback;
+  try {
+    const res = await pool.query(
+      'SELECT id, user_id, first_name, last_name FROM patients WHERE id = $1 LIMIT 1',
+      [patientId]
+    );
+    const row = res?.rows?.[0];
+    if (!row) return fallback;
+    const fullName = `${row.first_name || ''} ${row.last_name || ''}`.trim();
+    return {
+      name: fullName || fallback.name,
+      mrn: fallback.mrn,
+      userId: row.user_id || null
+    };
+  } catch {
+    return fallback;
+  }
+};
+
+/**
+ * Persists an in-app notification for one or more user IDs and emits real-time
+ * `notification:new` events via Socket.IO. Non-fatal by design.
+ */
+const notifyUsers = async ({
+  userIds = [],
+  patientId = null,
+  type = 'system',
+  title,
+  message,
+  metadata = {},
+  excludeUserId = null
+}) => {
+  try {
+    if (!title || !message) return [];
+    const safeType = normalizeNotificationType(type);
+    const uniqueIds = Array.from(
+      new Set(
+        (Array.isArray(userIds) ? userIds : [userIds])
+          .map((id) => Number(id))
+          .filter((id) => Number.isInteger(id) && id > 0 && id !== Number(excludeUserId))
+      )
+    );
+    if (!uniqueIds.length) return [];
+
+    const created = [];
+    for (const targetUserId of uniqueIds) {
+      const notification = await createNotification({
+        userId: targetUserId,
+        patientId,
+        type: safeType,
+        title,
+        message,
+        channel: 'in_app'
+      });
+      if (notification) {
+        created.push(notification);
+        if (typeof socketService.emitToUser === 'function') {
+          socketService.emitToUser(targetUserId, 'notification:new', {
+            notification,
+            patient_id: patientId,
+            ...metadata
+          });
+        }
+      }
+    }
+    return created;
+  } catch (err) {
+    console.warn('Non-fatal notifyUsers warning:', err.message);
+    return [];
+  }
+};
+
+/**
+ * Persists an in-app notification for all active users matching the given role(s)
+ * and broadcasts real-time `notification:new` + queue refresh events.
+ */
+const notifyRoles = async ({
+  roles = [],
+  patientId = null,
+  type = 'system',
+  title,
+  message,
+  metadata = {},
+  excludeUserId = null,
+  refreshRoles = true
+}) => {
+  try {
+    const normalizedRoles = Array.from(
+      new Set(
+        (Array.isArray(roles) ? roles : [roles])
+          .map((r) => String(r || '').trim().toLowerCase())
+          .filter(Boolean)
+      )
+    );
+    if (!normalizedRoles.length || !title || !message) return [];
+
+    const usersRes = await pool.query(
+      `SELECT id, role FROM users
+       WHERE LOWER(role) = ANY($1)
+         AND COALESCE(is_active, true) = true`,
+      [normalizedRoles]
+    );
+    const userIds = (usersRes?.rows || []).map((row) => row.id);
+    const created = await notifyUsers({
+      userIds,
+      patientId,
+      type,
+      title,
+      message,
+      metadata: { target_roles: normalizedRoles, ...metadata },
+      excludeUserId
+    });
+
+    if (refreshRoles && typeof socketService.emitToRole === 'function') {
+      for (const role of normalizedRoles) {
+        socketService.emitToRole(role, 'opd-queue-update', {
+          patient_id: patientId,
+          title,
+          message,
+          ...metadata
+        });
+      }
+    }
+    return created;
+  } catch (err) {
+    console.warn('Non-fatal notifyRoles warning:', err.message);
+    return [];
+  }
+};
+
+/**
+ * Sends a persistent + real-time notification to a patient portal account (if linked).
+ */
+const notifyPatientUser = async ({
+  patientId,
+  type = 'system',
+  title,
+  message,
+  metadata = {}
+}) => {
+  try {
+    if (!patientId) return null;
+    const pat = await resolvePatientSummary(patientId);
+    if (!pat.userId) return null;
+    const created = await notifyUsers({
+      userIds: [pat.userId],
+      patientId,
+      type,
+      title,
+      message,
+      metadata
+    });
+    return created[0] || null;
+  } catch (err) {
+    console.warn('Non-fatal notifyPatientUser warning:', err.message);
+    return null;
+  }
+};
+
+/**
+ * Creates an in-app notification record and emits a real-time socket notification
+ * to the assigned doctor when the OPD Coordinator assigns or reassigns a patient.
+ */
+const notifyDoctorPatientAssigned = async ({
+  doctorId,
+  doctorUserId = null,
+  patientId,
+  encounterId,
+  encounterNumber = null,
+  departmentName = 'OPD',
+  queueToken = null,
+  action = 'assigned'
+}) => {
+  try {
+    let targetUserId = doctorUserId;
+    if (!targetUserId && doctorId) {
+      const docRes = await pool.query('SELECT user_id FROM doctors WHERE id = $1 LIMIT 1', [doctorId]);
+      targetUserId = docRes?.rows?.[0]?.user_id || null;
+    }
+    if (!targetUserId) return null;
+
+    let patientName = `Patient #${patientId}`;
+    if (patientId) {
+      const patRes = await pool.query('SELECT first_name, last_name FROM patients WHERE id = $1 LIMIT 1', [patientId]);
+      const pat = patRes?.rows?.[0];
+      if (pat) {
+        patientName = `${pat.first_name || ''} ${pat.last_name || ''}`.trim() || patientName;
+      }
+    }
+
+    const isReassign = action === 'reassigned';
+    const title = isReassign ? 'Patient Reassigned to Consultation' : 'New Patient Assigned';
+    const refParts = [encounterNumber, queueToken ? `Token ${queueToken}` : null, departmentName].filter(Boolean);
+    const message = `${patientName} has been ${isReassign ? 'reassigned' : 'assigned'} to your consultation queue${refParts.length ? ` (${refParts.join(' · ')})` : ''}.`;
+
+    const notification = await createNotification({
+      userId: targetUserId,
+      patientId,
+      type: 'system',
+      title,
+      message,
+      channel: 'in_app'
+    });
+
+    socketService.emitToUser(targetUserId, 'notification:new', {
+      notification,
+      encounter_id: encounterId,
+      patient_id: patientId,
+      department_name: departmentName,
+      queue_token: queueToken,
+      action
+    });
+
+    return notification;
+  } catch (err) {
+    console.warn('Non-fatal doctor assignment notification warning:', err.message);
+    return null;
+  }
+};
+
 const sendAppointmentReminders = async () => {
   // Existing in-app appointment reminder cron support
 };
@@ -706,6 +947,11 @@ module.exports = {
   sendPrescriptionReadyNotification,
   verifyTelegramChat,
   createNotification,
+  notifyUsers,
+  notifyRoles,
+  notifyPatientUser,
+  resolvePatientSummary,
+  notifyDoctorPatientAssigned,
   sendAppointmentReminders,
   MockProvider,
   TwilioProvider,

@@ -443,6 +443,33 @@ async function dispensePrescription({
 
     await client.query('COMMIT');
 
+    // Real-time + persisted notifications for Patient & Prescribing Doctor
+    try {
+      await notificationService.notifyPatientUser({
+        patientId: rx.patient_id,
+        type: 'prescription',
+        title: isFullyDispensed ? 'Prescription Dispensed' : 'Prescription Partially Dispensed',
+        message: `${rx.medication_name} (${qty} dispensed${isFullyDispensed ? '' : `, ${Math.max(0, totalPrescribed - newTotalDispensed)} remaining`}).`,
+        metadata: { prescription_id: rx.id, is_fully_dispensed: isFullyDispensed }
+      });
+      if (rx.doctor_id) {
+        const docRes = await pool.query('SELECT user_id FROM doctors WHERE id = $1 LIMIT 1', [rx.doctor_id]);
+        const docUserId = docRes?.rows?.[0]?.user_id;
+        if (docUserId && Number(docUserId) !== Number(userId)) {
+          await notificationService.notifyUsers({
+            userIds: [docUserId],
+            patientId: rx.patient_id,
+            type: 'prescription',
+            title: isFullyDispensed ? 'Prescription Dispensed' : 'Prescription Partially Dispensed',
+            message: `${rx.medication_name} for ${rx.patient_name} was ${isFullyDispensed ? 'fully' : 'partially'} dispensed (${qty} units).`,
+            metadata: { prescription_id: rx.id }
+          });
+        }
+      }
+    } catch (nErr) {
+      console.warn('Dispense post-commit notification warning:', nErr.message);
+    }
+
     return {
       success: true,
       prescription: updatedRxRes.rows[0],
@@ -710,6 +737,32 @@ async function cancelPrescription({ prescriptionId, reason, userId }) {
     `, [prescriptionId, rx.workflow_status || 'pending', userId]);
 
     await client.query('COMMIT');
+
+    try {
+      const pat = await notificationService.resolvePatientSummary(rx.patient_id);
+      await notificationService.notifyPatientUser({
+        patientId: rx.patient_id,
+        type: 'prescription',
+        title: 'Prescription Cancelled',
+        message: `Your prescription for ${rx.medication_name} was cancelled${reason ? `: ${reason}` : '.'}`,
+        metadata: { prescription_id: rx.id }
+      });
+      if (rx.doctor_id) {
+        const docRes = await pool.query('SELECT user_id FROM doctors WHERE id = $1 LIMIT 1', [rx.doctor_id]);
+        const docUserId = docRes?.rows?.[0]?.user_id;
+        if (docUserId && Number(docUserId) !== Number(userId)) {
+          await notificationService.notifyUsers({
+            userIds: [docUserId],
+            patientId: rx.patient_id,
+            type: 'prescription',
+            title: 'Prescription Cancelled',
+            message: `${rx.medication_name} for ${pat.name} was cancelled${reason ? `: ${reason}` : '.'}`,
+            metadata: { prescription_id: rx.id }
+          });
+        }
+      }
+    } catch (_) {}
+
     return updated.rows[0];
   } catch (err) {
     await client.query('ROLLBACK');

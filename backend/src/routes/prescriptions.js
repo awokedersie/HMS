@@ -466,15 +466,39 @@ router.post('/', authenticate, authorize('doctor', 'super_admin', 'admin'), pres
       );
     }
 
-    // Realtime notification to Pharmacy
+    // Realtime & persistent notifications to Pharmacy + Cashier
     try {
+      const pat = await notificationService.resolvePatientSummary(patient_id);
+      const qtyNum = parseInt(quantity, 10) || 1;
       socketService.emitToRole('pharmacist', 'new-prescription-order', {
         prescription,
         patientId: patient_id,
         medicationName: medication_name,
-        quantity: parseInt(quantity, 10) || 1,
+        quantity: qtyNum,
         timestamp: new Date().toISOString()
       });
+
+      await notificationService.notifyRoles({
+        roles: ['pharmacist'],
+        patientId: patient_id,
+        type: 'prescription',
+        title: 'New Prescription Ordered',
+        message: `${medication_name} (Qty: ${qtyNum}) prescribed for ${pat.name}.`,
+        metadata: { prescription_id: prescription.id, medication_name },
+        excludeUserId: req.user.id
+      });
+
+      if (invoice && !alreadyExisted) {
+        await notificationService.notifyRoles({
+          roles: ['cashier'],
+          patientId: patient_id,
+          type: 'payment',
+          title: 'Prescription Billed',
+          message: `Prescription "${medication_name}" for ${pat.name} added to pending invoice.`,
+          metadata: { prescription_id: prescription.id, invoice_id: invoice.id },
+          excludeUserId: req.user.id
+        });
+      }
     } catch (sockErr) {
       console.warn('Pharmacy socket notification warning:', sockErr.message);
     }

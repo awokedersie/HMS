@@ -8,6 +8,7 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../config/database');
 const { authenticate, authorize } = require('../middleware/auth');
+const { notifyRoles, notifyPatientUser, resolvePatientSummary } = require('../services/notificationService');
 const {
   normalizeProvider,
   validateProviderReference,
@@ -386,6 +387,7 @@ router.post('/payments/process', authenticate, authorize('cashier', 'admin', 'su
     await client.query('UPDATE invoices SET status = $1, updated_at = NOW() WHERE id = $2', [newStatus, invoice_id]);
 
     // Automatically authorize patient to proceed to Triage when registration invoice is settled in full
+    let autoMovedToTriage = false;
     if (newStatus === 'paid' && invoice.encounter_id) {
       const encRes = await client.query('SELECT id, status FROM patient_encounters WHERE id = $1', [invoice.encounter_id]);
       if (encRes.rows.length && (String(encRes.rows[0].status).toLowerCase() === 'registered' || !encRes.rows[0].status)) {
@@ -398,6 +400,7 @@ router.post('/payments/process', authenticate, authorize('cashier', 'admin', 'su
            VALUES ('encounter', $1, 'registered', 'waiting_for_triage', $2, 'Payment settled at Cashier; automatically authorized to proceed to Triage')`,
           [invoice.encounter_id, req.user.id]
         );
+        autoMovedToTriage = true;
       }
     }
 
@@ -419,6 +422,28 @@ router.post('/payments/process', authenticate, authorize('cashier', 'admin', 'su
     });
 
     await client.query('COMMIT');
+
+    resolvePatientSummary(invoice.patient_id).then((pat) => {
+      notifyPatientUser({
+        patientId: invoice.patient_id,
+        type: 'payment',
+        title: 'Payment Receipt Issued',
+        message: `Payment of ETB ${numericAmount.toFixed(2)} received (${receiptNumber}). Status: ${newStatus}.`,
+        metadata: { invoice_id, receipt_number: receiptNumber, new_invoice_status: newStatus }
+      }).catch(() => {});
+
+      notifyRoles({
+        roles: autoMovedToTriage ? ['nurse', 'receptionist'] : ['receptionist'],
+        patientId: invoice.patient_id,
+        type: 'payment',
+        title: autoMovedToTriage ? 'Paid Patient Sent to Triage' : 'Invoice Payment Recorded',
+        message: autoMovedToTriage
+          ? `${pat.name} payment (${receiptNumber}) settled — forwarded to Triage queue.`
+          : `${pat.name} payment of ETB ${numericAmount.toFixed(2)} recorded (${receiptNumber}).`,
+        metadata: { invoice_id, receipt_number: receiptNumber },
+        excludeUserId: req.user.id
+      }).catch(() => {});
+    }).catch(() => {});
 
     res.status(201).json({
       success: true,

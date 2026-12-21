@@ -7,6 +7,7 @@ import api from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import ProfileAvatar from '../components/ProfileAvatar';
 import { getUserInitials } from '../utils/format';
+import { setStoredUser } from '../utils/authStorage';
 
 interface ProfileData {
   id: number;
@@ -122,7 +123,7 @@ const MyProfilePage: React.FC = () => {
       if (user) {
         const updatedUser = { ...user, profilePhotoUpdatedAt: updatedAt };
         setUser(updatedUser);
-        localStorage.setItem('user', JSON.stringify(updatedUser));
+        setStoredUser(updatedUser);
       }
       setProfile(prev => (prev ? { ...prev, profilePhotoUpdatedAt: updatedAt } : prev));
       setPhotoNotice({ text: 'Profile photo updated.', type: 'success' });

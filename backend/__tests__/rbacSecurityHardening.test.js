@@ -172,4 +172,20 @@ describe('Backend Security Enforcement (Clinical Isolation & Ownership)', () => 
     expect(res.body.data.visits).toHaveLength(1);
     expect(res.body.data.visits[0].department_name).toBe('General Medicine');
   });
+
+  it('does not leak other doctors patients into GET /api/encounters/doctor-queue when a doctor has zero assigned encounters', async () => {
+    const doctorToken = tokenFor('doctor', 4);
+
+    pool.query
+      .mockResolvedValueOnce({ rows: [{ id: 1, department_id: 2 }] }) // Dr. Awoke Desta lookup
+      .mockResolvedValueOnce({ rows: [] }); // 0 assigned encounters
+
+    const res = await request(app)
+      .get('/api/encounters/doctor-queue')
+      .set('Authorization', `Bearer ${doctorToken}`);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.data.encounters).toEqual([]);
+    expect(pool.query).toHaveBeenCalledTimes(2);
+  });
 });

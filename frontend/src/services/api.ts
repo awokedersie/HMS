@@ -1,4 +1,10 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
+import {
+  clearAuthSession,
+  getAuthToken,
+  getRefreshToken,
+  setAuthToken,
+} from '../utils/authStorage';
 
 const getApiBaseUrl = (): string => {
   const envUrl = (import.meta.env.VITE_API_URL as string | undefined)?.trim();
@@ -19,7 +25,7 @@ const api = axios.create({
 // Request interceptor — attach JWT token
 api.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
-    const token = localStorage.getItem('token');
+    const token = getAuthToken();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -61,15 +67,11 @@ api.interceptors.response.use(
 
     // Handle 401 — try to refresh token once
     if (error.response?.status === 401 && originalRequest && !originalRequest._retry) {
-      const refreshToken = localStorage.getItem('refreshToken');
+      const refreshToken = getRefreshToken();
 
       if (!refreshToken || refreshToken === 'demo-refresh-token') {
         // No valid refresh token — log out cleanly
-        localStorage.removeItem('token');
-        localStorage.removeItem('refreshToken');
-        localStorage.removeItem('user');
-        localStorage.removeItem('hms_is_locked');
-        localStorage.removeItem('hms_last_activity');
+        clearAuthSession();
         if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
           window.location.href = '/login';
         }
@@ -92,18 +94,14 @@ api.interceptors.response.use(
       try {
         const res = await axios.post(`${API_BASE_URL}/auth/refresh`, { refreshToken });
         const { token } = res.data.data;
-        localStorage.setItem('token', token);
+        setAuthToken(token);
         api.defaults.headers.common['Authorization'] = `Bearer ${token}`;
         processQueue(null, token);
         originalRequest.headers.Authorization = `Bearer ${token}`;
         return api(originalRequest);
       } catch (refreshError) {
         processQueue(refreshError, null);
-        localStorage.removeItem('token');
-        localStorage.removeItem('refreshToken');
-        localStorage.removeItem('user');
-        localStorage.removeItem('hms_is_locked');
-        localStorage.removeItem('hms_last_activity');
+        clearAuthSession();
         if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
           window.location.href = '/login';
         }

@@ -1,5 +1,13 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import api from '../services/api';
+import {
+  clearAuthSession,
+  clearLegacyLocalAuth,
+  getAuthToken,
+  getStoredUser,
+  setAuthSession,
+  setStoredUser,
+} from '../utils/authStorage';
 
 export interface User {
   id: number;
@@ -163,52 +171,40 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    try {
-      const token = localStorage.getItem('token');
-      const userData = localStorage.getItem('user');
-      if (token && userData) {
-        const parsed = JSON.parse(userData);
-        setUser(parsed);
-        if (token !== 'demo-token') {
-          api.get('/auth/me').then(res => {
-            const p = res.data?.data?.profile;
-            if (p) {
-              setUser(prev => {
-                if (!prev) return prev;
-                const synced: User = {
-                  ...prev,
-                  firstName: p.firstName || prev.firstName,
-                  lastName: p.lastName || prev.lastName,
-                  profilePhotoUpdatedAt: p.profilePhotoUpdatedAt ?? prev.profilePhotoUpdatedAt,
-                };
-                localStorage.setItem('user', JSON.stringify(synced));
-                return synced;
-              });
-            }
-          }).catch(() => {});
-        }
+    clearLegacyLocalAuth();
+    const token = getAuthToken();
+    const parsed = getStoredUser<User>();
+    if (token && parsed) {
+      setUser(parsed);
+      if (token !== 'demo-token') {
+        api.get('/auth/me').then(res => {
+          const p = res.data?.data?.profile;
+          if (p) {
+            setUser(prev => {
+              if (!prev) return prev;
+              const synced: User = {
+                ...prev,
+                firstName: p.firstName || prev.firstName,
+                lastName: p.lastName || prev.lastName,
+                profilePhotoUpdatedAt: p.profilePhotoUpdatedAt ?? prev.profilePhotoUpdatedAt,
+              };
+              setStoredUser(synced);
+              return synced;
+            });
+          }
+        }).catch(() => {});
       }
-    } catch {
-      localStorage.removeItem('token');
-      localStorage.removeItem('refreshToken');
-      localStorage.removeItem('user');
+    } else if (token || parsed) {
+      clearAuthSession();
     }
     setLoading(false);
   }, []);
-
-  const clearLockState = () => {
-    localStorage.removeItem('hms_is_locked');
-    localStorage.setItem('hms_last_activity', String(Date.now()));
-  };
 
   const login = async (email: string, password: string): Promise<User> => {
     try {
       const response = await api.post('/auth/login', { email: email.trim(), password });
       const { token, refreshToken, user: userData } = response.data.data;
-      localStorage.setItem('token', token);
-      localStorage.setItem('refreshToken', refreshToken);
-      localStorage.setItem('user', JSON.stringify(userData));
-      clearLockState();
+      setAuthSession(token, refreshToken, userData);
       setUser(userData);
       return userData;
     } catch (error: any) {
@@ -220,10 +216,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       const demoUser = attemptDemoLogin(email, password);
 
-      localStorage.setItem('token', 'demo-token');
-      localStorage.setItem('refreshToken', 'demo-refresh-token');
-      localStorage.setItem('user', JSON.stringify(demoUser));
-      clearLockState();
+      setAuthSession('demo-token', 'demo-refresh-token', demoUser);
       setUser(demoUser);
       return demoUser;
     }
@@ -233,19 +226,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const response = await api.post('/auth/demo-switch', { role });
       const { token, refreshToken, user: userData } = response.data.data;
-      localStorage.setItem('token', token);
-      localStorage.setItem('refreshToken', refreshToken);
-      localStorage.setItem('user', JSON.stringify(userData));
-      clearLockState();
+      setAuthSession(token, refreshToken, userData);
       setUser(userData);
       return userData;
     } catch (err) {
       const targetUser = Object.values(DEMO_USERS).find(u => u.role === role);
       if (targetUser) {
-        localStorage.setItem('token', 'demo-token');
-        localStorage.setItem('refreshToken', 'demo-refresh-token');
-        localStorage.setItem('user', JSON.stringify(targetUser));
-        clearLockState();
+        setAuthSession('demo-token', 'demo-refresh-token', targetUser);
         setUser(targetUser);
         return targetUser;
       }
@@ -254,11 +241,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('refreshToken');
-    localStorage.removeItem('user');
-    localStorage.removeItem('hms_is_locked');
-    localStorage.removeItem('hms_last_activity');
+    clearAuthSession();
     setUser(null);
   };
 
