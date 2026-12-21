@@ -51,6 +51,17 @@ jobs:
           DB_PASSWORD: postgres
           DB_NAME: hospital_db
 
+      - name: Seed Test Database Actors
+        run: npm run seed
+        working-directory: ./backend
+        env:
+          NODE_ENV: test
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_USER: postgres
+          DB_PASSWORD: postgres
+          DB_NAME: hospital_db
+
       - name: Run Backend Tests
         run: npm test -- --passWithNoTests
         working-directory: ./backend

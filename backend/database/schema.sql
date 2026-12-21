@@ -40,6 +40,8 @@ CREATE TABLE users (
     first_name VARCHAR(100),
     last_name VARCHAR(100),
     phone VARCHAR(30),
+    gender VARCHAR(20),
+    address TEXT,
     role VARCHAR(50) NOT NULL CHECK (role IN ('super_admin', 'admin', 'receptionist', 'doctor', 'nurse', 'lab_technician', 'pharmacist', 'cashier', 'hospital_manager', 'opd_coordinator', 'finance_officer', 'patient')),
     is_active BOOLEAN DEFAULT true,
     profile_photo BYTEA,
