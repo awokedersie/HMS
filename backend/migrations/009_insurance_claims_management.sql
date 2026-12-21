@@ -122,7 +122,21 @@ CREATE INDEX IF NOT EXISTS idx_pa_number ON pre_authorization_requests(pa_number
 CREATE SEQUENCE IF NOT EXISTS pa_number_seq START WITH 1001 INCREMENT BY 1;
 
 -- 4. Enhanced Insurance Claims Table (replaces basic insurance_claims logic)
--- Keep backward compatibility by preserving the old table but add columns
+-- Ensure base insurance_claims table exists on fresh installations, while preserving existing rows
+CREATE TABLE IF NOT EXISTS insurance_claims (
+  id              SERIAL PRIMARY KEY,
+  patient_id      INTEGER NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+  invoice_id      INTEGER REFERENCES invoices(id) ON DELETE SET NULL,
+  provider_name   VARCHAR(200),
+  policy_number   VARCHAR(100),
+  claim_amount    NUMERIC(14, 2) DEFAULT 0,
+  diagnosis_code  VARCHAR(50),
+  status          VARCHAR(30) NOT NULL DEFAULT 'pending',
+  notes           TEXT,
+  created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
 DO $$
 BEGIN
   -- provider_id FK column
