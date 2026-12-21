@@ -4,10 +4,12 @@ const pool = require('../config/database');
 const { authenticate, authorize } = require('../middleware/auth');
 
 // Ensure legacy databases have channel and delivered_at columns on notifications
-pool.query(
-  `ALTER TABLE notifications
-   ADD COLUMN IF NOT EXISTS channel VARCHAR(20) NOT NULL DEFAULT 'in_app',
-   ADD COLUMN IF NOT EXISTS delivered_at TIMESTAMP`
+Promise.resolve(
+  pool.query(
+    `ALTER TABLE notifications
+     ADD COLUMN IF NOT EXISTS channel VARCHAR(20) NOT NULL DEFAULT 'in_app',
+     ADD COLUMN IF NOT EXISTS delivered_at TIMESTAMP`
+  )
 ).catch((err) => {
   console.warn('Notifications schema check notice:', err.message);
 });

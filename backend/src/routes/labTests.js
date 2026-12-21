@@ -7,8 +7,10 @@ const upload = multer({ storage: multer.memoryStorage() });
 const labTestController = require('../controllers/labTestController');
 
 // Ensure legacy databases have workflow_status column on lab_tests
-pool.query(
-  `ALTER TABLE lab_tests ADD COLUMN IF NOT EXISTS workflow_status VARCHAR(40) NOT NULL DEFAULT 'ordered'`
+Promise.resolve(
+  pool.query(
+    `ALTER TABLE lab_tests ADD COLUMN IF NOT EXISTS workflow_status VARCHAR(40) NOT NULL DEFAULT 'ordered'`
+  )
 ).catch((err) => {
   console.warn('Lab tests schema check notice:', err.message);
 });
